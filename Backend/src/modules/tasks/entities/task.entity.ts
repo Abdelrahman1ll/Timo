@@ -1,0 +1,51 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, type Relation } from 'typeorm';
+import { Created, timestamp, Updated, UuidKey } from '../../../database/columns';
+import { TaskReminder } from '../../reminders/entities/task-reminder.entity';
+import { User } from '../../users/entities/user.entity';
+import { TaskCategory } from './task-category.entity';
+import { TaskCompletion } from './task-completion.entity';
+
+export const TaskPriority = { LOW: 'LOW', MEDIUM: 'MEDIUM', HIGH: 'HIGH', URGENT: 'URGENT' } as const;
+export type TaskPriority = (typeof TaskPriority)[keyof typeof TaskPriority];
+
+export const RecurrenceType = { NONE: 'NONE', DAILY: 'DAILY', WEEKLY: 'WEEKLY', MONTHLY: 'MONTHLY', CUSTOM: 'CUSTOM' } as const;
+export type RecurrenceType = (typeof RecurrenceType)[keyof typeof RecurrenceType];
+
+// Wall-clock values are local strings ("YYYY-MM-DD", "HH:mm") read in the user's timezone,
+// so a 07:00 task stays at 07:00 after travel or a clock change.
+@Entity('tasks')
+@Index(['userId', 'date'])
+@Index(['userId', 'completedAt'])
+export class Task {
+  @UuidKey() id!: string;
+  @Column({ type: 'uuid' }) userId!: string;
+  @Column({ type: 'uuid', nullable: true }) categoryId!: string | null;
+  @Column({ type: 'text' }) title!: string;
+  @Column({ type: 'text', nullable: true }) description!: string | null;
+  @Column({ type: 'text', nullable: true }) notes!: string | null;
+  @Column({ type: 'text', nullable: true }) date!: string | null;
+  @Column({ type: 'text', nullable: true }) startTime!: string | null;
+  @Column({ type: 'text', nullable: true }) dueTime!: string | null;
+  @Column({ type: 'enum', enum: Object.values(TaskPriority), enumName: 'task_priority', default: 'MEDIUM' }) priority!: TaskPriority;
+  @Column({ type: 'enum', enum: Object.values(RecurrenceType), enumName: 'recurrence_type', default: 'NONE' }) recurrence!: RecurrenceType;
+  @Column({ type: 'int', array: true, default: '{}' }) recurrenceDays!: number[];
+  @Column({ type: 'text', nullable: true }) recurrenceEnd!: string | null;
+  /** Completion of a one-off task. Repeating tasks use TaskCompletion. */
+  @Column({ ...timestamp, nullable: true }) completedAt!: Date | null;
+  @Created() createdAt!: Date;
+  @Updated() updatedAt!: Date;
+
+  @ManyToOne(() => User, { onDelete: 'CASCADE', nullable: false })
+  @JoinColumn({ name: 'userId' })
+  user?: Relation<User>;
+
+  @ManyToOne(() => TaskCategory, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'categoryId' })
+  category?: Relation<TaskCategory> | null;
+
+  @OneToMany(() => TaskReminder, (reminder) => reminder.task)
+  reminders?: Relation<TaskReminder>[];
+
+  @OneToMany(() => TaskCompletion, (completion) => completion.task)
+  completions?: Relation<TaskCompletion>[];
+}

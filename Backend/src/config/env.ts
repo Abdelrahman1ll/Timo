@@ -1,0 +1,55 @@
+export interface Env {
+  NODE_ENV: string;
+  PORT: number;
+  DATABASE_URL: string;
+  JWT_ACCESS_SECRET: string;
+  JWT_ACCESS_TTL: number;
+  REFRESH_TOKEN_DAYS: number;
+  CORS_ORIGINS: string;
+  SWAGGER_ENABLED: string;
+  ADMIN_API_KEY: string;
+  FIREBASE_SERVICE_ACCOUNT_FILE: string;
+  APNS_KEY_FILE: string;
+  APNS_KEY_ID: string;
+  APNS_TEAM_ID: string;
+  APNS_BUNDLE_ID: string;
+  APNS_PRODUCTION: string;
+}
+
+function required(raw: Record<string, unknown>, key: string): string {
+  const value = String(raw[key] ?? '').trim();
+  if (!value) throw new Error(`Missing required environment variable ${key}`);
+  return value;
+}
+
+function positiveInt(raw: Record<string, unknown>, key: string, fallback: number): number {
+  const value = Number(raw[key] || fallback);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`Environment variable ${key} must be a positive integer`);
+  }
+  return value;
+}
+
+/** Fails fast at boot instead of at the first request that needs a missing value. */
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const secret = required(raw, 'JWT_ACCESS_SECRET');
+  if (secret.length < 32) throw new Error('JWT_ACCESS_SECRET must be at least 32 characters');
+  const text = (key: string, fallback = '') => String(raw[key] ?? fallback);
+  return {
+    NODE_ENV: text('NODE_ENV', 'development'),
+    PORT: positiveInt(raw, 'PORT', 3000),
+    DATABASE_URL: required(raw, 'DATABASE_URL'),
+    JWT_ACCESS_SECRET: secret,
+    JWT_ACCESS_TTL: positiveInt(raw, 'JWT_ACCESS_TTL', 900),
+    REFRESH_TOKEN_DAYS: positiveInt(raw, 'REFRESH_TOKEN_DAYS', 30),
+    CORS_ORIGINS: text('CORS_ORIGINS'),
+    SWAGGER_ENABLED: text('SWAGGER_ENABLED', 'false'),
+    ADMIN_API_KEY: text('ADMIN_API_KEY'),
+    FIREBASE_SERVICE_ACCOUNT_FILE: text('FIREBASE_SERVICE_ACCOUNT_FILE'),
+    APNS_KEY_FILE: text('APNS_KEY_FILE'),
+    APNS_KEY_ID: text('APNS_KEY_ID'),
+    APNS_TEAM_ID: text('APNS_TEAM_ID'),
+    APNS_BUNDLE_ID: text('APNS_BUNDLE_ID', 'com.timo.app'),
+    APNS_PRODUCTION: text('APNS_PRODUCTION', 'false'),
+  };
+}
