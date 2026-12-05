@@ -1,0 +1,61 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../../shared/api/api';
+import { errorMessage } from '../../../shared/api/baseQuery';
+import { notificationsAllowed } from '../../../shared/notifications/scheduler';
+import { deviceInfo, timezone } from '../../../shared/services/device';
+import { tokenStore } from '../../../shared/services/secureStorage';
+import { sessionActions } from '../../../shared/store/session';
+import { useAppDispatch, useCommit } from '../../../shared/store/hooks';
+import { validate, type AuthErrors, type AuthValues, type Mode } from './validate';
+
+export function useAuth() {
+  const dispatch = useAppDispatch();
+  const { t, i18n } = useTranslation('auth');
+  const commit = useCommit();
+  const [login, loginState] = api.useLoginMutation();
+  const [register, registerState] = api.useRegisterMutation();
+  const [mode, setMode] = useState<Mode>('signIn');
+  const [values, setValues] = useState<AuthValues>({ name: '', email: '', password: '' });
+  const [errors, setErrors] = useState<AuthErrors>({});
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const submit = async () => {
+    const found = validate(mode, values);
+    setErrors(found);
+    setFailure(null);
+    if (Object.keys(found).length) return;
+    try {
+      const device = await deviceInfo();
+      const credentials = { email: values.email.trim(), password: values.password, device };
+      const session =
+        mode === 'signIn'
+          ? await login(credentials).unwrap()
+          : await register({ ...credentials, name: values.name.trim(), timezone: timezone() }).unwrap();
+      await tokenStore.set(session);
+      dispatch(sessionActions.signedIn({ user: session.user, deviceId: session.deviceId }));
+      // A new account keeps the language it was created in.
+      if (mode === 'signUp') commit({ type: 'settings.update', patch: { language: i18n.language === 'ar' ? 'ar' : 'en' } });
+      // The root layout registers for push once the session is active.
+      await notificationsAllowed(true);
+    } catch (error) {
+      const offline = (error as { status?: unknown }).status === 'FETCH_ERROR';
+      setFailure(offline ? t('errors.network') : (errorMessage(error) ?? t('errors.generic')));
+    }
+  };
+
+  return {
+    mode,
+    values,
+    errors,
+    failure,
+    busy: loginState.isLoading || registerState.isLoading,
+    setMode: (next: Mode) => {
+      setMode(next);
+      setErrors({});
+      setFailure(null);
+    },
+    set: (key: keyof AuthValues) => (value: string) => setValues((v) => ({ ...v, [key]: value })),
+    submit,
+  };
+}

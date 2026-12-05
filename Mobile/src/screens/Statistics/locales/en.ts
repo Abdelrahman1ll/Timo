@@ -1,0 +1,15 @@
+export default {
+  title: 'Statistics',
+  week: '7 days',
+  month: '30 days',
+  average: 'Average day score',
+  tasks: 'Tasks completed',
+  focus: 'Focus minutes',
+  screen: 'Screen time (minutes)',
+  score: 'Day score',
+  ratio: '{{done}} of {{total}}',
+  habits: 'Habit streaks',
+  noHabits: 'No habits yet.',
+  streak: '{{count}} now, best {{best}}',
+  needOnline: 'Reports are calculated on the server. Connect to see them.',
+};

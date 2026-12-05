@@ -1,0 +1,35 @@
+import type en from './en';
+
+const ar: typeof en = {
+  title: 'الإعدادات',
+  appearance: 'المظهر',
+  theme: { system: 'حسب النظام', light: 'فاتح', dark: 'داكن' },
+  language: 'اللغة',
+  weekStart: 'بداية الأسبوع',
+  notifications: 'الإشعارات',
+  notificationsEnabled: 'السماح بالتذكيرات',
+  soundEnabled: 'الصوت',
+  vibrationEnabled: 'الاهتزاز',
+  taskReminders: 'تذكيرات المهام',
+  routineReminders: 'تذكيرات الروتين',
+  habitReminders: 'تذكيرات العادات',
+  limitWarnings: 'تحذيرات قبل انتهاء الحد',
+  announcements: 'إعلانات من تيمو',
+  limitWarningPercent: 'التحذير عند (% من الحد)',
+  snoozeMinutes: 'مدة التأجيل (دقائق)',
+  focus: 'التركيز والأهداف',
+  focusMinutes: 'مدة الجلسة',
+  shortBreakMinutes: 'استراحة قصيرة',
+  longBreakMinutes: 'استراحة طويلة',
+  sessionsBeforeLong: 'جلسات قبل الاستراحة الطويلة',
+  dailyFocusGoalMinutes: 'هدف التركيز اليومي (دقائق)',
+  dailyScreenGoalMinutes: 'هدف وقت الشاشة اليومي (دقائق)',
+  allowed: 'مسموحة دائمًا أثناء التركيز',
+  allowedHint: 'تبقى هذه التطبيقات متاحة حتى لو كانت محددة للحجب.',
+  noApps: 'أضف تطبيقات من «التطبيقات والحدود» أولًا.',
+  sync: 'مزامنة الآن',
+  synced: 'كل شيء محدّث.',
+  syncFailed: 'تعذّرت المزامنة. تغييراتك محفوظة على هذا الهاتف.',
+};
+
+export default ar;

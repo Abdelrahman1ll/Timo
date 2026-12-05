@@ -1,0 +1,33 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "link-statistics"
+- tapOn:
+    id: "link-statistics"
+- assertVisible:
+    id: "statistics-screen"
+- tapOn:
+    id: "range-month"
+- tapOn:
+    id: "range-week"
+- assertNotVisible:
+    id: "statistics-offline"
+- takeScreenshot: statistics
+# Reports come from the server, and say so without a connection.
+- setAirplaneMode: enabled
+- tapOn:
+    id: "back"
+- scrollUntilVisible:
+    element:
+      id: "link-statistics"
+- tapOn:
+    id: "link-statistics"
+- tapOn:
+    id: "range-month"
+- assertVisible:
+    id: "statistics-offline"
+- setAirplaneMode: disabled

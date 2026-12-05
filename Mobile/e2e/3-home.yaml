@@ -1,0 +1,43 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- scrollUntilVisible:
+    element:
+      id: "empty-action"
+- tapOn:
+    id: "empty-action"
+- tapOn:
+    id: "task-title"
+- inputText: "Home task"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "task-date"
+- tapOn:
+    id: "task-date"
+- tapOn: "OK"
+- scrollUntilVisible:
+    element:
+      id: "task-save"
+- tapOn:
+    id: "task-save"
+- tapOn:
+    id: "tab-home"
+- scrollUntilVisible:
+    element:
+      id: "home-task-Home task"
+- tapOn:
+    id: "home-task-Home task"
+- takeScreenshot: home
+- scrollUntilVisible:
+    element:
+      id: "home-notifications"
+    direction: UP
+- tapOn:
+    id: "home-notifications"
+- assertVisible:
+    id: "notifications-screen"
+- tapOn:
+    id: "back"
+- assertVisible:
+    id: "home-screen"

@@ -1,0 +1,55 @@
+appId: com.timo.app
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-skip"
+- scrollUntilVisible:
+    element:
+      id: "auth-submit"
+- tapOn:
+    id: "auth-submit"
+- assertVisible: "Enter a valid email.*"
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+- tapOn:
+    id: "sign-out"
+- assertVisible:
+    id: "auth-screen"
+# A wrong password is refused.
+- tapOn:
+    id: "auth-email"
+- inputText: "${output.email}"
+- hideKeyboard
+- tapOn:
+    id: "auth-password"
+- inputText: "wrong-password"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "auth-submit"
+- tapOn:
+    id: "auth-submit"
+- assertVisible:
+    id: "auth-failure"
+- tapOn:
+    id: "auth-password"
+- eraseText
+- inputText: "e2e-password-123"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "auth-submit"
+- tapOn:
+    id: "auth-submit"
+- assertVisible:
+    id: "home-screen"
+# The session survives a restart.
+- stopApp
+- launchApp
+- assertVisible:
+    id: "home-screen"

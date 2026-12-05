@@ -1,0 +1,72 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-tasks"
+- assertVisible:
+    id: "tasks-screen"
+- tapOn:
+    id: "tasks-add"
+- scrollUntilVisible:
+    element:
+      id: "task-save"
+- tapOn:
+    id: "task-save"
+- assertVisible:
+    id: "task-error"
+- scrollUntilVisible:
+    element:
+      id: "task-title"
+    direction: UP
+- tapOn:
+    id: "task-title"
+- inputText: "Write report"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "priority-HIGH"
+- tapOn:
+    id: "priority-HIGH"
+- scrollUntilVisible:
+    element:
+      id: "task-save"
+- tapOn:
+    id: "task-save"
+- assertVisible:
+    id: "task-Write report"
+- tapOn:
+    id: "filter-LOW"
+- assertNotVisible:
+    id: "task-Write report"
+- tapOn:
+    id: "filter-HIGH"
+- assertVisible:
+    id: "task-Write report"
+- tapOn:
+    id: "check-Write report"
+- assertNotVisible:
+    id: "task-Write report"
+- tapOn:
+    id: "tasks-status-completed"
+- assertVisible:
+    id: "task-Write report"
+- tapOn:
+    id: "task-Write report"
+- scrollUntilVisible:
+    element:
+      id: "task-delete"
+- tapOn:
+    id: "task-delete"
+- assertNotVisible:
+    id: "task-Write report"
+- tapOn:
+    id: "tasks-mode-agenda"
+- tapOn:
+    id: "agenda-next"
+- tapOn:
+    id: "agenda-previous"
+- takeScreenshot: tasks
+- tapOn:
+    id: "tasks-calendar"
+- assertVisible:
+    id: "calendar-screen"

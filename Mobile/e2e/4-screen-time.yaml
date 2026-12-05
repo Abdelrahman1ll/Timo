@@ -1,0 +1,37 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-screen-time"
+- assertVisible:
+    id: "screen-time-screen"
+- tapOn:
+    id: "period-week"
+- tapOn:
+    id: "period-month"
+- tapOn:
+    id: "period-day"
+# Usage access is granted in system settings.
+- scrollUntilVisible:
+    element:
+      id: "grant-usageAccess"
+- tapOn:
+    id: "grant-usageAccess"
+- tapOn: "Timo"
+- tapOn: "Permit usage access"
+- back
+- back
+- scrollUntilVisible:
+    element:
+      id: "protection"
+- tapOn:
+    id: "protection"
+- takeScreenshot: screen-time
+- scrollUntilVisible:
+    element:
+      id: "screen-time-manage"
+    direction: UP
+- tapOn:
+    id: "screen-time-manage"
+- assertVisible:
+    id: "apps-screen"

@@ -1,0 +1,32 @@
+appId: com.timo.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- tapOn:
+    id: "onboarding-skip"
+- tapOn:
+    id: "auth-mode-signUp"
+- evalScript: ${output.email = "e2e" + Date.now() + "@example.com"}
+- tapOn:
+    id: "auth-name"
+- inputText: "Sara"
+- hideKeyboard
+- tapOn:
+    id: "auth-email"
+- inputText: "${output.email}"
+- hideKeyboard
+- tapOn:
+    id: "auth-password"
+- inputText: "e2e-password-123"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "auth-submit"
+- tapOn:
+    id: "auth-submit"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 20000

@@ -1,0 +1,91 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { Provider } from 'react-redux';
+import { useFocusWatcher } from '../screens/Focus/logic/useFocusWatcher';
+import { restoreLanguage } from '../shared/i18n';
+// These two also define the background tasks, which must happen at module load.
+import { listenForNotifications, registerForPush } from '../shared/notifications/push';
+import { notificationsAllowed } from '../shared/notifications/scheduler';
+import { registerBackgroundSync } from '../shared/services/background';
+import { startSyncEffects } from '../shared/services/sync';
+import { useAppSelector } from '../shared/store/hooks';
+import { restoreStore, store } from '../shared/store/store';
+import { useAppFonts } from '../shared/theme/fonts';
+import { useTheme } from '../shared/theme/useTheme';
+
+void SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  return (
+    <Provider store={store}>
+      <Root />
+    </Provider>
+  );
+}
+
+function Root() {
+  const [restored, setRestored] = useState(false);
+  const [fontsLoaded, fontError] = useAppFonts();
+  const status = useAppSelector((s) => s.session.status);
+  const { scheme, colors } = useTheme();
+  useFocusWatcher();
+
+  useEffect(() => {
+    let stop: (() => void)[] = [];
+    let alive = true;
+    void restoreStore()
+      .then(restoreLanguage)
+      .catch((error) => console.warn('Restore failed:', error.message))
+      .then(() => {
+        if (!alive) return;
+        stop = [startSyncEffects(), listenForNotifications()];
+        void registerBackgroundSync();
+        setRestored(true);
+      });
+    return () => {
+      alive = false;
+      stop.forEach((fn) => fn());
+    };
+  }, []);
+
+  // Push tokens change over time, so a restored session registers again on each launch.
+  const resumed = restored && status === 'signedIn';
+  useEffect(() => {
+    if (resumed) void notificationsAllowed(false).then((ok) => ok && registerForPush());
+  }, [resumed]);
+
+  const ready = restored && status !== 'loading' && (fontsLoaded || !!fontError);
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
+  if (!ready) return null;
+
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const signedIn = status === 'signedIn';
+  return (
+    <ThemeProvider
+      value={{ ...base, colors: { ...base.colors, background: colors.background, card: colors.surface, primary: colors.primary } }}
+    >
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="onboarding" />
+          <Stack.Screen name="auth" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="apps" />
+          <Stack.Screen name="calendar" />
+          <Stack.Screen name="routine" />
+          <Stack.Screen name="habits" />
+          <Stack.Screen name="statistics" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="settings" />
+        </Stack.Protected>
+      </Stack>
+    </ThemeProvider>
+  );
+}

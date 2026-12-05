@@ -1,0 +1,346 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
+import * as Haptics from 'expo-haptics';
+import { Minus, Plus, type LucideIcon } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+  type TextProps,
+} from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { formatDate, localInstant, toLocalDate, toLocalTime } from '../domain/dates';
+import { fonts } from '../theme/fonts';
+import { radius, space, type Tone } from '../theme/tokens';
+import { useTheme } from '../theme/useTheme';
+
+const variants = {
+  display: { fontFamily: fonts.display, fontSize: 28, lineHeight: 38 },
+  title: { fontFamily: fonts.display, fontSize: 20, lineHeight: 30 },
+  numeral: { fontFamily: fonts.numeral, fontSize: 32, lineHeight: 42 },
+  heading: { fontFamily: fonts.strong, fontSize: 16, lineHeight: 24 },
+  body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 23 },
+  label: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20 },
+  caption: { fontFamily: fonts.body, fontSize: 12, lineHeight: 18 },
+};
+
+export function AppText({
+  variant = 'body',
+  tone = 'ink',
+  color,
+  style,
+  ...rest
+}: TextProps & { variant?: keyof typeof variants; tone?: Tone; color?: string }) {
+  const { colors } = useTheme();
+  return <Text {...rest} style={[variants[variant], { color: color ?? colors[tone] }, style]} />;
+}
+
+const tap = () => {
+  if (Platform.OS !== 'web') void Haptics.selectionAsync();
+};
+
+export function Button({
+  label,
+  onPress,
+  kind = 'primary',
+  icon: Icon,
+  loading,
+  disabled,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  kind?: 'primary' | 'secondary' | 'danger' | 'plain';
+  icon?: LucideIcon;
+  loading?: boolean;
+  disabled?: boolean;
+  testID?: string;
+}) {
+  const { colors } = useTheme();
+  const background = { primary: colors.primary, secondary: colors.raised, danger: colors.raised, plain: 'transparent' }[kind];
+  const foreground = { primary: colors.onPrimary, secondary: colors.ink, danger: colors.coral, plain: colors.primary }[kind];
+  const off = disabled || loading;
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!off, busy: !!loading }}
+      disabled={off}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.button, { backgroundColor: background, opacity: off ? 0.5 : pressed ? 0.8 : 1 }]}
+    >
+      {loading ? <ActivityIndicator color={foreground} /> : Icon ? <Icon size={18} color={foreground} /> : null}
+      <AppText variant="heading" color={foreground}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+export function IconButton({
+  icon: Icon,
+  label,
+  onPress,
+  tone = 'ink',
+  testID,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+  tone?: Tone;
+  testID?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.icon, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <Icon size={22} color={colors[tone]} />
+    </Pressable>
+  );
+}
+
+export function Chip({ label, selected, onPress, color, testID }: { label: string; selected?: boolean; onPress?: () => void; color?: string; testID?: string }) {
+  const { colors } = useTheme();
+  const accent = color ?? colors.primary;
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={[styles.chip, { backgroundColor: selected ? accent : colors.raised }]}
+    >
+      <AppText variant="label" color={selected ? '#FFFFFF' : colors.ink}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  testID,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  testID?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.segmented, { backgroundColor: colors.raised }]}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            testID={testID ? `${testID}-${option.value}` : undefined}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(option.value)}
+            style={[styles.segment, active && { backgroundColor: colors.surface }]}
+          >
+            <AppText variant="label" tone={active ? 'ink' : 'muted'} numberOfLines={1}>
+              {option.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.xs }}>
+      <AppText variant="label" tone="muted">
+        {label}
+      </AppText>
+      {children}
+    </View>
+  );
+}
+
+export function Input({ label, error, style, ...rest }: TextInputProps & { label: string; error?: string | null }) {
+  const { colors } = useTheme();
+  const { i18n } = useTranslation();
+  return (
+    <Field label={label}>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={colors.muted}
+        {...rest}
+        style={[
+          styles.input,
+          {
+            color: colors.ink,
+            backgroundColor: colors.raised,
+            borderColor: error ? colors.coral : 'transparent',
+            textAlign: i18n.dir() === 'rtl' ? 'right' : 'left',
+          },
+          rest.multiline && styles.multiline,
+          style,
+        ]}
+      />
+      {error ? (
+        <AppText variant="caption" tone="coral" accessibilityLiveRegion="polite">
+          {error}
+        </AppText>
+      ) : null}
+    </Field>
+  );
+}
+
+export function Toggle({ label, hint, value, onChange, testID }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.toggle}>
+      <View style={{ flex: 1 }}>
+        <AppText>{label}</AppText>
+        {hint ? (
+          <AppText variant="caption" tone="muted">
+            {hint}
+          </AppText>
+        ) : null}
+      </View>
+      <Switch testID={testID} accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.line }} />
+    </View>
+  );
+}
+
+export function Stepper({
+  label,
+  value,
+  onChange,
+  step = 1,
+  min = 0,
+  max = 1440,
+  format = String,
+  testID,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  step?: number;
+  min?: number;
+  max?: number;
+  format?: (v: number) => string;
+  testID?: string;
+}) {
+  const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  return (
+    <View style={styles.toggle}>
+      <AppText style={{ flex: 1 }}>{label}</AppText>
+      <IconButton icon={Minus} label={`${label} −`} onPress={() => onChange(clamp(value - step))} testID={testID && `${testID}-down`} />
+      <AppText variant="heading" style={styles.stepValue} testID={testID}>
+        {format(value)}
+      </AppText>
+      <IconButton icon={Plus} label={`${label} +`} onPress={() => onChange(clamp(value + step))} testID={testID && `${testID}-up`} />
+    </View>
+  );
+}
+
+/** A date ("YYYY-MM-DD") or time ("HH:mm") chosen with the platform picker. */
+export function PickerField({
+  label,
+  mode,
+  value,
+  onChange,
+  testID,
+}: {
+  label: string;
+  mode: 'date' | 'time';
+  value: string | null;
+  onChange: (value: string | null) => void;
+  testID?: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const { scheme } = useTheme();
+  const [open, setOpen] = useState(false);
+  const current = new Date();
+  const date =
+    mode === 'date'
+      ? localInstant(value ?? toLocalDate(current), '12:00')
+      : localInstant(toLocalDate(current), value ?? '09:00');
+  const shown = value
+    ? mode === 'date'
+      ? formatDate(value, i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })
+      : value
+    : t('common:notSet');
+  return (
+    <Field label={label}>
+      <View style={styles.pickerRow}>
+        <View style={{ flex: 1 }}>
+          <Button testID={testID} kind="secondary" label={shown} onPress={() => setOpen(true)} />
+        </View>
+        {value ? <Button kind="plain" label={t('common:clear')} onPress={() => onChange(null)} /> : null}
+      </View>
+      {open ? (
+        <>
+          <DateTimePicker
+            value={date}
+            mode={mode}
+            is24Hour
+            themeVariant={scheme}
+            onChange={(event, selected) => {
+              if (Platform.OS === 'android') setOpen(false);
+              if (event.type !== 'dismissed' && selected) {
+                onChange(mode === 'date' ? toLocalDate(selected) : toLocalTime(selected));
+              }
+            }}
+          />
+          {Platform.OS === 'ios' ? <Button kind="plain" label={t('common:done')} onPress={() => setOpen(false)} /> : null}
+        </>
+      ) : null}
+    </Field>
+  );
+}
+
+export function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.week}>
+      {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+        <Chip
+          key={day}
+          testID={`weekday-${day}`}
+          label={t(`common:weekday.${day}`)}
+          selected={value.includes(day)}
+          onPress={() => onChange(value.includes(day) ? value.filter((d) => d !== day) : [...value, day].sort())}
+        />
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: { minHeight: 48, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  icon: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center' },
+  segmented: { flexDirection: 'row', borderRadius: radius.control, padding: 4, gap: 4 },
+  segment: { flex: 1, minHeight: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs },
+  input: { minHeight: 48, borderRadius: radius.control, borderWidth: 1, paddingHorizontal: space.md, fontFamily: fonts.body, fontSize: 15 },
+  multiline: { minHeight: 88, paddingTop: space.md, textAlignVertical: 'top' },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
+  stepValue: { minWidth: 72, textAlign: 'center' },
+  pickerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  week: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+});

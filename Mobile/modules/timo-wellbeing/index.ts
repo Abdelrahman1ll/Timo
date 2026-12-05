@@ -1,0 +1,87 @@
+import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
+import type { NativeRules } from './src/rules';
+
+export type { NativeRules, NativeStrings } from './src/rules';
+export { buildRules } from './src/rules';
+
+export interface Capabilities {
+  /** Android: Usage Access. iOS: Family Controls authorization. */
+  usageAccess: boolean;
+  /** Android only: "Display over other apps", required to cover a blocked app. */
+  overlay: boolean;
+  exactAlarms: boolean;
+  batteryUnrestricted: boolean;
+  monitoring: boolean;
+}
+
+export type PermissionKind = 'usageAccess' | 'overlay' | 'exactAlarms' | 'batteryUnrestricted';
+
+export interface InstalledApp {
+  packageName: string;
+  label: string;
+  category: string | null;
+  icon: string | null;
+}
+
+export interface AppUsage {
+  packageName: string;
+  totalMs: number;
+  launches: number;
+}
+
+export interface GrantedException {
+  clientId: string;
+  limitId: string;
+  grantedAt: string;
+  expiresAt: string;
+  localDate: string;
+}
+
+export interface IosSelection {
+  selectionId: string;
+  applications: number;
+  categories: number;
+}
+
+interface TimoWellbeingNative {
+  getCapabilities(): Promise<Capabilities>;
+  requestPermission(kind: PermissionKind): Promise<void>;
+  setRules(json: string): Promise<void>;
+  setMonitoring(enabled: boolean): Promise<void>;
+  drainExceptions(): Promise<GrantedException[]>;
+  // Android only
+  getInstalledApps?(): Promise<InstalledApp[]>;
+  getUsage?(startMs: number, endMs: number): Promise<AppUsage[]>;
+  // iOS only
+  pickApps?(selectionId: string, title: string): Promise<IosSelection | null>;
+}
+
+const native = requireOptionalNativeModule<TimoWellbeingNative>('TimoWellbeing');
+
+const unsupported: Capabilities = {
+  usageAccess: false,
+  overlay: false,
+  exactAlarms: false,
+  batteryUnrestricted: false,
+  monitoring: false,
+};
+
+/**
+ * Device-level monitoring and restriction. Absent in Expo Go, on web and in tests;
+ * callers must check `isAvailable` rather than pretend.
+ */
+export const wellbeing = {
+  isAvailable: native !== null,
+  /** Only Android lets an app read the installed apps and their usage times. */
+  canReadUsage: native !== null && Platform.OS === 'android',
+  getCapabilities: () => native?.getCapabilities() ?? Promise.resolve(unsupported),
+  requestPermission: (kind: PermissionKind) => native?.requestPermission(kind) ?? Promise.resolve(),
+  setRules: (rules: NativeRules) => native?.setRules(JSON.stringify(rules)) ?? Promise.resolve(),
+  setMonitoring: (enabled: boolean) => native?.setMonitoring(enabled) ?? Promise.resolve(),
+  getInstalledApps: () => native?.getInstalledApps?.() ?? Promise.resolve<InstalledApp[]>([]),
+  getUsage: (startMs: number, endMs: number) => native?.getUsage?.(startMs, endMs) ?? Promise.resolve<AppUsage[]>([]),
+  drainExceptions: () => native?.drainExceptions() ?? Promise.resolve<GrantedException[]>([]),
+  pickApps: (selectionId: string, title: string) =>
+    native?.pickApps?.(selectionId, title) ?? Promise.resolve<IosSelection | null>(null),
+};

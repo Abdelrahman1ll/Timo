@@ -1,0 +1,78 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "link-apps"
+- tapOn:
+    id: "link-apps"
+- assertVisible:
+    id: "apps-screen"
+- scrollUntilVisible:
+    element:
+      id: "new-group"
+- tapOn:
+    id: "new-group"
+- tapOn:
+    id: "group-name"
+- inputText: "Focus group"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "target-save"
+- tapOn:
+    id: "target-save"
+- assertVisible: "Focus group"
+# Limit an installed app. Needs usage access, see flow 4.
+- tapOn:
+    id: "tab-screen-time"
+- scrollUntilVisible:
+    element:
+      id: "grant-usageAccess"
+- tapOn:
+    id: "grant-usageAccess"
+- tapOn: "Timo"
+- tapOn: "Permit usage access"
+- back
+- back
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "link-apps"
+- tapOn:
+    id: "link-apps"
+- scrollUntilVisible:
+    element:
+      id: "app-search"
+- tapOn:
+    id: "app-search"
+- inputText: "Chrome"
+- hideKeyboard
+- tapOn:
+    text: "Chrome"
+    index: 1
+- scrollUntilVisible:
+    element:
+      id: "limit-schedule"
+- tapOn:
+    id: "limit-schedule"
+- scrollUntilVisible:
+    element:
+      id: "target-save"
+- tapOn:
+    id: "target-save"
+- scrollUntilVisible:
+    element:
+      id: "app-Chrome"
+- tapOn:
+    id: "app-Chrome"
+- scrollUntilVisible:
+    element:
+      id: "target-remove"
+- tapOn:
+    id: "target-remove"
+- assertNotVisible:
+    id: "app-Chrome"

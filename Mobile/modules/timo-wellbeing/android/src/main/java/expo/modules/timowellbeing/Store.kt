@@ -1,0 +1,82 @@
+package expo.modules.timowellbeing
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
+
+/** Everything the service needs survives process death in SharedPreferences. */
+class Store(context: Context) {
+  private val prefs = context.applicationContext.getSharedPreferences("timo.wellbeing", Context.MODE_PRIVATE)
+
+  var enabled: Boolean
+    get() = prefs.getBoolean("enabled", false)
+    set(value) = prefs.edit().putBoolean("enabled", value).apply()
+
+  var rulesJson: String?
+    get() = prefs.getString("rules", null)
+    set(value) = prefs.edit().putString("rules", value).apply()
+
+  /** The monitor is needed for limits the user switched on, and for any running focus session. */
+  val wanted: Boolean
+    get() = enabled || rulesJson?.let { runCatching { Rules.parse(it) }.getOrNull() }?.focusRunning() == true
+
+  /** True the first time a key is seen, so each notice is shown once. */
+  @Synchronized
+  fun once(key: String, date: String): Boolean {
+    val entry = "$date|$key"
+    val seen = prefs.getStringSet("notices", emptySet())!!
+    if (entry in seen) return false
+    prefs.edit().putStringSet("notices", seen.filter { it.startsWith(date) }.toSet() + entry).apply()
+    return true
+  }
+
+  private fun granted(): List<JSONObject> {
+    val array = JSONArray(prefs.getString("granted", "[]"))
+    return (0 until array.length()).map { array.getJSONObject(it) }
+  }
+
+  private fun saveGranted(list: List<JSONObject>) =
+    prefs.edit().putString("granted", JSONArray(list).toString()).apply()
+
+  /** Exceptions granted on the block screen, kept for the day even after the app has collected them. */
+  @Synchronized
+  fun grantedFor(limitId: String): List<Exemption> =
+    granted().filter { it.getString("limitId") == limitId }
+      .map { Exemption(it.getString("clientId"), it.getString("localDate"), it.getLong("expiresAtMs")) }
+
+  @Synchronized
+  fun grant(limitId: String, minutes: Int, now: Long, localDate: String) {
+    val expires = now + minutes * 60_000L
+    val entry = JSONObject()
+      .put("clientId", UUID.randomUUID().toString())
+      .put("limitId", limitId)
+      .put("grantedAt", iso(now))
+      .put("expiresAt", iso(expires))
+      .put("expiresAtMs", expires)
+      .put("localDate", localDate)
+      .put("collected", false)
+    saveGranted(granted().filter { it.getString("localDate") == localDate || it.getLong("expiresAtMs") > now || !it.getBoolean("collected") } + entry)
+  }
+
+  @Synchronized
+  fun drain(): List<Map<String, String>> {
+    val all = granted()
+    val fresh = all.filter { !it.getBoolean("collected") }
+    val result = fresh.map { item ->
+      listOf("clientId", "limitId", "grantedAt", "expiresAt", "localDate").associateWith { item.getString(it) }
+    }
+    fresh.forEach { it.put("collected", true) }
+    saveGranted(all)
+    return result
+  }
+
+  private fun iso(ms: Long): String =
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+      .apply { timeZone = TimeZone.getTimeZone("UTC") }
+      .format(Date(ms))
+}

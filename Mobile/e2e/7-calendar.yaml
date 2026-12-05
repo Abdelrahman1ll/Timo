@@ -1,0 +1,43 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "link-calendar"
+- tapOn:
+    id: "link-calendar"
+- assertVisible:
+    id: "calendar-screen"
+- tapOn:
+    id: "month-next"
+- tapOn:
+    id: "month-previous"
+- scrollUntilVisible:
+    element:
+      id: "empty-action"
+- tapOn:
+    id: "empty-action"
+- tapOn:
+    id: "task-title"
+- inputText: "Dentist"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "task-save"
+- tapOn:
+    id: "task-save"
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "link-calendar"
+- tapOn:
+    id: "link-calendar"
+- scrollUntilVisible:
+    element:
+      id: "task-Dentist"
+- tapOn:
+    id: "check-Dentist"
+- takeScreenshot: calendar

@@ -1,0 +1,108 @@
+package expo.modules.timowellbeing
+
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.os.PowerManager
+
+/** One tick of monitoring: which app is in front, and does a rule forbid it right now? */
+class Enforcer(private val context: Context) {
+  private val store = Store(context)
+  private val reader = UsageReader(context)
+  private val overlay = BlockOverlay(context)
+  private val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+  private val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+  private var parsed: Pair<String, Rules>? = null
+
+  private val exempt: Set<String> by lazy {
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    context.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet() +
+      context.packageName
+  }
+
+  fun rules(): Rules? {
+    val json = store.rulesJson ?: return null
+    parsed?.let { if (it.first == json) return it.second }
+    return runCatching { Rules.parse(json) }.getOrNull()?.also { parsed = json to it }
+  }
+
+  /** Returns false once there is nothing left to watch. */
+  fun tick(): Boolean {
+    if (!store.wanted) {
+      overlay.hide()
+      return false
+    }
+    check()
+    return true
+  }
+
+  private fun check() {
+    val rules = rules()
+    if (rules == null || !power.isInteractive || keyguard.isKeyguardLocked) return overlay.hide()
+    val moment = Moment.of(System.currentTimeMillis())
+    val usage = reader.read(moment.startOfDay, moment.now, moment.now)
+    val app = usage.foreground
+    if (app == null || app in exempt) return overlay.hide()
+
+    val focus = rules.focus
+    if (focus != null && focus.endsAt > moment.now && app in focus.packages) {
+      return block(rules, "focus:${focus.endsAt}", moment, appName(app), "focusBody", null)
+    }
+
+    // Limits and schedules apply only while the user has protection switched on.
+    val limits = if (store.enabled) rules.rules.filter { app in it.packages } else emptyList()
+    for (rule in limits) {
+      val exemptions = (rule.exceptions + store.grantedFor(rule.limitId)).distinctBy { it.clientId }
+      if (exemptions.any { it.expiresAt > moment.now }) continue
+      val scheduled = rule.windows.any { moment.inWindow(it) }
+      val budget = rule.minutes[moment.weekday]?.let { it * 60_000L }
+      val remaining = budget?.let { total -> total - rule.packages.sumOf { usage.byPackage[it]?.totalMs ?: 0L } }
+      val spent = remaining != null && remaining <= 0
+
+      if (spent && rules.notifyWarnings && store.once("reached:${rule.limitId}", moment.date)) {
+        Notices.alert(context, "reached:${rule.limitId}", rules.text("reachedTitle"), rules.text("limitBody", rule.name))
+      }
+      if (scheduled || spent) {
+        val left = rule.maxExceptionsPerDay - exemptions.count { it.localDate == moment.date }
+        val extra = rule.takeIf { it.allowExceptions && left > 0 }
+        return block(rules, "limit:${rule.limitId}", moment, rule.name, if (scheduled) "scheduleBody" else "limitBody", extra)
+      }
+      if (budget != null && remaining != null && rules.notifyWarnings &&
+        remaining <= budget * (100 - rules.warnPercent) / 100 && store.once("warn:${rule.limitId}", moment.date)
+      ) {
+        val minutes = ((remaining + 59_999) / 60_000).toInt()
+        Notices.alert(context, "warn:${rule.limitId}", rules.text("warningTitle"), rules.text("warningBody", rule.name, minutes))
+      }
+    }
+    overlay.hide()
+  }
+
+  fun stop() = overlay.hide()
+
+  private fun block(rules: Rules, key: String, moment: Moment, name: String, bodyKey: String, extra: Rule?) {
+    val title = rules.text("blockedTitle", name)
+    val body = rules.text(bodyKey, name)
+    if (!overlay.allowed) {
+      // Without the overlay permission the app cannot be covered; say so with a notice instead.
+      if (store.once(key, moment.date)) Notices.alert(context, key, title, body)
+      return
+    }
+    overlay.show(
+      Block(
+        key = "$key:$bodyKey:${extra != null}",
+        title = title,
+        body = body,
+        homeLabel = rules.text("goHome"),
+        extraLabel = extra?.let { rules.text("allowMore", minutes = it.exceptionMinutes) },
+        onExtra = {
+          if (extra != null) store.grant(extra.limitId, extra.exceptionMinutes, System.currentTimeMillis(), moment.date)
+        },
+      ),
+    )
+  }
+
+  private fun appName(packageName: String): String = runCatching {
+    val manager = context.packageManager
+    manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
+  }.getOrDefault(packageName)
+}

@@ -1,0 +1,18 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "link-notifications"
+- tapOn:
+    id: "link-notifications"
+- assertVisible:
+    id: "notifications-screen"
+- assertVisible: "Scheduled on this phone"
+- takeScreenshot: notifications
+- tapOn:
+    id: "back"
+- assertVisible:
+    id: "profile-screen"

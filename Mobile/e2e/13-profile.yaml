@@ -1,0 +1,29 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- assertVisible:
+    id: "profile-screen"
+- scrollUntilVisible:
+    element:
+      id: "profile-name"
+- tapOn:
+    id: "profile-name"
+- eraseText
+- inputText: "Sara A"
+- hideKeyboard
+- tapOn: "Save name"
+- scrollUntilVisible:
+    element:
+      id: "delete-account"
+- tapOn:
+    id: "delete-account"
+- takeScreenshot: profile
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+- tapOn:
+    id: "sign-out"
+- assertVisible:
+    id: "auth-screen"

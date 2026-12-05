@@ -1,0 +1,43 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "link-settings"
+- tapOn:
+    id: "link-settings"
+- assertVisible:
+    id: "settings-screen"
+- tapOn:
+    id: "theme-dark"
+- takeScreenshot: settings-dark
+- tapOn:
+    id: "theme-light"
+- scrollUntilVisible:
+    element:
+      id: "focusMinutes-up"
+- tapOn:
+    id: "focusMinutes-up"
+- scrollUntilVisible:
+    element:
+      id: "taskReminders"
+- tapOn:
+    id: "taskReminders"
+- scrollUntilVisible:
+    element:
+      id: "sync-now"
+- tapOn:
+    id: "sync-now"
+- assertVisible: "Everything is up to date."
+- scrollUntilVisible:
+    element:
+      id: "language-ar"
+    direction: UP
+- tapOn:
+    id: "language-ar"
+- extendedWaitUntil:
+    visible: "العربية"
+    timeout: 20000
+- takeScreenshot: settings-arabic

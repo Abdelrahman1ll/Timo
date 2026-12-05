@@ -1,0 +1,35 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-focus"
+- assertVisible:
+    id: "focus-screen"
+- tapOn:
+    id: "preset-50"
+- tapOn:
+    id: "preset-custom"
+- scrollUntilVisible:
+    element:
+      id: "focus-minutes-up"
+- tapOn:
+    id: "focus-minutes-up"
+- scrollUntilVisible:
+    element:
+      id: "focus-start"
+- tapOn:
+    id: "focus-start"
+- assertVisible:
+    id: "focus-countdown"
+- takeScreenshot: focus-running
+# A running session survives leaving the app.
+- stopApp
+- launchApp
+- tapOn:
+    id: "tab-focus"
+- assertVisible:
+    id: "focus-countdown"
+- tapOn:
+    id: "focus-stop"
+- assertVisible:
+    id: "focus-start"

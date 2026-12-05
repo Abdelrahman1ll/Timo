@@ -1,0 +1,79 @@
+import { buildRules, type NativeStrings } from '../../../modules/timo-wellbeing';
+import { addDays, toLocalDate } from '../domain/dates';
+import { allowanceFor, limitStatuses } from '../domain/limits';
+import { occursOn, overdueTasks } from '../domain/recurrence';
+import { MAX_PENDING, planNotifications } from '../notifications/planner';
+import { emptySnapshot } from '../store/data';
+import { makeApp, makeHabit, makeLimit, makeTask } from '../testing/app';
+
+const data = { ...emptySnapshot, applications: [makeApp()], limits: [makeLimit()] };
+const strings = {} as NativeStrings;
+const texts = { task: 'at {time}', taskNow: 'now', routine: '{time}', habit: 'habit' };
+
+describe('recurrence', () => {
+  const monthly = makeTask({ date: '2026-01-31', recurrence: 'MONTHLY' });
+
+  it('clamps a monthly task to short months', () => {
+    expect(occursOn(monthly, '2026-02-28')).toBe(true);
+    expect(occursOn(monthly, '2026-02-27')).toBe(false);
+  });
+
+  it('lists unfinished one-off tasks as overdue', () => {
+    expect(overdueTasks([makeTask({ date: '2026-01-01' }), monthly], '2026-02-01')).toHaveLength(1);
+  });
+});
+
+describe('limits', () => {
+  it('prefers the weekday override', () => {
+    // 2026-12-05 is a Saturday.
+    expect(allowanceFor(makeLimit({ dayOverrides: { '6': 120 } }), '2026-12-05')).toBe(120);
+    expect(allowanceFor(makeLimit(), '2026-12-05')).toBe(60);
+  });
+
+  it('subtracts measured usage', () => {
+    expect(limitStatuses(data, { 'ios:selection:a': 45 * 60_000 }, '2026-12-05')[0]).toMatchObject({ used: 45, remaining: 15 });
+  });
+});
+
+describe('native rules', () => {
+  it('expands a budget to every weekday', () => {
+    const [rule] = buildRules(data, null, strings).rules;
+    expect(rule.packages).toEqual(['ios:selection:a']);
+    expect(Object.values(rule.minutes)).toEqual(Array(7).fill(60));
+  });
+
+  it('never blocks an allowed app or during a break', () => {
+    const focus = { phase: 'focus' as const, endsAt: Date.now() + 60_000, blockedApps: ['a', 'b'] };
+    const allowed = { ...data, settings: { ...data.settings, focusAllowedApps: ['b'] } };
+    expect(buildRules(allowed, focus, strings).focus?.packages).toEqual(['a']);
+    expect(buildRules(allowed, { ...focus, phase: 'break' }, strings).focus).toBeNull();
+  });
+});
+
+describe('notification planner', () => {
+  const now = new Date();
+  const task = makeTask({
+    date: toLocalDate(now),
+    startTime: '23:59',
+    recurrence: 'DAILY',
+    reminders: [{ id: 'r', offsetMinutes: 0, isAlarm: true, snoozedUntil: null }],
+  });
+
+  it('plans alarms ahead and skips completed days', () => {
+    const tomorrow = addDays(toLocalDate(now), 1);
+    const done = { ...task, completions: [{ localDate: tomorrow, skipped: false }] };
+    const keys = planNotifications({ ...emptySnapshot, tasks: [done] }, {}, texts, now).map((n) => n.key);
+    expect(keys).toContain(`task:r:${addDays(tomorrow, 1)}`);
+    expect(keys).not.toContain(`task:r:${tomorrow}`);
+  });
+
+  it('stays under the pending limit of iOS', () => {
+    const habits = Array.from({ length: 10 }, (_, i) => makeHabit({ id: `h${i}`, reminderTime: '23:59' }));
+    expect(planNotifications({ ...emptySnapshot, habits }, {}, texts, now)).toHaveLength(MAX_PENDING);
+  });
+
+  it('plans nothing when notifications are off', () => {
+    const off = { ...emptySnapshot, tasks: [task], settings: { ...emptySnapshot.settings, notificationsEnabled: false } };
+    expect(planNotifications(off, {}, texts, now)).toEqual([]);
+  });
+});

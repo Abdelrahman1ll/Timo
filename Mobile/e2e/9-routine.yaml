@@ -1,0 +1,41 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "link-routine"
+- tapOn:
+    id: "link-routine"
+- assertVisible:
+    id: "routine-screen"
+- tapOn:
+    id: "routine-name"
+- inputText: "Morning"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "routine-create"
+- tapOn:
+    id: "routine-create"
+- scrollUntilVisible:
+    element:
+      id: "add-item-Morning"
+- tapOn:
+    id: "add-item-Morning"
+- tapOn:
+    id: "item-title"
+- inputText: "Stretch"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "item-save"
+- tapOn:
+    id: "item-save"
+- scrollUntilVisible:
+    element:
+      id: "item-check-Stretch"
+- tapOn:
+    id: "item-check-Stretch"
+- takeScreenshot: routine

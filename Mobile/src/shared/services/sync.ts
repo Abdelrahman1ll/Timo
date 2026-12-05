@@ -1,0 +1,163 @@
+import NetInfo from '@react-native-community/netinfo';
+import { AppState } from 'react-native';
+import { wellbeing, buildRules, type NativeStrings } from '../../../modules/timo-wellbeing';
+import { api } from '../api/api';
+import { addDays, localInstant, toLocalDate } from '../domain/dates';
+import i18n, { applyLanguage } from '../i18n';
+import { flushOutbox } from '../offline/flush';
+import { planNotifications } from '../notifications/planner';
+import { applyPlan, cancelAll } from '../notifications/scheduler';
+import { dataActions, emptySnapshot, selectView } from '../store/data';
+import { store } from '../store/store';
+import { newId, timezone } from './device';
+
+let syncing: Promise<boolean> | null = null;
+
+function enqueue(op: Parameters<typeof dataActions.enqueued>[0]['op']) {
+  store.dispatch(dataActions.enqueued({ key: newId(), op }));
+}
+
+async function uploadUsage(deviceId: string) {
+  if (!wellbeing.canReadUsage) return;
+  const capabilities = await wellbeing.getCapabilities();
+  if (!capabilities.usageAccess) return;
+  const apps = new Map((await wellbeing.getInstalledApps()).map((a) => [a.packageName, a.label]));
+  const today = toLocalDate(new Date());
+  const records: object[] = [];
+  for (const date of [addDays(today, -1), today]) {
+    const usage = await wellbeing.getUsage(localInstant(date, '00:00').getTime(), localInstant(addDays(date, 1), '00:00').getTime());
+    for (const u of usage) {
+      if (u.totalMs < 1000 || !apps.has(u.packageName)) continue;
+      records.push({
+        appIdentifier: u.packageName,
+        appName: apps.get(u.packageName)!.slice(0, 120),
+        localDate: date,
+        durationSec: Math.round(u.totalMs / 1000),
+        launchCount: u.launches,
+      });
+    }
+  }
+  if (records.length) await store.dispatch(api.endpoints.uploadUsage.initiate({ deviceId, records })).unwrap();
+}
+
+/**
+ * Push local changes, pull the configuration if its version moved, report back.
+ * Safe to call at any time; offline it simply resolves false.
+ */
+export function runSync(): Promise<boolean> {
+  syncing ??= (async () => {
+    const { status, deviceId } = store.getState().session;
+    if (status !== 'signedIn') return false;
+    try {
+      for (const exception of await wellbeing.drainExceptions()) {
+        const { limitId, ...rest } = exception;
+        enqueue({ type: 'limit.exception', limitId, exception: rest });
+      }
+      await store.dispatch(flushOutbox());
+
+      const request = store.dispatch(api.endpoints.snapshot.initiate(store.getState().data.version, { forceRefetch: true }));
+      const snapshot = await request.unwrap().finally(() => request.unsubscribe());
+      store.dispatch(dataActions.pulled({ version: snapshot.version, data: snapshot.changed ? snapshot.data : undefined }));
+
+      // The server computes "today" in this zone; follow the device when it travels.
+      if (selectView(store.getState()).settings.timezone !== timezone()) {
+        enqueue({ type: 'settings.update', patch: { timezone: timezone() } });
+        await store.dispatch(flushOutbox());
+      }
+      if (deviceId) {
+        await store.dispatch(api.endpoints.acknowledge.initiate({ deviceId, version: snapshot.version })).unwrap();
+        await uploadUsage(deviceId);
+      }
+      store.dispatch(api.util.invalidateTags(['Server']));
+      return true;
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    syncing = null;
+  });
+  return syncing;
+}
+
+function nativeStrings(): NativeStrings {
+  const keys: (keyof NativeStrings)[] = [
+    'blockedTitle', 'limitBody', 'scheduleBody', 'focusBody', 'goHome', 'allowMore',
+    'warningTitle', 'warningBody', 'reachedTitle', 'monitorTitle', 'monitorBody',
+  ];
+  // Placeholders such as {name} are filled natively.
+  return Object.fromEntries(keys.map((k) => [k, i18n.t(`common:native.${k}`)])) as unknown as NativeStrings;
+}
+
+/** Re-plans local alarms and device rules from the current view. Works offline. */
+export async function applyLocally() {
+  const state = store.getState();
+  if (state.session.status !== 'signedIn') {
+    await cancelAll();
+    // Nothing of the previous account may keep blocking apps.
+    await wellbeing.setRules(buildRules(emptySnapshot, null, nativeStrings()));
+    await wellbeing.setMonitoring(false);
+    return;
+  }
+  const view = selectView(state);
+  // Before the first pull the settings are only defaults, unless the user just chose a language.
+  const chosen = state.data.outbox.some((e) => e.op.type === 'settings.update' && e.op.patch.language);
+  // A closed app woken in the background must not try to reload itself.
+  const canReload = AppState.currentState !== 'background';
+  if (state.data.syncedAt !== null || chosen) await applyLanguage(view.settings.language, canReload);
+  const texts = {
+    task: i18n.t('common:reminder.task'),
+    taskNow: i18n.t('common:reminder.now'),
+    routine: i18n.t('common:reminder.routine'),
+    habit: i18n.t('common:reminder.habit'),
+  };
+  await applyPlan(planNotifications(view, state.data.snoozes, texts), view.settings);
+  await wellbeing.setRules(buildRules(view, state.data.focus, nativeStrings()));
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+let applying = Promise.resolve();
+
+const scheduleApply = () => {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    applying = applying.then(applyLocally).catch((error) => console.warn('Scheduling failed:', error.message));
+  }, 400);
+};
+
+/** Wires synchronisation to launch, sign in, reconnect, foreground and data changes. */
+export function startSyncEffects(): () => void {
+  let last = store.getState();
+  const unsubscribe = store.subscribe(() => {
+    const next = store.getState();
+    const signedIn = next.session.status === 'signedIn' && last.session.status !== 'signedIn';
+    const changed =
+      next.session.status !== last.session.status ||
+      next.data.snapshot !== last.data.snapshot ||
+      next.data.outbox !== last.data.outbox ||
+      next.data.focus !== last.data.focus ||
+      next.data.snoozes !== last.data.snoozes;
+    last = next;
+    if (signedIn) void runSync();
+    if (changed) scheduleApply();
+  });
+  const appState = AppState.addEventListener('change', (state) => {
+    if (state === 'active') {
+      void runSync();
+      scheduleApply();
+    }
+  });
+  let online = true;
+  const net = NetInfo.addEventListener((state) => {
+    const now = state.isConnected !== false;
+    if (now && !online) void runSync();
+    online = now;
+  });
+  void runSync();
+  scheduleApply();
+  return () => {
+    unsubscribe();
+    appState.remove();
+    net();
+    clearTimeout(timer);
+  };
+}

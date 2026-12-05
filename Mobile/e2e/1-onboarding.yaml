@@ -1,0 +1,35 @@
+appId: com.timo.app
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "onboarding-screen"
+- tapOn:
+    id: "onboarding-next"
+- tapOn:
+    id: "onboarding-next"
+- assertNotVisible:
+    id: "onboarding-skip"
+- tapOn:
+    id: "onboarding-next"
+- assertVisible:
+    id: "auth-screen"
+# Onboarding is shown once only.
+- stopApp
+- launchApp
+- assertVisible:
+    id: "auth-screen"
+# Arabic switches the whole app to right-to-left.
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-language"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-screen"
+    timeout: 20000
+- takeScreenshot: onboarding-arabic
+- tapOn:
+    id: "onboarding-skip"
+- assertVisible:
+    id: "auth-screen"

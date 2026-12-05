@@ -1,0 +1,40 @@
+appId: com.timo.app
+---
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- scrollUntilVisible:
+    element:
+      id: "link-habits"
+- tapOn:
+    id: "link-habits"
+- assertVisible:
+    id: "habits-screen"
+- tapOn:
+    id: "habits-add"
+- tapOn:
+    id: "habit-title"
+- inputText: "Read"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "habit-save"
+- tapOn:
+    id: "habit-save"
+- scrollUntilVisible:
+    element:
+      id: "log-Read"
+- tapOn:
+    id: "log-Read"
+- scrollUntilVisible:
+    element:
+      id: "undo-Read"
+- tapOn:
+    id: "undo-Read"
+- tapOn:
+    id: "habit-Read"
+- assertVisible:
+    id: "habit-title"
+- tapOn:
+    id: "sheet-close"
+- takeScreenshot: habits
