@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 export interface DatabaseEnv {
   DB_HOST: string;
   DB_PORT: number;
@@ -66,16 +68,26 @@ export function databaseEnv(raw: Record<string, unknown>): DatabaseEnv {
   };
 }
 
+/**
+ * Without a configured key a random one is made for this run. Access tokens signed before a restart then
+ * stop working and the app renews them with its refresh token. Servers that run side by side must share
+ * a configured JWT_ACCESS_SECRET.
+ */
+function accessSecret(raw: Record<string, unknown>): string {
+  const secret = String(raw.JWT_ACCESS_SECRET ?? '').trim();
+  if (!secret) return randomBytes(48).toString('base64url');
+  if (secret.length < 32) throw new Error('JWT_ACCESS_SECRET must be at least 32 characters');
+  return secret;
+}
+
 /** Fails fast at boot instead of at the first request that needs a missing value. */
 export function validateEnv(raw: Record<string, unknown>): Env {
-  const secret = required(raw, 'JWT_ACCESS_SECRET');
-  if (secret.length < 32) throw new Error('JWT_ACCESS_SECRET must be at least 32 characters');
   const text = (key: string, fallback = '') => String(raw[key] ?? fallback);
   return {
     NODE_ENV: text('NODE_ENV', 'development'),
     PORT: positiveInt(raw, 'PORT', 3000),
     ...databaseEnv(raw),
-    JWT_ACCESS_SECRET: secret,
+    JWT_ACCESS_SECRET: accessSecret(raw),
     JWT_ACCESS_TTL: positiveInt(raw, 'JWT_ACCESS_TTL', 900),
     REFRESH_TOKEN_DAYS: positiveInt(raw, 'REFRESH_TOKEN_DAYS', 30),
     CORS_ORIGINS: text('CORS_ORIGINS'),

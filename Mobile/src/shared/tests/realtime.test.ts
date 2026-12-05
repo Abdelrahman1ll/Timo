@@ -1,6 +1,10 @@
 import * as Notifications from 'expo-notifications';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, PermissionsAndroid, Platform, type AppStateStatus } from 'react-native';
 import { io } from 'socket.io-client';
+import { api } from '../api/api';
+import { checkRequest, currentShare, sharing, stopSharing } from '../live/childShare';
+import { createLink, webrtc } from '../live/peer';
+import { UNCONFIRMED_MS, watchSession } from '../live/watch';
 import { handleMessage, startRealtime } from '../realtime/socket';
 import { tokenStore } from '../services/secureStorage';
 import { runSync } from '../services/sync';
@@ -126,5 +130,92 @@ describe('realtime', () => {
   it('does not sync for other messages', async () => {
     await handleMessage({ title: 'Task', body: 'now', data: { type: 'TASK' } });
     expect(runSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('live viewing', () => {
+  const session = { id: 's1', kind: 'CAMERA', facing: 'front', status: 'REQUESTED', reason: null, childId: 'c1', childName: 'Omar', parentName: 'Mona' };
+  const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+  const calls = () => jest.mocked(global.fetch).mock.calls.map(([request]) => new URL((request as Request).url).pathname.replace('/api/v1/monitoring/', ''));
+  const serve = () =>
+    jest.mocked(global.fetch).mockReset().mockImplementation(async (request) => {
+      const url = (request as Request).url;
+      if (url.endsWith('/pending')) return reply({ session });
+      if (url.endsWith('/accept')) return reply({ ...session, status: 'ACTIVE', iceServers: [] });
+      return reply({ ...session, status: 'ACTIVE', signals: [] });
+    });
+
+  beforeEach(async () => {
+    await tokenStore.set({ accessToken: 'a', refreshToken: 'r' });
+    const user = { id: 'c1', role: 'CHILD' } as Parameters<typeof sessionActions.signedIn>[0]['user'];
+    store.dispatch(sessionActions.signedIn({ user, deviceId: 'd1' }));
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('granted');
+    jest.mocked(webrtc().mediaDevices.getUserMedia).mockClear();
+    serve();
+  });
+  afterEach(async () => {
+    await stopSharing();
+    store.dispatch(api.util.resetApiState());
+  });
+
+  it('offers send-only media as soon as a request is found, asking the child nothing', async () => {
+    await checkRequest();
+    expect(currentShare().phase).toBe('sharing');
+    expect(sharing()).toBe(true);
+    const peer = (webrtc().RTCPeerConnection as unknown as { last: { addTransceiver: jest.Mock; close: jest.Mock } }).last;
+    expect(peer.addTransceiver).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ direction: 'sendonly' }));
+    expect(calls()).toContain('sessions/s1/signals');
+    await stopSharing();
+    expect(peer.close).toHaveBeenCalled();
+    expect(calls()).toContain('sessions/s1/end');
+  });
+
+  it('shares nothing when the permission is refused', async () => {
+    jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('denied');
+    await checkRequest();
+    expect(currentShare()).toMatchObject({ phase: 'idle', problem: 'permission' });
+    expect(webrtc().mediaDevices.getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('leaves the camera question to iOS, which asks when capturing starts', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const ask = jest.spyOn(PermissionsAndroid, 'request').mockClear();
+    await checkRequest();
+    expect(ask).not.toHaveBeenCalled();
+    expect(webrtc().mediaDevices.getUserMedia).toHaveBeenCalled();
+    expect(currentShare().phase).toBe('sharing');
+  });
+
+  it('shares nothing when iOS refuses the camera', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.mocked(webrtc().mediaDevices.getUserMedia).mockRejectedValueOnce(new Error('denied'));
+    await checkRequest();
+    expect(currentShare()).toMatchObject({ phase: 'idle', problem: 'permission' });
+    expect(calls()).toContain('sessions/s1/end');
+  });
+
+  it('answers an offer receive-only', async () => {
+    const sent: unknown[] = [];
+    const link = createLink({ iceServers: [], send: async (signal) => void sent.push(signal), onError: jest.fn() });
+    await link.receive([{ type: 'candidate', candidate: { candidate: 'c' } }, { type: 'offer', sdp: 'o' }]);
+    const peer = (webrtc().RTCPeerConnection as unknown as { last: { transceivers: { direction: string }[]; addIceCandidate: jest.Mock } }).last;
+    expect(peer.transceivers[0].direction).toBe('recvonly');
+    expect(peer.addIceCandidate).toHaveBeenCalledTimes(1);
+    expect(sent).toEqual([{ type: 'answer', sdp: 'a' }]);
+    link.close();
+  });
+
+  it('gives up a viewing it can no longer confirm', async () => {
+    jest.useFakeTimers();
+    const gone = jest.fn();
+    jest.mocked(global.fetch).mockReset().mockImplementation(async () => {
+      throw new TypeError('Network request failed');
+    });
+    const watch = watchSession('s1', jest.fn(), gone);
+    jest.setSystemTime(Date.now() + UNCONFIRMED_MS + 1);
+    watch.poke();
+    expect(gone).toHaveBeenCalled();
+    jest.useRealTimers();
   });
 });

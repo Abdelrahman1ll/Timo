@@ -382,6 +382,35 @@ export interface FocusSession {
   localDate: string;
 }
 
+export type LiveKind = 'SCREEN' | 'CAMERA' | 'MICROPHONE';
+export type Facing = 'front' | 'back';
+export type LiveEndReason = 'parent' | 'child' | 'declined' | 'expired' | 'lost' | 'timeout' | 'disconnected';
+
+export interface LiveSession {
+  id: string;
+  kind: LiveKind;
+  facing: Facing;
+  status: 'REQUESTED' | 'ACTIVE' | 'ENDED';
+  reason: LiveEndReason | null;
+  childId: string;
+  childName: string;
+  parentName: string;
+}
+
+export interface IceServer {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
+}
+
+export interface LiveSignal {
+  type: 'offer' | 'answer' | 'candidate';
+  sdp?: string;
+  candidate?: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null };
+}
+
+export type LiveUpdate = LiveSession & { signals: (LiveSignal & { seq: number })[] };
+
 export interface NotificationItem {
   id: string;
   type: string;

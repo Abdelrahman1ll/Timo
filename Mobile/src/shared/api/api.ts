@@ -14,6 +14,12 @@ import type {
   Family,
   FocusSession,
   FocusStats,
+  Facing,
+  IceServer,
+  LiveKind,
+  LiveSession,
+  LiveSignal,
+  LiveUpdate,
   NotificationItem,
   PairingRequest,
   PairingState,
@@ -122,6 +128,27 @@ export const api = createApi({
     cancelPairing: build.mutation<void, string>({
       query: (id) => ({ url: `/pairing/requests/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Family'],
+    }),
+
+    startLive: build.mutation<LiveSession & { childOnline: boolean; iceServers: IceServer[] }, { childId: string; kind: LiveKind; facing?: Facing }>({
+      query: ({ childId, ...body }) => ({ url: `/monitoring/children/${childId}`, method: 'POST', body }),
+    }),
+    // What is happening this moment: never served from a cache.
+    pendingLive: build.query<{ session: LiveSession | null }, void>({ query: () => '/monitoring/pending', keepUnusedDataFor: 0 }),
+    liveSession: build.query<LiveUpdate, { id: string; after: number }>({
+      query: ({ id, after }) => `/monitoring/sessions/${id}?after=${after}`,
+      keepUnusedDataFor: 0,
+    }),
+    acceptLive: build.mutation<LiveSession & { iceServers: IceServer[] }, string>({
+      query: (id) => ({ url: `/monitoring/sessions/${id}/accept`, method: 'POST' }),
+    }),
+    declineLive: build.mutation<void, string>({ query: (id) => ({ url: `/monitoring/sessions/${id}/decline`, method: 'POST' }) }),
+    endLive: build.mutation<void, string>({ query: (id) => ({ url: `/monitoring/sessions/${id}/end`, method: 'POST' }) }),
+    sendLiveSignal: build.mutation<void, { id: string; signal: LiveSignal }>({
+      query: ({ id, signal }) => ({ url: `/monitoring/sessions/${id}/signals`, method: 'POST', body: signal }),
+    }),
+    switchLiveCamera: build.mutation<LiveSession, { id: string; facing: Facing }>({
+      query: ({ id, facing }) => ({ url: `/monitoring/sessions/${id}/camera`, method: 'POST', body: { facing } }),
     }),
 
     childControl: build.query<ChildControl, string>({

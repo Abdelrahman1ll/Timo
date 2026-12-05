@@ -349,10 +349,7 @@ describe('Timo API', () => {
     expect((await api().get(`${room}?after=1`).set(as(parent)).expect(200)).body.signals).toEqual([
       { seq: 2, from: 'CHILD', type: 'candidate', candidate: { candidate: 'c', sdpMid: '0', sdpMLineIndex: 0 } },
     ]);
-    await api().post(`${room}/signals`).set(as(parent)).send({ type: 'answer', sdp: 'v=0
-m=audio 9 RTP 111
-a=sendrecv
-' }).expect(400);
+    await api().post(`${room}/signals`).set(as(parent)).send({ type: 'answer', sdp: 'v=0\r\nm=audio 9 RTP 111\r\na=sendrecv\r\n' }).expect(400);
     await api().post(`${room}/camera`).set(as(parent)).send({ facing: 'back' }).expect(200);
     await api().post(`${room}/end`).set(as(child)).expect(204);
     expect((await api().get(room).set(as(parent)).expect(200)).body).toMatchObject({ status: 'ENDED', reason: 'child', facing: 'back' });

@@ -5,8 +5,9 @@ const path = require('path');
 module.exports = ({ config }) => {
   const result = { ...config };
   // Needed for Android push (FCM). It comes from your Firebase project and is not committed.
-  const services = './google-services.json';
-  if (fs.existsSync(path.join(__dirname, services))) {
+  // EAS cloud builds do not receive ignored files: there the path comes from a file environment variable.
+  const services = process.env.GOOGLE_SERVICES_JSON || './google-services.json';
+  if (fs.existsSync(path.resolve(__dirname, services))) {
     result.android = { ...result.android, googleServicesFile: services };
   }
   // Only for testing a release build against a local API. Never set it for a store build.

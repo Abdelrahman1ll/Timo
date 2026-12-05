@@ -102,7 +102,7 @@ export class MonitoringService {
     if (type === 'answer' && party !== 'PARENT') throw new BadRequestException('Only the parent’s phone answers');
     if (type === 'answer' && !receivesOnly(sdp!)) throw new BadRequestException('A parent can only watch and listen');
     if (session.signals.length >= MOST_SIGNALS) throw new ConflictException('Too many connection messages');
-    const body = type === 'candidate' ? { candidate: { ...candidate! } } : { sdp };
+    const body = type === 'candidate' ? { candidate: { candidate: candidate!.candidate, sdpMid: candidate!.sdpMid, sdpMLineIndex: candidate!.sdpMLineIndex } } : { sdp };
     session.signals.push({ seq: session.signals.length + 1, from: party, type, ...body });
     await this.nudge(party === 'PARENT' ? session.childId : session.parentId);
   }

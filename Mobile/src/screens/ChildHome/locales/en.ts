@@ -11,7 +11,7 @@ export default {
   neverSynced: 'Nothing received yet',
   supervision: 'Parental supervision is on',
   sees: 'Your parent can see your name, email, this phone, the apps on it and, when usage access is allowed, how long you use them. They see when you finish their tasks and whether their alarms reached you. They can block apps, limit time, give you tasks and ring alarms.',
-  notShared: 'Your screen, camera and microphone are not being watched or recorded. Timo cannot do that in this version.',
+  notShared: 'They can ask to view your screen, camera or microphone live. Nothing starts unless you allow it each time, a notice stays while it is on, you can stop it, and nothing is recorded.',
   timeLeft: 'Phone time left today',
   timeUsed: '{{used}} used of {{total}}',
   phoneBlocked: 'Your parent has paused this phone',

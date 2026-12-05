@@ -10,7 +10,7 @@ describe('ConnectionCard', () => {
     );
     expect(screen.getByText('Connected to Mona')).toBeTruthy();
     expect(screen.getByTestId('child-supervision')).toBeTruthy();
-    expect(screen.getByText(/camera and microphone are not being watched/)).toBeTruthy();
+    expect(screen.getByText(/Nothing starts unless you allow it/)).toBeTruthy();
   });
 
   it('offers to connect when there is no parent', async () => {

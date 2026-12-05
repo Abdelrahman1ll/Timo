@@ -44,6 +44,8 @@ export interface IosSelection {
   categories: number;
 }
 
+type LiveEvent = 'onLiveStop' | 'onLiveTick';
+
 interface TimoWellbeingNative {
   getCapabilities(): Promise<Capabilities>;
   requestPermission(kind: PermissionKind): Promise<void>;
@@ -51,6 +53,9 @@ interface TimoWellbeingNative {
   setMonitoring(enabled: boolean): Promise<void>;
   drainExceptions(): Promise<GrantedException[]>;
   // Android only
+  startLiveNotice?(kind: string, title: string, body: string, stop: string): Promise<void>;
+  stopLiveNotice?(): Promise<void>;
+  addListener?(event: LiveEvent, listener: () => void): { remove(): void };
   getInstalledApps?(): Promise<InstalledApp[]>;
   getUsage?(startMs: number, endMs: number): Promise<AppUsage[]>;
   // iOS only
@@ -79,6 +84,14 @@ export const wellbeing = {
   requestPermission: (kind: PermissionKind) => native?.requestPermission(kind) ?? Promise.resolve(),
   setRules: (rules: NativeRules) => native?.setRules(JSON.stringify(rules)) ?? Promise.resolve(),
   setMonitoring: (enabled: boolean) => native?.setMonitoring(enabled) ?? Promise.resolve(),
+  /** The standing notification of a live viewing; its button raises `onLiveStop`. */
+  startLiveNotice: (kind: string, title: string, body: string, stop: string) =>
+    native?.startLiveNotice?.(kind, title, body, stop) ?? Promise.resolve(),
+  stopLiveNotice: () => native?.stopLiveNotice?.() ?? Promise.resolve(),
+  onLive: (event: LiveEvent, listener: () => void): (() => void) => {
+    const subscription = native?.addListener?.(event, listener);
+    return () => subscription?.remove();
+  },
   getInstalledApps: () => native?.getInstalledApps?.() ?? Promise.resolve<InstalledApp[]>([]),
   getUsage: (startMs: number, endMs: number) => native?.getUsage?.(startMs, endMs) ?? Promise.resolve<AppUsage[]>([]),
   drainExceptions: () => native?.drainExceptions() ?? Promise.resolve<GrantedException[]>([]),

@@ -13,7 +13,7 @@ Node.js 22.12+ and MySQL 8.0+ (MariaDB lacks the collation the schema uses).
 
 ```powershell
 npm install
-Copy-Item .env.example .env   # then fill DB_PASSWORD and JWT_ACCESS_SECRET
+Copy-Item .env.example .env   # then fill DB_PASSWORD
 npm run db:create             # creates the database named by DB_DATABASE, if missing
 npm run migration:run         # builds, then creates the tables
 npm run start:dev
@@ -44,7 +44,7 @@ Its development account is the one in `.env.example`. Never use that account on 
 | `DB_SSL` | `true` connects over TLS; needed for most remote servers (`false`) |
 | `DB_SYNCHRONIZE` | `false`; refused when `true` in production |
 | `DB_MIGRATIONS_RUN` | `true` applies pending migrations at startup (`false`) |
-| `JWT_ACCESS_SECRET` | HS256 key, 32+ characters (required) |
+| `JWT_ACCESS_SECRET` | HS256 key, 32+ characters; empty makes a new one at each start. Set it when several instances run |
 | `JWT_ACCESS_TTL` | Access token lifetime, seconds (900) |
 | `REFRESH_TOKEN_DAYS` | Refresh token lifetime (30) |
 | `PORT` | HTTP port (3000) |
@@ -53,6 +53,7 @@ Its development account is the one in `.env.example`. Never use that account on 
 | `ADMIN_API_KEY` | Enables `POST /notifications/announcements` (header `x-admin-key`) |
 | `FIREBASE_SERVICE_ACCOUNT_FILE` | FCM for Android push |
 | `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`, `APNS_PRODUCTION` | APNs for iOS push |
+| `LIVE_ICE_SERVERS` | JSON array of WebRTC STUN/TURN servers for live viewing (a public Google STUN server) |
 
 Without push credentials everything else works; push deliveries are recorded as `FAILED` and devices
 sync on launch, reconnect and periodically instead.
@@ -74,9 +75,9 @@ src/common/  src/config/        code no single API owns
 test/                           end-to-end test and shared test mocks
 ```
 
-APIs: `auth` `users` `families` `pairing` `restrictions` `child-tasks` `alarms` `child-reports` `devices` `applications` `app-limits` `usage-tracking` `tasks` `reminders`
+APIs: `auth` `users` `families` `pairing` `restrictions` `child-tasks` `alarms` `child-reports` `monitoring` `devices` `applications` `app-limits` `usage-tracking` `tasks` `reminders`
 `notifications` `focus` `routines` `habits` `analytics` `settings` `sync` `health`.
-`analytics`, `child-tasks`, `child-reports` and `health` own no tables.
+`analytics`, `child-tasks`, `child-reports`, `monitoring` and `health` own no tables.
 
 ## Database changes
 
@@ -109,6 +110,7 @@ rejected. Another user's record answers 404.
 | Child tasks (parent) | `GET POST /child-tasks/:childId` · `PATCH DELETE /child-tasks/:childId/:taskId` |
 | Alarms | parent: `GET POST /alarms/children/:childId` · `POST /alarms/children/:childId/:alarmId/resend` · `DELETE /alarms/children/:childId/:alarmId` — child: `POST /alarms/:alarmId/received` |
 | Child reports (parent) | `GET /child-reports/dashboard` · `GET /child-reports/:childId?from&to` (at most 62 days) |
+| Live viewing | parent: `POST /monitoring/children/:childId` · `POST /monitoring/sessions/:id/camera` — child: `GET /monitoring/pending` · `POST /monitoring/sessions/:id/accept`, `/decline` — both: `GET /monitoring/sessions/:id?after=` · `POST /monitoring/sessions/:id/signals`, `/end` |
 | Devices | `GET POST /devices` · `PATCH DELETE /devices/:id` |
 | Sync | `GET /sync/snapshot?since=` · `POST /sync/ack` |
 | Settings | `GET PATCH /settings` |
@@ -161,6 +163,21 @@ Computed on request from `usage_records` of the child's connected device, from t
 connected. A limit counts as passed on a day after the rule's last change on which whole minutes of use
 exceeded that day's allowance (zero for a blocked app); blocked hours cannot be judged from daily totals.
 `device.online` means an open Socket.IO connection on this server instance.
+
+## Live viewing
+
+A parent asks to view a connected Android child's screen or camera, or to listen to the microphone.
+Nothing starts until the child accepts on their phone, every time. The server only introduces the two
+phones: it carries the WebRTC offer, answer and candidates, and never receives picture or sound. It
+refuses a parent's answer that would send anything back, so this cannot become a call.
+
+Sessions are held in memory only; there is no table and no history. A request lapses after 2 minutes, a
+viewing after 30. Either side ends it, as does disconnecting the child, or either phone not asking about
+its session for 30 seconds. A restart of the server ends every session.
+
+Phones on different networks (mobile data especially) usually cannot connect with STUN alone: set up a
+TURN server and put it in `LIVE_ICE_SERVERS`. A TURN server relays the encrypted media without being able
+to read it. Its credentials are handed to both apps, so use ones you can rotate.
 
 ## Synchronisation
 

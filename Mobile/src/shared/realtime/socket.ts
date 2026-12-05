@@ -2,6 +2,8 @@ import { AppState } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
 import { api } from '../api/api';
 import { env } from '../config/env';
+import { sharing } from '../live/childShare';
+import { liveNudge } from '../live/watch';
 import { tokenStore } from '../services/secureStorage';
 import { presentNow } from '../notifications/scheduler';
 import { runSync } from '../services/sync';
@@ -18,6 +20,7 @@ const LAST_RETRY_MS = 60_000;
 
 export async function handleMessage({ title, body, data }: ServerMessage) {
   if (data?.type === 'FAMILY') return void store.dispatch(api.util.invalidateTags(['Family']));
+  if (data?.type === 'LIVE') return liveNudge();
   store.dispatch(api.util.invalidateTags(['Notifications']));
   if (data?.type === 'FAMILY_TASK' && data.key) {
     store.dispatch(api.util.invalidateTags(['Family']));
@@ -73,7 +76,8 @@ export function startRealtime(): () => void {
   };
 
   const update = (appState = AppState.currentState) => {
-    const wanted = store.getState().session.status === 'signedIn' && appState !== 'background';
+    // A child who is sharing stays connected while using other apps, to hear that it ended.
+    const wanted = store.getState().session.status === 'signedIn' && (appState !== 'background' || sharing());
     if (!wanted) close();
     else socket ??= open();
   };

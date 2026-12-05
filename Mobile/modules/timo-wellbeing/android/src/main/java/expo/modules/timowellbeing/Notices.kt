@@ -5,11 +5,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 
 object Notices {
   const val SERVICE_ID = 7401
+  const val LIVE_ID = 7402
+  private const val LIVE = "timo.live"
   private const val MONITOR = "timo.monitor"
   private const val LIMITS = "timo.limits"
 
@@ -36,6 +39,23 @@ object Notices {
   fun service(context: Context, title: String, body: String): Notification {
     channel(context, MONITOR, title, NotificationManager.IMPORTANCE_LOW)
     return builder(context, MONITOR, title, body).setOngoing(true).setSilent(true).build()
+  }
+
+  /** The standing notice of a live viewing, with the button that stops it. */
+  fun live(context: Context, title: String, body: String, stopLabel: String): Notification {
+    channel(context, LIVE, title, NotificationManager.IMPORTANCE_DEFAULT)
+    val stop = PendingIntent.getService(
+      context,
+      1,
+      Intent(context, LiveService::class.java).setAction(LiveService.ACTION_STOP),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+    return builder(context, LIVE, title, body)
+      .setOngoing(true)
+      .setOnlyAlertOnce(true)
+      .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+      .addAction(0, stopLabel, stop)
+      .build()
   }
 
   fun alert(context: Context, key: String, title: String, body: String) {

@@ -1,0 +1,45 @@
+import { Mic } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, View } from 'react-native';
+import { webrtc } from '../../shared/live/peer';
+import { space } from '../../shared/theme/tokens';
+import { useTheme } from '../../shared/theme/useTheme';
+import { AppText, Button } from '../../shared/ui/controls';
+import { Card } from '../../shared/ui/layout';
+import type { LiveViewModel } from './logic/useLiveView';
+
+/** The viewing in progress. Sound plays by itself; only pictures need a surface. */
+export function Viewer({ model }: { model: LiveViewModel }) {
+  const { t } = useTranslation('liveView');
+  const { colors } = useTheme();
+  const { phase, kind, streamUrl, childOnline, facing } = model;
+  const status = phase === 'live' ? t('live') : phase === 'connecting' ? t('connecting') : t('waiting');
+  const picture = kind !== 'MICROPHONE' && streamUrl;
+  const { RTCView } = picture ? webrtc() : { RTCView: null };
+  return (
+    <Card testID="live-viewer">
+      <AppText variant="heading" tone={phase === 'live' ? 'coral' : 'primary'} testID="live-status">
+        {status}
+      </AppText>
+      {phase === 'waiting' && !childOnline ? <AppText tone="muted">{t('childOffline')}</AppText> : null}
+      {RTCView && picture ? (
+        <RTCView streamURL={picture} objectFit="contain" mirror={kind === 'CAMERA' && facing === 'front'} style={styles.picture} />
+      ) : null}
+      {kind === 'MICROPHONE' && phase === 'live' ? (
+        <View style={styles.sound}>
+          <Mic size={40} color={colors.coral} />
+          <AppText>{t('listening')}</AppText>
+        </View>
+      ) : null}
+      {kind === 'CAMERA' && phase !== 'waiting' ? (
+        <Button testID="live-turn" kind="secondary" label={t(facing === 'front' ? 'back' : 'front')} onPress={() => void model.turn()} />
+      ) : null}
+      <Button testID="live-end" label={t('stop')} onPress={model.stop} />
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  picture: { width: '100%', aspectRatio: 9 / 16, borderRadius: 14, backgroundColor: '#000000' },
+  sound: { alignItems: 'center', gap: space.md, paddingVertical: space.xl },
+});

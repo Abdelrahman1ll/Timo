@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { api } from '../api/api';
+import { liveNudge } from '../live/watch';
 import { applyLocally, runSync } from '../services/sync';
 import { dataActions, selectView } from '../store/data';
 import { restoreStore, store } from '../store/store';
@@ -84,6 +85,7 @@ export function listenForNotifications() {
   const response = Notifications.addNotificationResponseReceivedListener(handleResponse);
   const received = Notifications.addNotificationReceivedListener((notification) => {
     const data = notification.request.content.data as { type?: string };
+    if (data?.type === 'LIVE') return liveNudge();
     // News about a child, shown to their parent: refresh what the family pages hold.
     if (data?.type === 'FAMILY' || data?.type === 'FAMILY_TASK') {
       store.dispatch(api.util.invalidateTags(['Family']));

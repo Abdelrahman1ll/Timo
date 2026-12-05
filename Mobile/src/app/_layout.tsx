@@ -4,7 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Provider } from 'react-redux';
 import { useFocusWatcher } from '../screens/Focus/logic/useFocusWatcher';
+import { LiveShareOverlay } from '../screens/LiveShare/design/LiveShareOverlay';
 import { restoreLanguage } from '../shared/i18n';
+import { startLiveSharing } from '../shared/live/childShare';
 // These two also define the background tasks, which must happen at module load.
 import { listenForNotifications, registerForPush } from '../shared/notifications/push';
 import { notificationsAllowed } from '../shared/notifications/scheduler';
@@ -41,7 +43,7 @@ function Root() {
       .catch((error) => console.warn('Restore failed:', error.message))
       .then(() => {
         if (!alive) return;
-        stop = [startSyncEffects(), listenForNotifications(), startRealtime()];
+        stop = [startSyncEffects(), listenForNotifications(), startRealtime(), startLiveSharing()];
         void registerBackgroundSync();
         setRestored(true);
       });
@@ -85,6 +87,7 @@ function Root() {
           <Stack.Screen name="child-tasks" />
           <Stack.Screen name="child-report" />
           <Stack.Screen name="dashboard" />
+          <Stack.Screen name="live-view" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="routine" />
           <Stack.Screen name="habits" />
@@ -93,6 +96,7 @@ function Root() {
           <Stack.Screen name="settings" />
         </Stack.Protected>
       </Stack>
+      {signedIn ? <LiveShareOverlay /> : null}
     </ThemeProvider>
   );
 }

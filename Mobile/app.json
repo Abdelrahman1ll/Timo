@@ -48,7 +48,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Timo uses the camera only to scan your parent's pairing code.",
+          "cameraPermission": "Timo uses the camera to scan your parent's pairing code, and to show it to your parent only after you allow it.",
+          "microphonePermission": "Timo uses the microphone to let your parent listen only after you allow it.",
           "recordAudioAndroid": false
         }
       ],
@@ -77,6 +78,7 @@
       ],
       "./plugins/with-short-cmake-path",
       "./plugins/with-shield-engine",
+      "./plugins/with-live-sharing",
       "@bacons/apple-targets"
     ],
     "experiments": {

@@ -12,6 +12,25 @@ class TimoWellbeingModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("TimoWellbeing")
 
+    Events(LiveService.STOP, LiveService.TICK)
+
+    OnCreate {
+      LiveService.listener = { event -> sendEvent(event, emptyMap<String, Any>()) }
+    }
+
+    OnDestroy {
+      LiveService.listener = null
+      appContext.reactContext?.let { LiveService.stop(it) }
+    }
+
+    AsyncFunction("startLiveNotice") { kind: String, title: String, body: String, stop: String ->
+      LiveService.start(context, kind, title, body, stop)
+    }
+
+    AsyncFunction("stopLiveNotice") {
+      LiveService.stop(context)
+    }
+
     AsyncFunction("getCapabilities") {
       mapOf(
         "usageAccess" to Permissions.usageAccess(context),

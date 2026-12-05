@@ -65,6 +65,41 @@ jest.mock('expo-notifications', () => ({
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
+jest.mock('react-native-webrtc', () => {
+  const { View } = require('react-native');
+  class Peer {
+    static last: Peer;
+    listeners: Record<string, (event: unknown) => void> = {};
+    connectionState = 'new';
+    remoteDescription: unknown = null;
+    transceivers = [{ direction: 'sendrecv' }];
+    constructor() {
+      Peer.last = this;
+    }
+    addEventListener(type: string, listener: (event: unknown) => void) {
+      this.listeners[type] = listener;
+    }
+    addTransceiver = jest.fn();
+    getTransceivers = () => this.transceivers;
+    createOffer = jest.fn(async () => ({ type: 'offer', sdp: 'o' }));
+    createAnswer = jest.fn(async () => ({ type: 'answer', sdp: 'a' }));
+    setLocalDescription = jest.fn(async () => undefined);
+    setRemoteDescription = jest.fn(async (description: unknown) => void (this.remoteDescription = description));
+    addIceCandidate = jest.fn(async () => undefined);
+    close = jest.fn();
+  }
+  const stream = () => {
+    const track = { stop: jest.fn(), applyConstraints: jest.fn() };
+    return { getTracks: () => [track], getVideoTracks: () => [track], release: jest.fn(), toURL: () => 'stream://1' };
+  };
+  return {
+    RTCPeerConnection: Peer,
+    RTCIceCandidate: jest.fn((init: object) => init),
+    RTCSessionDescription: jest.fn((init: object) => init),
+    RTCView: View,
+    mediaDevices: { getUserMedia: jest.fn(async () => stream()), getDisplayMedia: jest.fn(async () => stream()) },
+  };
+});
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 jest.mock('expo-background-task', () => ({ registerTaskAsync: jest.fn(), BackgroundTaskResult: { Success: 1, Failed: 2 } }));
 jest.mock('@react-native-community/datetimepicker', () => {

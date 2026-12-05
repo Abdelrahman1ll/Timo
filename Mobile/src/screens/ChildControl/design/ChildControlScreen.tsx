@@ -22,6 +22,7 @@ export function ChildControlScreen() {
       {model.offline ? <Notice testID="control-offline" message={t('offline')} /> : null}
       {model.failure && !target ? <Notice testID="control-failure" tone="coral" message={model.failure} /> : null}
       {childLink}
+      <Button testID="child-live-open" kind="secondary" label={t('liveView')} onPress={model.openLive} />
       {data ? (
         <>
           {data.platform === 'IOS' ? <Notice message={t('ios')} /> : !data.protectionActive ? <Notice testID="inactive" tone="coral" message={t('inactive')} /> : null}

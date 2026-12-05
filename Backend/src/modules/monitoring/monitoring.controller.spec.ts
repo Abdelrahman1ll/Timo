@@ -26,7 +26,7 @@ describe('MonitoringController', () => {
 
   it('acts as the caller', async () => {
     await controller.start(user, 'c1', { kind: 'SCREEN' });
-    await controller.pending(user);
+    controller.pending(user);
     await controller.accept(user, 's1');
     await controller.decline(user, 's1');
     await controller.camera(user, 's1', { facing: 'back' });

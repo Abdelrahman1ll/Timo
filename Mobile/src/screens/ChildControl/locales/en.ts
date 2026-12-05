@@ -8,6 +8,7 @@ export default {
   phone: 'Whole phone',
   phoneHint: 'A daily total or blocked hours for everything. Calls and system settings stay available.',
   tasksAndAlarms: 'Tasks and alarms',
+  liveView: 'Live view',
   edit: 'Set rules',
   apps: 'Apps',
   search: 'Search apps',

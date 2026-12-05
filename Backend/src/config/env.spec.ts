@@ -1,4 +1,4 @@
-import { databaseEnv } from './env';
+import { databaseEnv, validateEnv } from './env';
 
 describe('databaseEnv', () => {
   it('reads the MySQL settings, allowing an empty password', () => {
@@ -19,5 +19,19 @@ describe('databaseEnv', () => {
     expect(() => databaseEnv({ DB_TYPE: 'sqlite', DB_DATABASE: 'timo' })).toThrow('DB_TYPE');
     expect(() => databaseEnv({})).toThrow('DB_DATABASE');
     expect(() => databaseEnv({ DB_DATABASE: 'timo', DB_SYNCHRONIZE: 'true', NODE_ENV: 'production' })).toThrow('DB_SYNCHRONIZE');
+  });
+});
+
+describe('validateEnv', () => {
+  const secretFor = (JWT_ACCESS_SECRET?: string) => validateEnv({ DB_DATABASE: 'timo', JWT_ACCESS_SECRET }).JWT_ACCESS_SECRET;
+
+  it('makes a different signing key on each start when none is configured', () => {
+    expect(secretFor()).toHaveLength(64);
+    expect(secretFor('')).not.toBe(secretFor(''));
+  });
+
+  it('keeps a configured key and refuses a short one', () => {
+    expect(secretFor('k'.repeat(32))).toBe('k'.repeat(32));
+    expect(() => secretFor('short')).toThrow('JWT_ACCESS_SECRET');
   });
 });

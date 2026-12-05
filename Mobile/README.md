@@ -92,7 +92,23 @@ parent's tasks, overdue and upcoming ones, waiting and recent parent alarms, and
 parent, including what the parent can see. Everything but the connection status and recent alarms comes
 from the phone's own copy, so it works offline.
 
-Parents cannot yet monitor screen, camera or microphone.
+### Live viewing (Android children)
+
+From a child's app page, **Live view** starts sharing their screen or camera (front or back), or the
+microphone, as soon as the request reaches their phone, with no question put to the child; for the
+camera and microphone, the OS itself still asks on iOS, and on Android the first request is granted
+through Android's own permission dialog. While it is on, the child sees a banner in Timo and a standing
+notification, both with a stop button, besides the OS's own camera, microphone and casting indicators,
+which Timo cannot hide or suppress. Media goes child to parent over WebRTC and is not recorded by Timo.
+
+- The child needs Timo open (or must open it from the request) within two minutes. A request reaches a
+  closed app only when Firebase push is configured.
+- Notifications must be allowed on the child's phone, otherwise nothing is shared.
+- Leaving the live page, or the parent's app, ends the viewing. One viewing lasts at most 30 minutes.
+- Apps that forbid screen capture (many banking and video apps) show as black.
+- Timo cannot stop the parent's phone from using its own screenshot or screen recording features.
+- Different networks usually need a TURN server (`LIVE_ICE_SERVERS` on the backend).
+- Requires a new development or release build (`npx expo prebuild -p android`, then build).
 
 ## How data moves
 
@@ -127,7 +143,8 @@ TIMO_ALLOW_HTTP=1 EXPO_PUBLIC_API_URL=http://10.0.2.2:3000/api/v1 npx expo run:a
 npm run e2e                      # or: maestro test e2e/6-tasks.yaml
 ```
 
-Flows 17 to 20 need an existing parent with a connected child (`-e PARENT_EMAIL=… -e PARENT_PASSWORD=…`).
+Flows 17 to 20 and 22 need an existing parent with a connected child (`-e PARENT_EMAIL=… -e PARENT_PASSWORD=…`).
+Flow 23 runs on that child's signed in phone while flow 22 asks from the parent's.
 
 The flows have **not been run yet**. The ones that open Android system settings (4 and 5) tap labels
 that differ between Android versions and may need adjusting for your device.
@@ -156,8 +173,8 @@ Limits of this approach:
 - Some manufacturers kill background services aggressively.
 - Detailed usage events are kept only for a few days; longer reports use history uploaded to the server.
 - Only apps with a launcher icon are listed (`QUERY_ALL_PACKAGES` is not requested).
-- Google Play requires declarations for usage access, overlay and the `specialUse` foreground service,
-  and may refuse them.
+- Google Play requires declarations for usage access, overlay and the camera, microphone, media
+  projection and `specialUse` foreground services, and may refuse them.
 
 ### iOS
 
@@ -199,7 +216,7 @@ needs your credentials.
 
 Before release: change the `com.timo.app` identifiers if they are not yours (also `appGroup` in
 `modules/timo-wellbeing/ios/shield/ShieldEngine.swift`), replace the generated icons if you have a brand,
-write a privacy policy covering app usage data, and complete the store declarations above.
+write a privacy policy covering app usage data and live viewing, and complete the store declarations above.
 
 ## Not included
 

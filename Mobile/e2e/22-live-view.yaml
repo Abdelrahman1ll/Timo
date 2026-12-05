@@ -1,0 +1,27 @@
+appId: com.timo.app
+---
+# A parent opens live viewing for a connected child and asks to see the camera.
+# Needs a parent account with a connected child: run with
+#   maestro test -e PARENT_EMAIL=... -e PARENT_PASSWORD=... e2e/22-live-view.yaml
+- runFlow: shared/sign-in-parent.yaml
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: "link-family"
+- tapOn:
+    id: "child-.*"
+- tapOn:
+    id: "child-live-open"
+- assertVisible:
+    id: "live-view-screen"
+- tapOn:
+    id: "live-CAMERA"
+- extendedWaitUntil:
+    visible:
+      id: "live-viewer"
+    timeout: 15000
+- takeScreenshot: live-view
+- tapOn:
+    id: "live-end"
+- assertVisible:
+    id: "live-ended"

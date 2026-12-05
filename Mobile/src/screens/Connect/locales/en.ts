@@ -12,7 +12,7 @@ export default {
   waiting: 'Waiting for {{name}} to approve your request.',
   cancel: 'Cancel request',
   connected: 'This account is connected to {{name}}.',
-  connectedHint: 'Your parent can see your name, email, this phone, the apps installed on it and how long you use them, and can block apps or limit their time. They can also give you tasks and ring alarms on this phone, and see when you finish the tasks and whether an alarm reached you. Your screen, camera and microphone are not shared.',
+  connectedHint: 'Your parent can see your name, email, this phone, the apps installed on it and how long you use them, and can block apps or limit their time. They can also give you tasks and ring alarms on this phone, and see when you finish the tasks and whether an alarm reached you. They can ask to view your screen, camera or microphone live; nothing is shared unless you allow it each time, and nothing is recorded.',
   offline: 'Can’t reach the server. Pull down to try again.',
   failed: 'That didn’t work. Check the code and try again.',
 };

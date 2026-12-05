@@ -58,6 +58,7 @@ export function useChildControl() {
     },
     close: () => setTarget(null),
     openTasks: () => router.push({ pathname: '/child-tasks', params: { id: childId } }),
+    openLive: () => router.push({ pathname: '/live-view', params: { id: childId } }),
     busy: saving.isLoading,
     failure,
     toggleBlock: (appIdentifier: string, rule: ParentRule | null) => apply(toggled(appIdentifier, rule), rule),

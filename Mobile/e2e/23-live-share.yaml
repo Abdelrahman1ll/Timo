@@ -1,0 +1,14 @@
+appId: com.timo.app
+---
+# A signed in child is asked for a live viewing and refuses it.
+# Run on the child's phone while a parent asks (flow 22 on the other phone).
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "live-ask"
+    timeout: 120000
+- takeScreenshot: live-request
+- tapOn:
+    id: "live-decline"
+- assertNotVisible:
+    id: "live-banner"
