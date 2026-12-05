@@ -1,0 +1,24 @@
+appId: com.timo.app
+---
+# A parent opens a child's weekly and daily report.
+# Needs a parent account with a connected child: run with
+#   maestro test -e PARENT_EMAIL=... -e PARENT_PASSWORD=... e2e/20-child-report.yaml
+- runFlow: shared/sign-in-parent.yaml
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: "link-dashboard"
+- extendedWaitUntil:
+    visible:
+      id: "open-report-.*"
+    timeout: 15000
+- tapOn:
+    id: "open-report-.*"
+- extendedWaitUntil:
+    visible:
+      id: "report-range"
+    timeout: 15000
+- takeScreenshot: report-week
+- tapOn:
+    id: "period-day"
+- takeScreenshot: report-day

@@ -4,11 +4,43 @@ export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 export type Recurrence = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM';
 export type Platform = 'ANDROID' | 'IOS';
 
+export type Role = 'PARENT' | 'CHILD';
+
 export interface User {
   id: string;
   email: string;
   name: string;
+  /** Missing on a session saved before roles existed, which makes it a parent account. */
+  role?: Role;
 }
+
+export interface FamilyChild {
+  id: string;
+  name: string;
+  email: string;
+  connectedAt: string;
+  device: { id: string; name: string; platform: 'ANDROID' | 'IOS'; lastSeenAt: string; lastSyncAt: string | null } | null;
+}
+
+export interface Family {
+  id: string;
+  name: string;
+  children: FamilyChild[];
+}
+
+export interface PairingRequest {
+  id: string;
+  childName: string;
+  childEmail: string;
+  deviceName: string;
+  platform: 'ANDROID' | 'IOS';
+  requestedAt: string;
+}
+
+export type PairingState =
+  | { status: 'NONE' }
+  | { status: 'PENDING'; requestId: string; parentName: string }
+  | { status: 'CONNECTED'; parentName: string; familyName: string; connectedAt: string };
 
 export interface Session {
   user: User;
@@ -71,6 +103,8 @@ export interface Task {
   completedAt: string | null;
   reminders: Reminder[];
   completions: { localDate: string; skipped: boolean }[];
+  /** Set when a parent gave this task; the child may only complete it. */
+  assignedMemberId?: string | null;
 }
 
 export interface RoutineItem {
@@ -144,6 +178,36 @@ export interface Limit {
   exceptions: { clientId: string; grantedAt: string; expiresAt: string; localDate: string }[];
 }
 
+export interface ParentRule {
+  id: string;
+  /** "*" is the whole phone. */
+  appIdentifier: string;
+  appName: string;
+  blocked: boolean;
+  dailyMinutes: number | null;
+  dayOverrides: Record<string, number> | null;
+  blockWindows: BlockWindow[] | null;
+}
+
+export interface ControlledApp {
+  appIdentifier: string;
+  displayName: string;
+  category: string | null;
+  usedSec: number;
+  launches: number;
+  rule: ParentRule | null;
+}
+
+export interface ChildControl {
+  childName: string;
+  protectionActive: boolean;
+  platform: 'ANDROID' | 'IOS' | null;
+  lastSyncAt: string | null;
+  totalSec: number;
+  phoneRule: ParentRule | null;
+  apps: ControlledApp[];
+}
+
 export interface SnapshotData {
   settings: Settings;
   tasks: Task[];
@@ -153,6 +217,119 @@ export interface SnapshotData {
   groups: AppGroup[];
   limits: Limit[];
   categories: Category[];
+  /** Set by a parent; the child cannot change them. */
+  restrictions: ParentRule[];
+  /** Alarms a parent set for this child, still to ring or not yet confirmed. */
+  alarms: ChildAlarm[];
+}
+
+export interface ChildAlarm {
+  id: string;
+  taskId: string | null;
+  title: string;
+  body: string;
+  nextAt: string | null;
+  repeatMinutes: number | null;
+  maxSends: number;
+  /** Rings the server has sent; each ring is named by its index from 0. */
+  sendCount: number;
+  receivedSends: number;
+}
+
+export type TaskStatus = 'completed' | 'pending' | 'overdue' | 'scheduled';
+
+export type AssignedTask = Pick<
+  Task,
+  'id' | 'title' | 'description' | 'date' | 'dueTime' | 'priority' | 'recurrence' | 'recurrenceDays' | 'recurrenceEnd' | 'completedAt'
+> & { reminders: Pick<Reminder, 'id' | 'offsetMinutes' | 'isAlarm'>[]; status: TaskStatus };
+
+export type AssignedTaskInput = Pick<
+  Task,
+  'title' | 'description' | 'dueTime' | 'priority' | 'recurrence' | 'recurrenceDays' | 'recurrenceEnd'
+> & { date: string; reminders: Pick<Reminder, 'offsetMinutes' | 'isAlarm'>[] };
+
+export interface ChildProgress {
+  childName: string;
+  summary: { completed: number; pending: number; overdue: number; percentage: number };
+  tasks: AssignedTask[];
+}
+
+export interface SentAlarm {
+  id: string;
+  title: string;
+  message: string | null;
+  taskId: string | null;
+  taskTitle: string | null;
+  fireAt: string;
+  nextAt: string | null;
+  repeatMinutes: number | null;
+  maxSends: number;
+  sendCount: number;
+  lastSentAt: string | null;
+  received: boolean;
+  receivedAt: string | null;
+  completedAfter: boolean;
+}
+
+export interface RemainingTime {
+  /** "*" is the whole phone. */
+  appIdentifier: string;
+  appName: string;
+  blocked: boolean;
+  allowanceMinutes: number;
+  usedMinutes: number;
+  remainingMinutes: number;
+}
+
+export interface AppUsageTotal {
+  appIdentifier: string;
+  appName: string;
+  durationSec: number;
+  launches: number;
+}
+
+export interface DashboardChild {
+  id: string;
+  name: string;
+  device: { name: string; platform: 'ANDROID' | 'IOS'; lastSeenAt: string; lastSyncAt: string | null; online: boolean } | null;
+  protectionActive: boolean;
+  /** Null when the phone has sent nothing today. */
+  screenSec: number | null;
+  topApps: AppUsageTotal[];
+  restrictions: RemainingTime[];
+  weekViolations: number;
+  tasks: ChildProgress['summary'];
+  alarms: { waiting: number; unconfirmed: number };
+}
+
+export interface ChildReport {
+  childName: string;
+  from: string;
+  to: string;
+  today: string;
+  connectedSince: string;
+  days: { date: string; screenSec: number | null; violations: number }[];
+  totals: {
+    screenSec: number;
+    averageSec: number | null;
+    violations: number;
+    tasksDone: number;
+    tasksTotal: number;
+    alarmsSent: number;
+    alarmsReceived: number;
+  };
+  apps: (AppUsageTotal & { daily: number[] })[];
+  violations: { date: string; appIdentifier: string; appName: string; blocked: boolean; allowanceMinutes: number; usedMinutes: number }[];
+  restrictions: RemainingTime[];
+}
+
+export interface NewAlarm {
+  title: string;
+  message?: string | null;
+  taskId?: string | null;
+  fireAt?: string;
+  repeatMinutes?: number | null;
+  repeats?: number;
 }
 
 export type Snapshot =

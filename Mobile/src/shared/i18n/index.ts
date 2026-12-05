@@ -9,6 +9,20 @@ import authAr from '../../screens/Auth/locales/ar';
 import authEn from '../../screens/Auth/locales/en';
 import calendarAr from '../../screens/Calendar/locales/ar';
 import calendarEn from '../../screens/Calendar/locales/en';
+import childControlAr from '../../screens/ChildControl/locales/ar';
+import childControlEn from '../../screens/ChildControl/locales/en';
+import childHomeAr from '../../screens/ChildHome/locales/ar';
+import childHomeEn from '../../screens/ChildHome/locales/en';
+import childReportAr from '../../screens/ChildReport/locales/ar';
+import childReportEn from '../../screens/ChildReport/locales/en';
+import childTasksAr from '../../screens/ChildTasks/locales/ar';
+import childTasksEn from '../../screens/ChildTasks/locales/en';
+import connectAr from '../../screens/Connect/locales/ar';
+import connectEn from '../../screens/Connect/locales/en';
+import dashboardAr from '../../screens/Dashboard/locales/ar';
+import dashboardEn from '../../screens/Dashboard/locales/en';
+import familyAr from '../../screens/Family/locales/ar';
+import familyEn from '../../screens/Family/locales/en';
 import focusAr from '../../screens/Focus/locales/ar';
 import focusEn from '../../screens/Focus/locales/en';
 import habitsAr from '../../screens/Habits/locales/ar';
@@ -38,12 +52,12 @@ export type Language = 'en' | 'ar';
 
 export const resources = {
   en: {
-    common: en, apps: appsEn, auth: authEn, calendar: calendarEn, focus: focusEn, habits: habitsEn, home: homeEn,
+    common: en, childControl: childControlEn, childHome: childHomeEn, childTasks: childTasksEn, childReport: childReportEn, dashboard: dashboardEn, connect: connectEn, family: familyEn, apps: appsEn, auth: authEn, calendar: calendarEn, focus: focusEn, habits: habitsEn, home: homeEn,
     notifications: notificationsEn, onboarding: onboardingEn, profile: profileEn, routine: routineEn,
     screenTime: screenTimeEn, settings: settingsEn, statistics: statisticsEn, tasks: tasksEn,
   },
   ar: {
-    common: ar, apps: appsAr, auth: authAr, calendar: calendarAr, focus: focusAr, habits: habitsAr, home: homeAr,
+    common: ar, childControl: childControlAr, childHome: childHomeAr, childTasks: childTasksAr, childReport: childReportAr, dashboard: dashboardAr, connect: connectAr, family: familyAr, apps: appsAr, auth: authAr, calendar: calendarAr, focus: focusAr, habits: habitsAr, home: homeAr,
     notifications: notificationsAr, onboarding: onboardingAr, profile: profileAr, routine: routineAr,
     screenTime: screenTimeAr, settings: settingsAr, statistics: statisticsAr, tasks: tasksAr,
   },

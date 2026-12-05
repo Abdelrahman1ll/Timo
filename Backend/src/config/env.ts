@@ -1,7 +1,17 @@
-export interface Env {
+export interface DatabaseEnv {
+  DB_HOST: string;
+  DB_PORT: number;
+  DB_USERNAME: string;
+  DB_PASSWORD: string;
+  DB_DATABASE: string;
+  DB_SSL: boolean;
+  DB_SYNCHRONIZE: boolean;
+  DB_MIGRATIONS_RUN: boolean;
+}
+
+export interface Env extends DatabaseEnv {
   NODE_ENV: string;
   PORT: number;
-  DATABASE_URL: string;
   JWT_ACCESS_SECRET: string;
   JWT_ACCESS_TTL: number;
   REFRESH_TOKEN_DAYS: number;
@@ -14,6 +24,7 @@ export interface Env {
   APNS_TEAM_ID: string;
   APNS_BUNDLE_ID: string;
   APNS_PRODUCTION: string;
+  LIVE_ICE_SERVERS: string;
 }
 
 function required(raw: Record<string, unknown>, key: string): string {
@@ -30,6 +41,31 @@ function positiveInt(raw: Record<string, unknown>, key: string, fallback: number
   return value;
 }
 
+function flag(raw: Record<string, unknown>, key: string): boolean {
+  const value = String(raw[key] || 'false');
+  if (value !== 'true' && value !== 'false') throw new Error(`Environment variable ${key} must be "true" or "false"`);
+  return value === 'true';
+}
+
+/** The database settings alone, which is all the migration command line needs. */
+export function databaseEnv(raw: Record<string, unknown>): DatabaseEnv {
+  const text = (key: string, fallback: string) => String(raw[key] || fallback);
+  const type = text('DB_TYPE', 'mysql');
+  if (type !== 'mysql') throw new Error(`Environment variable DB_TYPE must be "mysql", not "${type}"`);
+  const synchronize = flag(raw, 'DB_SYNCHRONIZE');
+  if (synchronize && raw.NODE_ENV === 'production') throw new Error('DB_SYNCHRONIZE must be "false" in production');
+  return {
+    DB_HOST: text('DB_HOST', 'localhost'),
+    DB_PORT: positiveInt(raw, 'DB_PORT', 3306),
+    DB_USERNAME: text('DB_USERNAME', 'root'),
+    DB_PASSWORD: text('DB_PASSWORD', ''),
+    DB_DATABASE: required(raw, 'DB_DATABASE'),
+    DB_SSL: flag(raw, 'DB_SSL'),
+    DB_SYNCHRONIZE: synchronize,
+    DB_MIGRATIONS_RUN: flag(raw, 'DB_MIGRATIONS_RUN'),
+  };
+}
+
 /** Fails fast at boot instead of at the first request that needs a missing value. */
 export function validateEnv(raw: Record<string, unknown>): Env {
   const secret = required(raw, 'JWT_ACCESS_SECRET');
@@ -38,7 +74,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   return {
     NODE_ENV: text('NODE_ENV', 'development'),
     PORT: positiveInt(raw, 'PORT', 3000),
-    DATABASE_URL: required(raw, 'DATABASE_URL'),
+    ...databaseEnv(raw),
     JWT_ACCESS_SECRET: secret,
     JWT_ACCESS_TTL: positiveInt(raw, 'JWT_ACCESS_TTL', 900),
     REFRESH_TOKEN_DAYS: positiveInt(raw, 'REFRESH_TOKEN_DAYS', 30),
@@ -51,5 +87,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     APNS_TEAM_ID: text('APNS_TEAM_ID'),
     APNS_BUNDLE_ID: text('APNS_BUNDLE_ID', 'com.timo.app'),
     APNS_PRODUCTION: text('APNS_PRODUCTION', 'false'),
+    LIVE_ICE_SERVERS: text('LIVE_ICE_SERVERS'),
   };
 }

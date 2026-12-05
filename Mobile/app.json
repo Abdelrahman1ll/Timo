@@ -46,6 +46,13 @@
       ],
       "expo-secure-store",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Timo uses the camera only to scan your parent's pairing code.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-localization",
         {
           "supportsRTL": true

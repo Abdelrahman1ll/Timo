@@ -8,6 +8,7 @@ import { restoreLanguage } from '../shared/i18n';
 // These two also define the background tasks, which must happen at module load.
 import { listenForNotifications, registerForPush } from '../shared/notifications/push';
 import { notificationsAllowed } from '../shared/notifications/scheduler';
+import { startRealtime } from '../shared/realtime/socket';
 import { registerBackgroundSync } from '../shared/services/background';
 import { startSyncEffects } from '../shared/services/sync';
 import { useAppSelector } from '../shared/store/hooks';
@@ -40,7 +41,7 @@ function Root() {
       .catch((error) => console.warn('Restore failed:', error.message))
       .then(() => {
         if (!alive) return;
-        stop = [startSyncEffects(), listenForNotifications()];
+        stop = [startSyncEffects(), listenForNotifications(), startRealtime()];
         void registerBackgroundSync();
         setRestored(true);
       });
@@ -78,6 +79,12 @@ function Root() {
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="apps" />
+          <Stack.Screen name="family" />
+          <Stack.Screen name="connect" />
+          <Stack.Screen name="child-control" />
+          <Stack.Screen name="child-tasks" />
+          <Stack.Screen name="child-report" />
+          <Stack.Screen name="dashboard" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="routine" />
           <Stack.Screen name="habits" />

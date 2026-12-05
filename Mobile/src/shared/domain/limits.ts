@@ -1,7 +1,7 @@
 import type { Limit, SnapshotData } from '../api/types';
 import { weekdayOf } from './dates';
 
-export const allowanceFor = (limit: Limit, date: string): number | null =>
+export const allowanceFor = (limit: Pick<Limit, 'dailyMinutes' | 'dayOverrides'>, date: string): number | null =>
   limit.dayOverrides?.[String(weekdayOf(date))] ?? limit.dailyMinutes;
 
 export function limitTarget(data: SnapshotData, limit: Limit) {

@@ -21,7 +21,7 @@ import type { RegisterDto } from './dto/register.dto';
 import { RefreshToken } from './entities/refresh-token.entity';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
-type PublicUser = Pick<User, 'id' | 'email' | 'name' | 'createdAt'>;
+type PublicUser = Pick<User, 'id' | 'email' | 'name' | 'role' | 'createdAt'>;
 
 @Injectable()
 export class AuthService {
@@ -43,7 +43,7 @@ export class AuthService {
     let user: PublicUser;
     try {
       user = await this.database.transaction(async (manager) => {
-        const created = await insertRow(manager.getRepository(User), { email: dto.email, name: dto.name.trim(), passwordHash });
+        const created = await insertRow(manager.getRepository(User), { email: dto.email, name: dto.name.trim(), role: dto.role, passwordHash });
         await manager.getRepository(UserSettings).insert({ userId: created.id, timezone: dto.timezone ?? 'UTC' });
         await manager.getRepository(SyncState).insert({ userId: created.id });
         return created;
@@ -60,12 +60,12 @@ export class AuthService {
   async login(dto: LoginDto, userAgent?: string) {
     const record = await this.users.findOne({
       where: { email: dto.email },
-      select: { id: true, email: true, name: true, createdAt: true, passwordHash: true },
+      select: { id: true, email: true, name: true, role: true, createdAt: true, passwordHash: true },
     });
     const valid = await verify(record?.passwordHash ?? (await this.decoyHash), dto.password);
     if (!record || !valid) throw new UnauthorizedException('Incorrect email or password');
-    const { id, email, name, createdAt } = record;
-    return this.startSession({ id, email, name, createdAt }, dto.device, userAgent);
+    const { id, email, name, role, createdAt } = record;
+    return this.startSession({ id, email, name, role, createdAt }, dto.device, userAgent);
   }
 
   private async startSession(user: PublicUser, deviceInfo?: DeviceInfoDto, userAgent?: string) {

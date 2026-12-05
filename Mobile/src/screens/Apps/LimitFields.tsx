@@ -2,7 +2,16 @@ import { useTranslation } from 'react-i18next';
 import { PickerField, Stepper, Toggle, WeekdayPicker, Field } from '../../shared/ui/controls';
 import type { LimitForm } from './logic/limitForm';
 
-export function LimitFields({ form, onChange }: { form: LimitForm; onChange: (patch: Partial<LimitForm>) => void }) {
+export function LimitFields({
+  form,
+  onChange,
+  exceptions = true,
+}: {
+  form: LimitForm;
+  onChange: (patch: Partial<LimitForm>) => void;
+  /** Whether temporary access can be offered. */
+  exceptions?: boolean;
+}) {
   const { t } = useTranslation('apps');
   return (
     <>
@@ -35,8 +44,8 @@ export function LimitFields({ form, onChange }: { form: LimitForm; onChange: (pa
           </Field>
         </>
       ) : null}
-      <Toggle label={t('exceptions')} value={form.allowExceptions} onChange={(allowExceptions) => onChange({ allowExceptions })} />
-      {form.allowExceptions ? (
+      {exceptions ? <Toggle label={t('exceptions')} value={form.allowExceptions} onChange={(allowExceptions) => onChange({ allowExceptions })} /> : null}
+      {exceptions && form.allowExceptions ? (
         <>
           <Stepper label={t('exceptionMinutes')} min={1} max={60} value={form.exceptionMinutes} onChange={(exceptionMinutes) => onChange({ exceptionMinutes })} />
           <Stepper label={t('exceptionCount')} min={1} max={20} value={form.maxExceptionsPerDay} onChange={(maxExceptionsPerDay) => onChange({ maxExceptionsPerDay })} />

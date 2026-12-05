@@ -4,7 +4,7 @@ import type { TaskInput } from '../../../shared/offline/ops';
 export const OFFSETS = [0, 5, 15, 60, 1440] as const;
 
 export function toInput(task: Task): TaskInput {
-  const { completedAt: _c, completions: _l, category: _g, ...input } = task;
+  const { completedAt: _c, completions: _l, category: _g, assignedMemberId: _a, ...input } = task;
   return input;
 }
 

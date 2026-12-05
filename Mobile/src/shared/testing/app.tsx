@@ -15,7 +15,7 @@ afterEach(() => {
   stores.splice(0).forEach((store) => store.dispatch(api.util.resetApiState()));
 });
 
-export const USER = { id: 'user-1', email: 'sara@example.com', name: 'Sara' };
+export const USER = { id: 'user-1', email: 'sara@example.com', name: 'Sara', role: 'PARENT' as const };
 
 export function signedOutStore() {
   const store = makeStore();

@@ -1,5 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, Unique, type Relation } from 'typeorm';
-import { Updated, UuidKey } from '../../../database/columns';
+import { Updated, uuid, UuidKey, varchar } from '../../../database/columns';
 import { Device } from '../../devices/entities/device.entity';
 import { User } from '../../users/entities/user.entity';
 
@@ -8,11 +8,11 @@ import { User } from '../../users/entities/user.entity';
 @Index(['userId', 'localDate'])
 export class UsageRecord {
   @UuidKey() id!: string;
-  @Column({ type: 'uuid' }) userId!: string;
-  @Column({ type: 'uuid' }) deviceId!: string;
-  @Column({ type: 'text' }) appIdentifier!: string;
+  @Column(uuid) userId!: string;
+  @Column(uuid) deviceId!: string;
+  @Column(varchar(255)) appIdentifier!: string;
   @Column({ type: 'text' }) appName!: string;
-  @Column({ type: 'text' }) localDate!: string;
+  @Column(varchar(10)) localDate!: string;
   @Column({ type: 'int' }) durationSec!: number;
   @Column({ type: 'int', default: 0 }) launchCount!: number;
   @Updated() updatedAt!: Date;

@@ -36,6 +36,7 @@ export const en = {
     reachedTitle: 'Time limit reached',
     monitorTitle: 'Timo is watching your limits',
     monitorBody: 'Tap to open Timo.',
+    wholePhone: 'This phone',
   },
 };
 
@@ -77,5 +78,6 @@ export const ar: typeof en = {
     reachedTitle: 'وصلت للحد الزمني',
     monitorTitle: 'تيمو يتابع حدودك',
     monitorBody: 'اضغط لفتح تيمو.',
+    wholePhone: 'هذا الهاتف',
   },
 };

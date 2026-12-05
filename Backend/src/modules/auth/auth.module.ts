@@ -11,6 +11,8 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { AuthGuard } from './helpers/auth.guard';
+import { RolesGuard } from './helpers/roles.guard';
+import { SessionVerifier } from './helpers/session-verifier.service';
 
 @Global()
 @Module({
@@ -27,7 +29,13 @@ import { AuthGuard } from './helpers/auth.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, { provide: APP_GUARD, useClass: AuthGuard }],
-  exports: [AuthService],
+  providers: [
+    AuthService,
+    SessionVerifier,
+    // In this order: roles are checked once the caller is known.
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
+  exports: [AuthService, SessionVerifier],
 })
 export class AuthModule {}

@@ -13,6 +13,7 @@ import type { ReportDeliveriesDto } from './dto/report-deliveries.dto';
 import { NotificationDelivery } from './entities/notification-delivery.entity';
 import { Notification } from './entities/notification.entity';
 import { PushService, type PushMessage } from './helpers/push.service';
+import { RealtimeGateway } from './helpers/realtime.gateway';
 
 const RETENTION_DAYS = 90;
 
@@ -24,6 +25,7 @@ export class NotificationsService {
     @InjectRepository(Device) private readonly devices: Repository<Device>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly push: PushService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   /** Newest first, paged by the id of the last item already seen. */
@@ -88,12 +90,25 @@ export class NotificationsService {
     return { users: recipients.length, pushed };
   }
 
-  /** Returns the number of devices the provider accepted the message for. */
+  /** A wordless hint to the open apps that something changed; nothing is pushed to closed ones. */
+  nudge(userId: string, data: Record<string, string>) {
+    return this.realtime.send(userId, { data });
+  }
+
+  isOnline(userId: string, deviceId: string) {
+    return this.realtime.connected(userId, deviceId);
+  }
+
+  /**
+   * Sends to the open apps over Socket.IO and to every registered device by push.
+   * Returns the number of devices the push provider accepted the message for.
+   */
   async pushToUser(
     userId: string,
     message: PushMessage,
     options: { exceptDeviceId?: string | null; notificationId?: string } = {},
   ): Promise<number> {
+    await this.realtime.send(userId, message, options.exceptDeviceId);
     const devices = await this.devices.find({
       where: { userId, pushToken: Not(IsNull()), ...(options.exceptDeviceId ? { id: Not(options.exceptDeviceId) } : {}) },
       select: { id: true, platform: true, pushToken: true },

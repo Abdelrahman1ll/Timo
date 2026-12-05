@@ -1,0 +1,56 @@
+appId: com.timo.app
+---
+# A child account is refused a code that was never issued.
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- tapOn:
+    id: "onboarding-skip"
+- tapOn:
+    id: "auth-mode-signUp"
+- tapOn:
+    id: "auth-role-CHILD"
+- evalScript: ${output.email = "child" + Date.now() + "@example.com"}
+- tapOn:
+    id: "auth-name"
+- inputText: "Omar"
+- hideKeyboard
+- tapOn:
+    id: "auth-email"
+- inputText: "${output.email}"
+- hideKeyboard
+- tapOn:
+    id: "auth-password"
+- inputText: "e2e-password-123"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "auth-submit"
+- tapOn:
+    id: "auth-submit"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 20000
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: "link-connect"
+- scrollUntilVisible:
+    element:
+      id: "code-input"
+- tapOn:
+    id: "code-input"
+- inputText: "ZZZZZZZZ"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "send-code"
+- tapOn:
+    id: "send-code"
+- extendedWaitUntil:
+    visible:
+      id: "connect-failure"
+    timeout: 10000
+- takeScreenshot: connect

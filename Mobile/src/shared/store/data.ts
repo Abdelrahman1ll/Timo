@@ -36,6 +36,8 @@ export const emptySnapshot: SnapshotData = {
   groups: [],
   limits: [],
   categories: [],
+  restrictions: [],
+  alarms: [],
 };
 
 export interface ActiveFocus {

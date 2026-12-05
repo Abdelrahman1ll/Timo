@@ -1,41 +1,49 @@
 # Timo Backend
 
-NestJS 12 REST API with Prisma 7 on PostgreSQL. It is the source of truth for accounts, devices,
+NestJS 12 REST API with TypeORM on MySQL. It is the source of truth for accounts, devices,
 app-limit rules, tasks, reminders, routines, habits, focus history, usage reports and settings.
 
 It **cannot** restrict anything on a phone. Devices pull the configuration and enforce it themselves.
 
 ## Requirements
 
-Node.js 22.12+ and PostgreSQL 14+.
+Node.js 22.12+ and MySQL 8.0+ (MariaDB lacks the collation the schema uses).
 
 ## Setup
 
 ```powershell
 npm install
-Copy-Item .env.example .env   # then fill DATABASE_URL and JWT_ACCESS_SECRET
-npx prisma migrate deploy
-npx prisma generate
+Copy-Item .env.example .env   # then fill DB_PASSWORD and JWT_ACCESS_SECRET
+npm run db:create             # creates the database named by DB_DATABASE, if missing
+npm run migration:run         # builds, then creates the tables
 npm run start:dev
 ```
 
 - API: `http://localhost:3000/api/v1`
 - Swagger UI: `http://localhost:3000/docs` (when `SWAGGER_ENABLED=true`), JSON at `/docs/openapi.json`
 
-### Local development database on Windows
+### MySQL on this machine
 
-A private cluster lives in `.local/pgdata` on port 5433, separate from any system PostgreSQL.
-Its generated password is in `.local/pgpass` and already in `.env`. It does not start with Windows:
+A portable MySQL 8.4 lives in `.local/mysql` (not in git). It listens on 127.0.0.1:3306 only and is not
+a Windows service, so start it after each reboot:
 
 ```powershell
-& "C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe" -D .local/pgdata -o "-p 5433 -c listen_addresses=127.0.0.1" -l .local/pg.log start
+powershell -ExecutionPolicy Bypass -File .local\start-mysql.ps1
 ```
+
+Its development account is the one in `.env.example`. Never use that account on a real server.
 
 ## Environment
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection string (required) |
+| `DB_TYPE` | Always `mysql` |
+| `DB_HOST`, `DB_PORT` | MySQL server (`localhost`, 3306) |
+| `DB_USERNAME`, `DB_PASSWORD` | MySQL account (`root`, empty) |
+| `DB_DATABASE` | Database name (required) |
+| `DB_SSL` | `true` connects over TLS; needed for most remote servers (`false`) |
+| `DB_SYNCHRONIZE` | `false`; refused when `true` in production |
+| `DB_MIGRATIONS_RUN` | `true` applies pending migrations at startup (`false`) |
 | `JWT_ACCESS_SECRET` | HS256 key, 32+ characters (required) |
 | `JWT_ACCESS_TTL` | Access token lifetime, seconds (900) |
 | `REFRESH_TOKEN_DAYS` | Refresh token lifetime (30) |
@@ -49,10 +57,40 @@ Its generated password is in `.local/pgpass` and already in `.env`. It does not 
 Without push credentials everything else works; push deliveries are recorded as `FAILED` and devices
 sync on launch, reconnect and periodically instead.
 
-## Modules
+## Layout
 
-`auth` `users` `devices` `applications` `app-limits` `usage-tracking` `tasks` `reminders`
-`notifications` `focus` `routines` `habits` `analytics` `settings`, plus `sync` and `health`.
+```
+src/modules/<api>/              one folder per API, holding only what belongs to it
+  entities/                     its database tables
+  dto/                          request validation
+  <api>.module.ts
+  <api>.controller.ts           routes
+  <api>.service.ts              logic and queries
+  <api>.controller.spec.ts
+  <api>.service.spec.ts
+  helpers/                      anything else of this API, each file with its spec
+src/database/                   connection, shared column and query helpers, migrations
+src/common/  src/config/        code no single API owns
+test/                           end-to-end test and shared test mocks
+```
+
+APIs: `auth` `users` `families` `pairing` `restrictions` `child-tasks` `alarms` `child-reports` `devices` `applications` `app-limits` `usage-tracking` `tasks` `reminders`
+`notifications` `focus` `routines` `habits` `analytics` `settings` `sync` `health`.
+`analytics`, `child-tasks`, `child-reports` and `health` own no tables.
+
+## Database changes
+
+Edit the entity, then:
+
+```powershell
+npm run migration:generate    # writes src/database/migrations/<time>-Change.ts; read it first
+                              # then add its class to src/database/migrations/index.ts
+npm run migration:run
+npm run migration:revert      # undoes the last one
+```
+
+The schema is changed only by migrations (`DB_SYNCHRONIZE=false`). Times are stored in UTC, text
+compares case- and accent-sensitively, and ids case-insensitively.
 
 ## API contract
 
@@ -65,6 +103,12 @@ rejected. Another user's record answers 404.
 | --- | --- |
 | Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` (public) · `POST /auth/logout-all` · `GET /auth/sessions` · `DELETE /auth/sessions/:id` |
 | Profile | `GET PATCH DELETE /users/me` · `POST /users/me/password` |
+| Family (parent) | `GET PATCH /families/me` · `DELETE /families/me/children/:childId` |
+| Pairing | parent: `POST /pairing/codes` · `GET /pairing/requests` · `POST /pairing/requests/:id/approve` `reject` — child: `POST /pairing/requests` · `GET /pairing/status` · `DELETE /pairing/requests/:id` |
+| Restrictions | child: `PUT /restrictions/apps` — parent: `GET /restrictions/children/:childId` · `PUT /restrictions/children/:childId/rules` · `DELETE /restrictions/children/:childId/rules/:ruleId` |
+| Child tasks (parent) | `GET POST /child-tasks/:childId` · `PATCH DELETE /child-tasks/:childId/:taskId` |
+| Alarms | parent: `GET POST /alarms/children/:childId` · `POST /alarms/children/:childId/:alarmId/resend` · `DELETE /alarms/children/:childId/:alarmId` — child: `POST /alarms/:alarmId/received` |
+| Child reports (parent) | `GET /child-reports/dashboard` · `GET /child-reports/:childId?from&to` (at most 62 days) |
 | Devices | `GET POST /devices` · `PATCH DELETE /devices/:id` |
 | Sync | `GET /sync/snapshot?since=` · `POST /sync/ack` |
 | Settings | `GET PATCH /settings` |
@@ -80,17 +124,63 @@ rejected. Another user's record answers 404.
 | Analytics | `GET /analytics/dashboard?date` · `GET /analytics/report?from&to` |
 | Health | `GET /health` (public) |
 
+## Families and pairing
+
+An account is a `PARENT` (default) or a `CHILD`, chosen at registration with `role` and never changed.
+Routes marked for one role answer 403 to the other.
+
+A parent creates a code (8 characters, valid 10 minutes, single use, stored only as a hash; a new code
+withdraws the previous one). A child sends it from the device they are signed in on, which leaves a
+request. Nothing is connected until that parent approves it. A child belongs to one family, and the
+parent can disconnect them. Both sides are told with a `{type:"FAMILY"}` message.
+
+## Parental restrictions
+
+A connected child's phone reports its installed apps. The parent sets one rule per app, or `*` for the
+whole phone: blocked, minutes per day (with per-weekday values) and blocked hours. Rules live in their
+own table, reach the child in `data.restrictions` of the sync snapshot, and no child route changes them.
+Disconnecting the child deletes the rules and the app list.
+
+## Tasks and alarms from a parent
+
+A task a parent assigns is a row of the child's own `tasks`, marked with `assignedMemberId`. The child
+may complete, reopen and snooze it; editing, deleting and postponing answer 403. Its first completion
+in a day notifies the parent. The parent's view counts completed, pending and overdue tasks (open ones
+and those finished in the last 30 days; a repeating task is judged by today). Disconnecting the child
+leaves the tasks to them.
+
+An alarm (`parent_alarms`) rings now or at a set time. One about a task can ring again every 5 to 1440
+minutes, up to 10 more times, until the task is done; resending rings it regardless. Rings are pushed
+as `{type:"ALARM"}` with the key `alarm:<id>:<index>` and are also listed in `data.alarms` of the sync
+snapshot, so the phone schedules them itself. `received` is what the child's connected device
+confirmed; it does not mean the child read it.
+
+## Parent dashboard and reports
+
+Computed on request from `usage_records` of the child's connected device, from the local date they
+connected. A limit counts as passed on a day after the rule's last change on which whole minutes of use
+exceeded that day's allowance (zero for a blocked app); blocked hours cannot be judged from daily totals.
+`device.online` means an open Socket.IO connection on this server instance.
+
 ## Synchronisation
 
-Every change a device must schedule or enforce increments the user's `SyncConfiguration.version` and
+Every change a device must schedule or enforce increments the user's `sync_states.version` and
 sends a silent push (`{type:"SYNC", version}`) to the user's other devices. A device calls
 `GET /sync/snapshot?since=<last version>`, applies it, then `POST /sync/ack`.
+
+### Live messages (Socket.IO)
+
+The same server accepts Socket.IO connections at its root (not under `/api/v1`), authenticated with
+`auth: { token: <access token> }`. Every message pushed to a user is also emitted as `message`
+(`{ title, body, data }`) to that user's connected devices, except the one that caused it. A socket whose
+session has ended gets nothing and is disconnected. Connections are held in memory: running several
+instances needs a Socket.IO adapter (such as Redis) and sticky sessions.
 
 ## Reminder delivery
 
 Every minute the server looks for reminders that fell due (at most 10 minutes ago) for users with a
 registered push token, honouring their timezone and notification settings, and skipping completed tasks,
-routine items and habits. Each is pushed once (`Notification.pushedAt` is claimed atomically) and every
+routine items and habits. Each is pushed once (`notifications.pushedAt` is claimed atomically) and every
 attempt is recorded. A failed push is not retried; the device's own local alarm covers it. Android gets
 a data-only message that the app presents itself; iOS gets a visible alert. Both carry the identifier of
 the local notification, so one replaces the other.
@@ -119,6 +209,6 @@ npm run test:e2e   # needs the database from .env; creates and removes its own u
 
 ## Deployment
 
-`npm ci`, `npx prisma generate`, `npm run build`, `npx prisma migrate deploy`, `npm run start:prod`.
+`npm ci`, `npm run db:create`, `npm run migration:run` (both build first), `npm run start:prod`.
 Terminate TLS in front of the service. The scheduled clean-up jobs run in-process; with several
 instances they run on each (idempotent deletes, and reminders are claimed so each is sent once).

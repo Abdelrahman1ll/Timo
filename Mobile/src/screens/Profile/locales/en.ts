@@ -1,6 +1,9 @@
 export default {
   title: 'You',
   plan: 'Your tools',
+  dashboard: 'Parent dashboard',
+  family: 'My family',
+  connect: 'Connect to a parent',
   apps: 'Apps and limits',
   calendar: 'Calendar',
   routine: 'Daily routine',

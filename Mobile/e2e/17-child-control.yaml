@@ -1,0 +1,17 @@
+appId: com.timo.app
+---
+# A parent opens the app control page of a connected child.
+# Needs a parent account with a connected child: run with
+#   maestro test -e PARENT_EMAIL=... -e PARENT_PASSWORD=... e2e/17-child-control.yaml
+- runFlow: shared/sign-in-parent.yaml
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: "link-family"
+- tapOn:
+    id: "child-.*"
+- extendedWaitUntil:
+    visible:
+      id: "child-total"
+    timeout: 15000
+- takeScreenshot: child-control

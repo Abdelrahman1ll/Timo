@@ -4,6 +4,7 @@ import { api } from '../api/api';
 import { applyLocally, runSync } from '../services/sync';
 import { dataActions, selectView } from '../store/data';
 import { restoreStore, store } from '../store/store';
+import { confirmRing } from './alarms';
 import { ACTION_DONE, ACTION_SNOOZE } from './scheduler';
 import { newId } from '../services/device';
 import { flushOutbox } from '../offline/flush';
@@ -53,6 +54,7 @@ export function handleResponse(response: Notifications.NotificationResponse) {
   handled.add(tap);
   const data = content.data as { key?: string; type?: string; sourceId?: string; reminderId?: string };
   if (!data.key || !data.sourceId) return;
+  if (data.type === 'ALARM') return void confirmRing(data.key);
   const date = data.key.split(':')[2] ?? toLocalDate(new Date());
   const view = selectView(store.getState());
 
@@ -82,10 +84,19 @@ export function listenForNotifications() {
   const response = Notifications.addNotificationResponseReceivedListener(handleResponse);
   const received = Notifications.addNotificationReceivedListener((notification) => {
     const data = notification.request.content.data as { type?: string };
+    // News about a child, shown to their parent: refresh what the family pages hold.
+    if (data?.type === 'FAMILY' || data?.type === 'FAMILY_TASK') {
+      store.dispatch(api.util.invalidateTags(['Family']));
+      return;
+    }
     if (data?.type === 'SYNC' || data?.type === 'ANNOUNCEMENT') {
       store.dispatch(api.util.invalidateTags(['Notifications']));
       void runSync();
       return;
+    }
+    if (data?.type === 'ALARM') {
+      void confirmRing((data as { key?: string }).key ?? '');
+      void runSync();
     }
     const { deviceId } = store.getState().session;
     const { title, body, data: payload } = notification.request.content;

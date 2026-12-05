@@ -1,13 +1,13 @@
 import { Column, Entity, JoinColumn, OneToOne, PrimaryColumn, type Relation } from 'typeorm';
-import { Updated } from '../../../database/columns';
+import { jsonList, Updated, uuid, varchar } from '../../../database/columns';
 import { User } from '../../users/entities/user.entity';
 
 @Entity('user_settings')
 export class UserSettings {
-  @PrimaryColumn({ type: 'uuid' }) userId!: string;
-  @Column({ type: 'text', default: 'UTC' }) timezone!: string;
-  @Column({ type: 'text', default: 'en' }) language!: string;
-  @Column({ type: 'text', default: 'system' }) theme!: string;
+  @PrimaryColumn(uuid) userId!: string;
+  @Column({ ...varchar(64), default: 'UTC' }) timezone!: string;
+  @Column({ ...varchar(8), default: 'en' }) language!: string;
+  @Column({ ...varchar(10), default: 'system' }) theme!: string;
   @Column({ type: 'int', default: 1 }) weekStartsOn!: number;
   @Column({ type: 'boolean', default: true }) notificationsEnabled!: boolean;
   @Column({ type: 'boolean', default: true }) soundEnabled!: boolean;
@@ -26,7 +26,7 @@ export class UserSettings {
   @Column({ type: 'int', default: 120 }) dailyFocusGoalMinutes!: number;
   @Column({ type: 'int', default: 180 }) dailyScreenGoalMinutes!: number;
   /** Application identifiers that stay usable during focus sessions. */
-  @Column({ type: 'text', array: true, default: '{}' }) focusAllowedApps!: string[];
+  @Column(jsonList()) focusAllowedApps!: string[];
   @Updated() updatedAt!: Date;
 
   @OneToOne(() => User, { onDelete: 'CASCADE' })

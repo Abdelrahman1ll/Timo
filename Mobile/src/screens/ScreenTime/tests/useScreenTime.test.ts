@@ -10,6 +10,12 @@ describe('useScreenTime', () => {
     expect(result.current.totalMinutes).toBeNull();
   });
 
+  it('knows when a parent manages the phone', async () => {
+    const restrictions = [{ id: 'r', appIdentifier: '*', appName: '', blocked: true, dailyMinutes: null, dayOverrides: null, blockWindows: null }];
+    const { result } = await renderLogic(useScreenTime, signedInStore({ restrictions }));
+    expect(result.current.managed).toBe(true);
+  });
+
   it('grants a temporary exception', async () => {
     const store = signedInStore({ applications: [makeApp()], limits: [makeLimit()] });
     const { result } = await renderLogic(useScreenTime, store);

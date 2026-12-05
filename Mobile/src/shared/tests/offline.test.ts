@@ -1,9 +1,13 @@
+import * as Notifications from 'expo-notifications';
 import { errorMessage } from '../api/baseQuery';
+import { confirmRing, showMissedAlarms } from '../notifications/alarms';
 import { flushOutbox } from '../offline/flush';
 import { applyOp } from '../offline/ops';
 import { toRequest } from '../offline/requests';
 import { tokenStore } from '../services/secureStorage';
 import { dataActions, emptySnapshot, selectView } from '../store/data';
+import { sessionActions } from '../store/session';
+import { store as appStore } from '../store/store';
 import { makeTask, signedInStore } from '../testing/app';
 
 const reply = (status: number, body: object = {}) =>
@@ -60,5 +64,38 @@ describe('offline changes', () => {
   it('reads server messages', () => {
     expect(errorMessage({ data: { message: ['a', 'b'] } })).toBe('a\nb');
     expect(errorMessage(undefined)).toBeNull();
+  });
+});
+
+describe('a parent\u2019s alarm on the child\u2019s phone', () => {
+  const alarm = { id: 'a1', taskId: null, title: 'Dinner', body: 'Come', nextAt: null, repeatMinutes: null, maxSends: 1, sendCount: 1, receivedSends: 0 };
+  const confirmations = () => jest.mocked(global.fetch).mock.calls.filter(([request]) => (request as Request).url.endsWith('/alarms/a1/received'));
+
+  beforeEach(async () => {
+    await tokenStore.set({ accessToken: 'a', refreshToken: 'r' });
+    const user = { id: 'c1', role: 'CHILD' } as Parameters<typeof sessionActions.signedIn>[0]['user'];
+    appStore.dispatch(sessionActions.signedIn({ user, deviceId: 'd1' }));
+    jest.mocked(global.fetch).mockReset().mockImplementation(async () => reply(200));
+    jest.mocked(Notifications.scheduleNotificationAsync).mockClear();
+  });
+
+  it('is shown once and confirmed when it arrived while away', async () => {
+    await showMissedAlarms([alarm]);
+    await showMissedAlarms([alarm]);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({ identifier: 'plan:alarm:a1:0' }));
+    expect(confirmations()).toHaveLength(1);
+  });
+
+  it('is neither shown nor confirmed without permission to notify', async () => {
+    jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({ granted: false, canAskAgain: false } as never);
+    await showMissedAlarms([{ ...alarm, id: 'a2' }]);
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('ignores anything that is not a ring', async () => {
+    await confirmRing('task:r:2026-12-05');
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

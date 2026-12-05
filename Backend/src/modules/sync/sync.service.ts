@@ -1,14 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { found } from '../../common/ownership';
 import { addDays, todayIn } from '../../common/time';
 import { insertIfMissing } from '../../database/queries';
+import { ParentAlarm } from '../alarms/entities/parent-alarm.entity';
+import { alarmBody } from '../alarms/helpers/alarm-text';
 import { AppLimit } from '../app-limits/entities/app-limit.entity';
 import { AppGroup } from '../applications/entities/app-group.entity';
 import { Application } from '../applications/entities/application.entity';
 import { Device } from '../devices/entities/device.entity';
 import { Habit } from '../habits/entities/habit.entity';
+import { ParentalRule } from '../restrictions/entities/parental-rule.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Routine } from '../routines/entities/routine.entity';
 import { SettingsService } from '../settings/settings.service';
@@ -17,6 +20,8 @@ import { Task } from '../tasks/entities/task.entity';
 import { SyncState } from './entities/sync-state.entity';
 
 const HISTORY_DAYS = 35;
+/** How long a ring the phone never confirmed is still worth showing. */
+const MISSED_ALARM_MS = 24 * 3_600_000;
 
 @Injectable()
 export class SyncService {
@@ -32,8 +37,11 @@ export class SyncService {
     @InjectRepository(Application) private readonly applications: Repository<Application>,
     @InjectRepository(AppGroup) private readonly groups: Repository<AppGroup>,
     @InjectRepository(AppLimit) private readonly limits: Repository<AppLimit>,
+    @InjectRepository(ParentalRule) private readonly parentalRules: Repository<ParentalRule>,
+    @InjectRepository(ParentAlarm) private readonly parentAlarms: Repository<ParentAlarm>,
     private readonly notifications: NotificationsService,
     private readonly settings: SettingsService,
+    @InjectDataSource() private readonly database: DataSource,
   ) {}
 
   async version(userId: string): Promise<number> {
@@ -49,12 +57,16 @@ export class SyncService {
    */
   async bump(userId: string, originDeviceId?: string | null): Promise<number> {
     // Incremented inside the database, so concurrent changes never share a version.
-    const [{ version }]: { version: number }[] = await this.states.query(
-      `INSERT INTO sync_states ("userId", version) VALUES ($1, 2)
-       ON CONFLICT ("userId") DO UPDATE SET version = sync_states.version + 1, "updatedAt" = now()
-       RETURNING version`,
-      [userId],
-    );
+    // MySQL cannot return the written row: the upsert locks it until the read has seen it.
+    const version = await this.database.transaction(async (manager) => {
+      const states = manager.getRepository(SyncState);
+      await states.query(
+        `INSERT INTO sync_states (userId, version) VALUES (?, 2)
+         ON DUPLICATE KEY UPDATE version = version + 1, updatedAt = CURRENT_TIMESTAMP(3)`,
+        [userId],
+      );
+      return (await states.findOneByOrFail({ userId })).version;
+    });
     // Delivery is best effort and must not delay or fail the write that caused it.
     void this.notifications
       .pushToUser(userId, { data: { type: 'SYNC', version: String(version) } }, { exceptDeviceId: originDeviceId })
@@ -72,7 +84,7 @@ export class SyncService {
     const today = todayIn(settings.timezone);
     const from = addDays(today, -HISTORY_DAYS);
 
-    const [tasks, routines, habits, applications, groups, limits, categories] = await Promise.all([
+    const [tasks, routines, habits, applications, groups, limits, categories, restrictions, alarms] = await Promise.all([
       this.tasks
         .createQueryBuilder('task')
         .leftJoinAndSelect('task.reminders', 'reminder')
@@ -99,13 +111,38 @@ export class SyncService {
         .where('limit.userId = :userId', { userId })
         .getMany(),
       this.categories.find({ where: { userId }, order: { name: 'ASC' } }),
+      this.parentalRules.find({ where: { member: { childId: userId } }, order: { appName: 'ASC' } }),
+      // Alarms still to ring, and recent ones the phone has not confirmed.
+      this.parentAlarms
+        .createQueryBuilder('alarm')
+        .innerJoin('alarm.member', 'member')
+        .leftJoinAndSelect('alarm.task', 'task')
+        .leftJoinAndSelect('task.completions', 'completion', 'completion.localDate >= :from', { from })
+        .where('member.childId = :userId', { userId })
+        .andWhere('(alarm.nextAt IS NOT NULL OR (alarm.lastSentAt >= :missed AND alarm.receivedSends < alarm.sendCount))', {
+          missed: new Date(Date.now() - MISSED_ALARM_MS),
+        })
+        .getMany(),
     ]);
 
     return {
       version,
       changed: true as const,
       generatedAt: new Date().toISOString(),
-      data: { settings, tasks, routines, habits, applications, groups, limits, categories },
+      data: {
+        settings, tasks, routines, habits, applications, groups, limits, categories, restrictions,
+        alarms: alarms.map(({ task, ...alarm }) => ({
+          id: alarm.id,
+          taskId: alarm.taskId,
+          title: alarm.title,
+          body: alarmBody({ ...alarm, task }, settings.language),
+          nextAt: alarm.nextAt,
+          repeatMinutes: alarm.repeatMinutes,
+          maxSends: alarm.maxSends,
+          sendCount: alarm.sendCount,
+          receivedSends: alarm.receivedSends,
+        })),
+      },
     };
   }
 

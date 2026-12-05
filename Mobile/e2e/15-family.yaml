@@ -1,0 +1,20 @@
+appId: com.timo.app
+---
+# A parent account creates a pairing code.
+- runFlow: shared/sign-up.yaml
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: "link-family"
+- assertVisible:
+    id: "family-screen"
+- scrollUntilVisible:
+    element:
+      id: "create-code"
+- tapOn:
+    id: "create-code"
+- extendedWaitUntil:
+    visible:
+      id: "pair-code"
+    timeout: 10000
+- takeScreenshot: family

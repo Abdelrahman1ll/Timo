@@ -4,16 +4,24 @@ import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validateEnv } from './config/env';
+import { AlarmsModule } from './modules/alarms/alarms.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AppLimitsModule } from './modules/app-limits/app-limits.module';
 import { ApplicationsModule } from './modules/applications/applications.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ChildReportsModule } from './modules/child-reports/child-reports.module';
+import { ChildTasksModule } from './modules/child-tasks/child-tasks.module';
 import { DevicesModule } from './modules/devices/devices.module';
+import { FamiliesModule } from './modules/families/families.module';
 import { FocusModule } from './modules/focus/focus.module';
 import { HabitsModule } from './modules/habits/habits.module';
 import { HealthModule } from './modules/health/health.module';
+import { MonitoringModule } from './modules/monitoring/monitoring.module';
+import { LandingModule } from './landing/landing.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { PairingModule } from './modules/pairing/pairing.module';
 import { RemindersModule } from './modules/reminders/reminders.module';
+import { RestrictionsModule } from './modules/restrictions/restrictions.module';
 import { RoutinesModule } from './modules/routines/routines.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { SyncModule } from './modules/sync/sync.module';
@@ -33,6 +41,13 @@ import { DatabaseModule } from './database/database.module';
     AuthModule,
     UsersModule,
     DevicesModule,
+    FamiliesModule,
+    PairingModule,
+    RestrictionsModule,
+    ChildTasksModule,
+    AlarmsModule,
+    ChildReportsModule,
+    MonitoringModule,
     ApplicationsModule,
     AppLimitsModule,
     UsageTrackingModule,
@@ -44,6 +59,7 @@ import { DatabaseModule } from './database/database.module';
     HabitsModule,
     AnalyticsModule,
     HealthModule,
+    LandingModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

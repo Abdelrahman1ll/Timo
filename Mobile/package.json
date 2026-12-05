@@ -14,6 +14,7 @@
     "expo": "~58.1.1",
     "expo-background-task": "~58.0.14",
     "expo-build-properties": "~58.0.12",
+    "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.22",
@@ -41,13 +42,16 @@
     "react-i18next": "^18.0.3",
     "react-native": "0.88.1",
     "react-native-gesture-handler": "~3.3.0",
+    "react-native-qrcode-svg": "^6.3.57",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
+    "react-native-webrtc": "^155.0.2",
     "react-native-worklets": "0.13.0",
-    "react-redux": "^9.3.1"
+    "react-redux": "^9.3.1",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.1",
@@ -61,13 +65,12 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start --dev-client",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
-    "lint": "expo lint",
+    "build": "node scripts/build-apk.js",
+    "build:install": "node scripts/build-apk.js --install",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "e2e": "maestro test e2e"
+    "e2e": "maestro test e2e",
+    "lint": "expo lint"
   },
   "private": true,
   "jest": {

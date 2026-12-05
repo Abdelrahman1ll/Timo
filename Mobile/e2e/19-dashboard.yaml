@@ -1,0 +1,15 @@
+appId: com.timo.app
+---
+# A parent sees their children on the dashboard.
+# Needs a parent account with a connected child: run with
+#   maestro test -e PARENT_EMAIL=... -e PARENT_PASSWORD=... e2e/19-dashboard.yaml
+- runFlow: shared/sign-in-parent.yaml
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: "link-dashboard"
+- extendedWaitUntil:
+    visible:
+      id: "open-report-.*"
+    timeout: 15000
+- takeScreenshot: dashboard

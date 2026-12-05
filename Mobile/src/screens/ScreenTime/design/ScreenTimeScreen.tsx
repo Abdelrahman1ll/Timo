@@ -8,6 +8,7 @@ import { Empty, Notice } from '../../../shared/ui/feedback';
 import { Card, ListItem, Screen, Section } from '../../../shared/ui/layout';
 import { LimitList } from '../LimitList';
 import { useScreenTime } from '../logic/useScreenTime';
+import { ParentRules } from '../ParentRules';
 import { PermissionList } from '../PermissionList';
 
 export function ScreenTimeScreen() {
@@ -41,6 +42,8 @@ export function ScreenTimeScreen() {
         ) : null}
       </Card>
 
+      <ParentRules rules={model.parentRules} usageMs={model.usageByPackage} phoneMs={model.phoneMs} measured={model.measured} today={model.today} />
+
       <Section title={t('remaining')}>
         {model.limits.length ? (
           <LimitList entries={model.limits} measured={model.measured} onAllow={model.allow} />
@@ -55,7 +58,7 @@ export function ScreenTimeScreen() {
             <Toggle
               testID="protection"
               label={t('protection')}
-              hint={model.capabilities.monitoring ? t('protectionOn') : t('protectionOff')}
+              hint={model.managed ? t('protectionManaged') : model.capabilities.monitoring ? t('protectionOn') : t('protectionOff')}
               value={model.capabilities.monitoring}
               onChange={(v) => void model.setProtection(v)}
             />

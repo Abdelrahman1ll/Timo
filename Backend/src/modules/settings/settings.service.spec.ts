@@ -13,12 +13,13 @@ describe('SettingsService', () => {
   it('creates the defaults on first use', async () => {
     const { subject, repo } = await build(SettingsService, [UserSettings]);
     await subject.get('u1');
-    expect(repo(UserSettings).builder.orIgnore).toHaveBeenCalled();
+    expect(repo(UserSettings).insert).toHaveBeenCalledWith({ userId: 'u1' });
   });
 
   it('writes only the settings that were sent', async () => {
     const { subject, repo } = await build(SettingsService, [UserSettings]);
     await subject.update('u1', { theme: 'dark', language: undefined });
-    expect(repo(UserSettings).builder.orUpdate).toHaveBeenCalledWith(['theme'], ['userId']);
+    expect(repo(UserSettings).update).toHaveBeenCalledWith({ userId: 'u1' }, { theme: 'dark' });
+    expect(repo(UserSettings).insert).not.toHaveBeenCalled();
   });
 });

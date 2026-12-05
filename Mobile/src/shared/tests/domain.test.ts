@@ -42,6 +42,18 @@ describe('native rules', () => {
     expect(Object.values(rule.minutes)).toEqual(Array(7).fill(60));
   });
 
+  it('turns a parent block into a window that never closes, with no temporary access', () => {
+    const base = { appName: 'Game', dailyMinutes: 30, dayOverrides: null, blockWindows: null };
+    const restrictions = [
+      { ...base, id: 'a', appIdentifier: 'com.game', blocked: true },
+      { ...base, id: 'b', appIdentifier: '*', blocked: false },
+    ];
+    const [game, phone] = buildRules({ ...data, restrictions }, null, { wholePhone: 'Phone' } as NativeStrings).rules;
+    expect(game).toMatchObject({ limitId: 'parent:a', minutes: {}, windows: [{ start: 0, end: 1440 }], allowExceptions: false });
+    expect(phone).toMatchObject({ name: 'Phone', packages: ['*'] });
+    expect(phone.minutes['3']).toBe(30);
+  });
+
   it('never blocks an allowed app or during a break', () => {
     const focus = { phase: 'focus' as const, endsAt: Date.now() + 60_000, blockedApps: ['a', 'b'] };
     const allowed = { ...data, settings: { ...data.settings, focusAllowedApps: ['b'] } };
@@ -70,6 +82,22 @@ describe('notification planner', () => {
   it('stays under the pending limit of iOS', () => {
     const habits = Array.from({ length: 10 }, (_, i) => makeHabit({ id: `h${i}`, reminderTime: '23:59' }));
     expect(planNotifications({ ...emptySnapshot, habits }, {}, texts, now)).toHaveLength(MAX_PENDING);
+  });
+
+  const alarm = { id: 'a1', taskId: null, title: 'Dinner', body: 'Come', nextAt: new Date(now.getTime() + 60_000).toISOString(), repeatMinutes: 10, maxSends: 3, sendCount: 1, receivedSends: 1 };
+
+  it('plans every ring left of a parent\u2019s alarm, even with notifications off', () => {
+    const off = { ...emptySnapshot, alarms: [alarm], settings: { ...emptySnapshot.settings, notificationsEnabled: false } };
+    const plan = planNotifications(off, {}, texts, now);
+    expect(plan.map((n) => n.key)).toEqual(['alarm:a1:1', 'alarm:a1:2']);
+    expect(plan[1].fireAt - plan[0].fireAt).toBe(600_000);
+    expect(plan[0]).toMatchObject({ urgent: true, channel: 'alarms' });
+  });
+
+  it('stops ringing once the task is done', () => {
+    const done = makeTask({ completedAt: now.toISOString() });
+    const data = { ...emptySnapshot, tasks: [done], alarms: [{ ...alarm, taskId: done.id }] };
+    expect(planNotifications(data, {}, texts, now)).toEqual([]);
   });
 
   it('plans nothing when notifications are off', () => {

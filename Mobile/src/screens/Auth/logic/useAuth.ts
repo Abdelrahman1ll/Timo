@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../../shared/api/api';
 import { errorMessage } from '../../../shared/api/baseQuery';
+import type { Role } from '../../../shared/api/types';
 import { notificationsAllowed } from '../../../shared/notifications/scheduler';
 import { deviceInfo, timezone } from '../../../shared/services/device';
 import { tokenStore } from '../../../shared/services/secureStorage';
@@ -16,6 +17,7 @@ export function useAuth() {
   const [login, loginState] = api.useLoginMutation();
   const [register, registerState] = api.useRegisterMutation();
   const [mode, setMode] = useState<Mode>('signIn');
+  const [role, setRole] = useState<Role>('PARENT');
   const [values, setValues] = useState<AuthValues>({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<AuthErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -31,7 +33,7 @@ export function useAuth() {
       const session =
         mode === 'signIn'
           ? await login(credentials).unwrap()
-          : await register({ ...credentials, name: values.name.trim(), timezone: timezone() }).unwrap();
+          : await register({ ...credentials, name: values.name.trim(), role, timezone: timezone() }).unwrap();
       await tokenStore.set(session);
       dispatch(sessionActions.signedIn({ user: session.user, deviceId: session.deviceId }));
       // A new account keeps the language it was created in.
@@ -46,6 +48,8 @@ export function useAuth() {
 
   return {
     mode,
+    role,
+    setRole,
     values,
     errors,
     failure,

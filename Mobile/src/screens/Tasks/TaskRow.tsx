@@ -15,6 +15,7 @@ export function TaskRow({ task, showDate, onToggle, onPress }: { task: Occurrenc
     task.startTime && task.dueTime ? `${task.startTime}–${task.dueTime}` : (task.startTime ?? task.dueTime),
     task.recurrence !== 'NONE' ? t(`repeats.${task.recurrence}`) : null,
     task.category?.name,
+    task.assignedMemberId ? t('fromParent') : null,
   ].filter(Boolean);
   return (
     <ListItem

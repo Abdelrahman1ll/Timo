@@ -9,6 +9,7 @@ import { space } from '../../../shared/theme/tokens';
 import { AppText, Chip, IconButton, Segmented } from '../../../shared/ui/controls';
 import { Empty, Sheet } from '../../../shared/ui/feedback';
 import { Row, Screen, Section } from '../../../shared/ui/layout';
+import { AssignedTask } from '../AssignedTask';
 import { useTasks } from '../logic/useTasks';
 import { TaskEditor } from '../TaskEditor';
 import { TaskRow } from '../TaskRow';
@@ -61,8 +62,10 @@ export function TasksScreen() {
         </>
       )}
 
-      <Sheet visible={!!model.editing} title={model.editing?.isNew ? t('newTask') : t('editTask')} onClose={model.close}>
-        {model.editing ? (
+      <Sheet visible={!!model.editing} title={model.assigned ? t('fromParent') : model.editing?.isNew ? t('newTask') : t('editTask')} onClose={model.close}>
+        {model.assigned ? (
+          <AssignedTask task={model.assigned} onToggle={() => model.toggle(model.assigned!)} />
+        ) : model.editing ? (
           <TaskEditor
             key={model.editing.task.id}
             initial={model.editing.task}

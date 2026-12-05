@@ -21,6 +21,13 @@ describe('useTasks', () => {
     expect(result.current.list.map((t) => t.id)).not.toContain('new');
   });
 
+  it('opens a parent\u2019s task to read, not to edit', async () => {
+    const { result } = await renderLogic(useTasks, signedInStore({ tasks: [makeTask({ date: today, assignedMemberId: 'm1' })] }));
+    await act(async () => result.current.edit('task-1'));
+    expect(result.current.assigned).toMatchObject({ id: 'task-1', completed: false });
+    expect(result.current.editing?.task).not.toHaveProperty('assignedMemberId');
+  });
+
   it('filters by priority', async () => {
     const { result } = await renderLogic(useTasks, signedInStore({ tasks: [makeTask()] }));
     await act(async () => result.current.setPriority('URGENT'));

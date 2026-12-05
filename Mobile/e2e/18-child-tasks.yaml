@@ -1,0 +1,44 @@
+appId: com.timo.app
+---
+# A parent assigns a task and rings an alarm about it.
+# Needs a parent account with a connected child: run with
+#   maestro test -e PARENT_EMAIL=... -e PARENT_PASSWORD=... e2e/18-child-tasks.yaml
+- runFlow: shared/sign-in-parent.yaml
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: "link-family"
+- tapOn:
+    id: "child-.*"
+- tapOn:
+    id: "child-tasks-open"
+- extendedWaitUntil:
+    visible:
+      id: "child-percent"
+    timeout: 15000
+- tapOn:
+    id: "assign-task"
+- tapOn:
+    id: "assign-title"
+- inputText: "Homework"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "assign-save"
+- tapOn:
+    id: "assign-save"
+- extendedWaitUntil:
+    visible:
+      id: "child-task-Homework"
+    timeout: 10000
+- tapOn:
+    id: "remind-Homework"
+- scrollUntilVisible:
+    element:
+      id: "alarm-send"
+- tapOn:
+    id: "alarm-send"
+- scrollUntilVisible:
+    element:
+      id: "alarm-Homework"
+- takeScreenshot: child-tasks

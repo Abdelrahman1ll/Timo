@@ -5,6 +5,7 @@ import { api } from '../api/api';
 import { addDays, localInstant, toLocalDate } from '../domain/dates';
 import i18n, { applyLanguage } from '../i18n';
 import { flushOutbox } from '../offline/flush';
+import { showMissedAlarms } from '../notifications/alarms';
 import { planNotifications } from '../notifications/planner';
 import { applyPlan, cancelAll } from '../notifications/scheduler';
 import { dataActions, emptySnapshot, selectView } from '../store/data';
@@ -41,6 +42,29 @@ async function uploadUsage(deviceId: string) {
 }
 
 /**
+ * What a child's phone tells the parent: whether rules can be enforced, and, only while
+ * connected, which apps are installed.
+ */
+export async function reportToParent(deviceId: string) {
+  const { user } = store.getState().session;
+  if (user?.role !== 'CHILD' || !wellbeing.isAvailable) return;
+  // A parent's rules switch enforcement on; the child cannot leave it off.
+  if (selectView(store.getState()).restrictions?.length) await wellbeing.setMonitoring(true);
+  const request = store.dispatch(api.endpoints.pairingStatus.initiate(undefined, { forceRefetch: true }));
+  const pairing = await request.unwrap().finally(() => request.unsubscribe());
+  if (pairing.status !== 'CONNECTED') return;
+  const capabilities = await wellbeing.getCapabilities();
+  await store.dispatch(api.endpoints.updateDevice.initiate({ id: deviceId, capabilities: { ...capabilities } })).unwrap();
+  if (!wellbeing.canReadUsage) return;
+  const apps = (await wellbeing.getInstalledApps()).slice(0, 500).map((app) => ({
+    appIdentifier: app.packageName,
+    displayName: (app.label || app.packageName).slice(0, 120),
+    ...(app.category ? { category: app.category } : {}),
+  }));
+  await store.dispatch(api.endpoints.reportChildApps.initiate({ apps })).unwrap();
+}
+
+/**
  * Push local changes, pull the configuration if its version moved, report back.
  * Safe to call at any time; offline it simply resolves false.
  */
@@ -67,6 +91,9 @@ export function runSync(): Promise<boolean> {
       if (deviceId) {
         await store.dispatch(api.endpoints.acknowledge.initiate({ deviceId, version: snapshot.version })).unwrap();
         await uploadUsage(deviceId);
+        // Best effort: the parent's view must not make the child's own sync fail.
+        await reportToParent(deviceId).catch((error) => console.warn('Report to parent failed:', error?.message ?? error));
+        await showMissedAlarms(selectView(store.getState()).alarms ?? []).catch((error) => console.warn('Alarm failed:', error?.message ?? error));
       }
       store.dispatch(api.util.invalidateTags(['Server']));
       return true;
@@ -82,7 +109,7 @@ export function runSync(): Promise<boolean> {
 function nativeStrings(): NativeStrings {
   const keys: (keyof NativeStrings)[] = [
     'blockedTitle', 'limitBody', 'scheduleBody', 'focusBody', 'goHome', 'allowMore',
-    'warningTitle', 'warningBody', 'reachedTitle', 'monitorTitle', 'monitorBody',
+    'warningTitle', 'warningBody', 'reachedTitle', 'monitorTitle', 'monitorBody', 'wholePhone',
   ];
   // Placeholders such as {name} are filled natively.
   return Object.fromEntries(keys.map((k) => [k, i18n.t(`common:native.${k}`)])) as unknown as NativeStrings;
@@ -112,6 +139,7 @@ export async function applyLocally() {
   };
   await applyPlan(planNotifications(view, state.data.snoozes, texts), view.settings);
   await wellbeing.setRules(buildRules(view, state.data.focus, nativeStrings()));
+  if (view.restrictions?.length) await wellbeing.setMonitoring(true);
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;

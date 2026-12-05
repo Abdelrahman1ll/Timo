@@ -3,6 +3,9 @@ import type en from './en';
 const ar: typeof en = {
   title: 'حسابي',
   plan: 'أدواتك',
+  dashboard: 'لوحة ولي الأمر',
+  family: 'عائلتي',
+  connect: 'الاتصال بولي الأمر',
   apps: 'التطبيقات والحدود',
   calendar: 'التقويم',
   routine: 'الروتين اليومي',

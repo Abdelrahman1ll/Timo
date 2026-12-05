@@ -8,7 +8,7 @@ export const user = { id: 'u1', sessionId: 's1', deviceId: 'd1' };
 export function queryBuilder(result: { many?: unknown[]; raw?: unknown[]; affected?: number } = {}) {
   const builder: any = {};
   const chain = ['select', 'where', 'andWhere', 'leftJoin', 'leftJoinAndSelect', 'innerJoin', 'innerJoinAndSelect',
-    'orderBy', 'addOrderBy', 'insert', 'values', 'orIgnore', 'orUpdate', 'updateEntity', 'update', 'set'];
+    'orderBy', 'addOrderBy', 'setFindOptions', 'insert', 'values', 'orIgnore', 'orUpdate', 'updateEntity', 'update', 'set'];
   for (const step of chain) builder[step] = jest.fn(() => builder);
   builder.getMany = jest.fn(async () => result.many ?? []);
   builder.getRawMany = jest.fn(async () => result.raw ?? []);
@@ -16,22 +16,24 @@ export function queryBuilder(result: { many?: unknown[]; raw?: unknown[]; affect
   return builder;
 }
 
+const resolving = (value: unknown) => jest.fn<Promise<any>, any[]>().mockResolvedValue(value);
+
 export function mockRepository() {
   const builder = queryBuilder();
   return {
     builder,
     metadata: { updateDateColumn: undefined },
-    find: jest.fn(async (..._: any[]): Promise<any> => []),
-    findBy: jest.fn(async (..._: any[]): Promise<any> => []),
-    findOne: jest.fn(async (..._: any[]): Promise<any> => null),
-    findOneBy: jest.fn(async (..._: any[]): Promise<any> => null),
-    findOneByOrFail: jest.fn(async (..._: any[]): Promise<any> => ({ id: 'new' })),
-    existsBy: jest.fn(async (..._: any[]) => true),
-    countBy: jest.fn(async (..._: any[]) => 0),
-    insert: jest.fn(async (..._: any[]) => ({ identifiers: [{ id: 'new' }] })),
-    update: jest.fn(async (..._: any[]) => ({ affected: 1 })),
-    delete: jest.fn(async (..._: any[]) => ({ affected: 1 })),
-    query: jest.fn(async (..._: any[]): Promise<any> => []),
+    find: resolving([]),
+    findBy: resolving([]),
+    findOne: resolving(null),
+    findOneBy: resolving(null),
+    findOneByOrFail: resolving({ id: 'new' }),
+    existsBy: resolving(true),
+    countBy: resolving(0),
+    insert: resolving({ identifiers: [{ id: 'new' }] }),
+    update: resolving({ affected: 1 }),
+    delete: resolving({ affected: 1 }),
+    query: resolving([]),
     createQueryBuilder: jest.fn(() => builder),
   };
 }
@@ -42,7 +44,7 @@ export type MockRepository = ReturnType<typeof mockRepository>;
 export async function build<T>(subject: Type<T>, entities: Function[], providers: Provider[] = []) {
   const repositories = new Map<Function, MockRepository>(entities.map((entity) => [entity, mockRepository()]));
   const dataSource = {
-    query: jest.fn(async (..._: any[]): Promise<any> => []),
+    query: resolving([]),
     transaction: jest.fn(async (work: (manager: unknown) => unknown) =>
       work({ getRepository: (entity: Function) => repositories.get(entity) }),
     ),

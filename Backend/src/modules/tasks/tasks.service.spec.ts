@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { build, stub, user } from '../../../test/support/mocks';
+import { CompletionNotifier } from './helpers/completion-notifier.service';
 import { TaskReminder } from '../reminders/entities/task-reminder.entity';
 import { SyncService } from '../sync/sync.service';
 import { TaskCategory } from './entities/task-category.entity';
@@ -10,8 +11,44 @@ import { occurrencesOn, TasksService, type TaskRow } from './tasks.service';
 const daily = { id: 't1', date: '2026-12-01', recurrence: 'DAILY', recurrenceDays: [], recurrenceEnd: null, completions: [], reminders: [] };
 
 describe('TasksService', () => {
+  const notifier = { completed: jest.fn() };
   const setup = () =>
-    build(TasksService, [Task, TaskCategory, TaskCompletion, TaskReminder], [stub(SyncService, { bump: jest.fn() })]);
+    build(TasksService, [Task, TaskCategory, TaskCompletion, TaskReminder], [
+      stub(SyncService, { bump: jest.fn() }),
+      stub(CompletionNotifier, notifier),
+    ]);
+  const assigned = { id: 't1', date: '2026-12-01', recurrence: 'NONE', completedAt: null, assignedMemberId: 'm1', completions: [], reminders: [] };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('keeps the child from changing or removing an assigned task', async () => {
+    const { subject, repo } = await setup();
+    repo(Task).findOne.mockResolvedValue(assigned);
+    await expect(subject.update(user, 't1', { title: 'x' })).rejects.toThrow(ForbiddenException);
+    await expect(subject.remove(user, 't1')).rejects.toThrow(ForbiddenException);
+    await expect(subject.postpone(user, 't1', { date: '2026-12-09' })).rejects.toThrow(ForbiddenException);
+    expect(repo(Task).update).not.toHaveBeenCalled();
+    expect(repo(Task).delete).not.toHaveBeenCalled();
+  });
+
+  it('lets only the assigning parent change it', async () => {
+    const { subject, repo } = await setup();
+    repo(Task).findOne.mockResolvedValue(assigned);
+    await expect(subject.remove(user, 't1', 'other')).rejects.toThrow(NotFoundException);
+    await subject.remove(user, 't1', 'm1');
+    expect(repo(Task).delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the parent when an assigned task is first completed', async () => {
+    const { subject, repo } = await setup();
+    repo(Task).findOne.mockResolvedValue(assigned);
+    await subject.setCompleted(user, 't1', true);
+    expect(notifier.completed).toHaveBeenCalledWith('m1', assigned, null);
+    repo(Task).findOne.mockResolvedValue({ ...assigned, completedAt: new Date() });
+    await subject.setCompleted(user, 't1', true);
+    await subject.setCompleted(user, 't1', false);
+    expect(notifier.completed).toHaveBeenCalledTimes(1);
+  });
 
   it('hides an occurrence that was moved and marks a completed one', () => {
     const tasks = [
@@ -36,7 +73,15 @@ describe('TasksService', () => {
   it('searches for the text literally', async () => {
     const { subject, repo } = await setup();
     await subject.list('u1', { search: '50%_' });
-    const where = (repo(Task).find.mock.calls[0][0] as { where: { title: { value: string } } }).where;
+    const { where } = repo(Task).builder.setFindOptions.mock.calls[0][0] as { where: { title: { value: string } } };
     expect(where.title.value).toBe('%50\\%\\_%');
+  });
+
+  it('lists unscheduled tasks and unset times last', async () => {
+    const { subject, repo } = await setup();
+    await subject.list('u1', {});
+    const { orderBy, addOrderBy } = repo(Task).builder;
+    expect(orderBy).toHaveBeenCalledWith('task.date IS NULL');
+    expect(addOrderBy.mock.calls).toEqual([['task.date'], ['task.startTime IS NULL'], ['task.startTime']]);
   });
 });

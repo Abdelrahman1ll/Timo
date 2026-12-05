@@ -45,6 +45,15 @@ export function useTasks() {
 
   const matches = (t: { priority: Priority }) => !priority || t.priority === priority;
 
+  // A parent's task opens to read and complete, as the occurrence in front of the child.
+  const source = editing && !editing.isNew ? view.tasks.find((t) => t.id === editing.task.id) : undefined;
+  let assigned: Occurrence | null = null;
+  if (source?.assignedMemberId) {
+    const occurrenceDate = source.recurrence === 'NONE' ? (source.date ?? today) : mode === 'agenda' ? day : today;
+    const completed = source.recurrence === 'NONE' ? !!source.completedAt : source.completions.some((c) => c.localDate === occurrenceDate && !c.skipped);
+    assigned = { ...source, occurrenceDate, completed };
+  }
+
   const list = view.tasks
     .filter(matches)
     .filter((t) => {
@@ -74,6 +83,7 @@ export function useTasks() {
     unscheduled: view.tasks.filter((t) => !t.date && !t.completedAt && matches(t)).map((t): Occurrence => ({ ...t, occurrenceDate: today, completed: false })),
     categories: view.categories,
     editing,
+    assigned,
     create: () => setEditing({ task: emptyTask(newId(), mode === 'agenda' ? day : today), isNew: true }),
     edit: (id: string) => {
       const task = view.tasks.find((t) => t.id === id);

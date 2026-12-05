@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
+import android.telecom.TelecomManager
 
 /** One tick of monitoring: which app is in front, and does a rule forbid it right now? */
 class Enforcer(private val context: Context) {
@@ -18,6 +19,12 @@ class Enforcer(private val context: Context) {
     val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     context.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet() +
       context.packageName
+  }
+
+  /** Never counted or covered by a whole-phone rule: calls and system settings stay reachable. */
+  private val essential: Set<String> by lazy {
+    val telecom = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+    exempt + setOfNotNull(telecom.defaultDialerPackage, "com.android.settings", "com.android.systemui")
   }
 
   fun rules(): Rules? {
@@ -50,13 +57,18 @@ class Enforcer(private val context: Context) {
     }
 
     // Limits and schedules apply only while the user has protection switched on.
-    val limits = if (store.enabled) rules.rules.filter { app in it.packages } else emptyList()
+    val limits = if (store.enabled) {
+      rules.rules.filter { app in it.packages || (WHOLE_PHONE in it.packages && app !in essential) }
+    } else {
+      emptyList()
+    }
     for (rule in limits) {
       val exemptions = (rule.exceptions + store.grantedFor(rule.limitId)).distinctBy { it.clientId }
       if (exemptions.any { it.expiresAt > moment.now }) continue
       val scheduled = rule.windows.any { moment.inWindow(it) }
       val budget = rule.minutes[moment.weekday]?.let { it * 60_000L }
-      val remaining = budget?.let { total -> total - rule.packages.sumOf { usage.byPackage[it]?.totalMs ?: 0L } }
+      val counted = if (WHOLE_PHONE in rule.packages) usage.byPackage.keys - essential else rule.packages
+      val remaining = budget?.let { total -> total - counted.sumOf { usage.byPackage[it]?.totalMs ?: 0L } }
       val spent = remaining != null && remaining <= 0
 
       if (spent && rules.notifyWarnings && store.once("reached:${rule.limitId}", moment.date)) {

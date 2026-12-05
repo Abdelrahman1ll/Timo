@@ -1,5 +1,12 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
 
+export const Role = { PARENT: 'PARENT', CHILD: 'CHILD' } as const;
+export type Role = (typeof Role)[keyof typeof Role];
+
+export const ROLES = 'roles';
+/** Limits a route, or a whole controller, to accounts of these roles. */
+export const Roles = (...roles: Role[]) => SetMetadata(ROLES, roles);
+
 export interface AuthUser {
   id: string;
   sessionId: string;

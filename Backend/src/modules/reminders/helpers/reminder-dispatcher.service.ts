@@ -99,7 +99,7 @@ export class ReminderDispatcher {
         .createQueryBuilder()
         .update()
         .set({ pushedAt: now })
-        .where('id = :id AND ("pushedAt" IS NULL OR "pushedAt" < :fireAt)', { id, fireAt })
+        .where('id = :id AND (pushedAt IS NULL OR pushedAt < :fireAt)', { id, fireAt })
         .execute();
       if (!affected) continue;
       await this.notifications.pushToUser(

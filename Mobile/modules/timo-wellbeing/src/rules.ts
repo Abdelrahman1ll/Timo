@@ -13,6 +13,7 @@ export interface NativeStrings {
   reachedTitle: string;
   monitorTitle: string;
   monitorBody: string;
+  wholePhone: string;
 }
 
 export interface NativeRules {
@@ -35,6 +36,34 @@ export interface NativeRules {
 }
 
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const toWindows = (windows: { days: number[]; start: string; end: string }[] | null) =>
+  (windows ?? []).map((w) => ({ days: w.days, start: toMinutes(w.start), end: toMinutes(w.end) }));
+const ALWAYS = { days: [1, 2, 3, 4, 5, 6, 7], start: 0, end: 24 * 60 };
+
+function budgets(dailyMinutes: number | null, overrides: Record<string, number> | null) {
+  const minutes: Record<string, number> = {};
+  for (let day = 1; day <= 7; day++) {
+    const value = overrides?.[String(day)] ?? dailyMinutes;
+    if (value !== null && value !== undefined) minutes[String(day)] = value;
+  }
+  return minutes;
+}
+
+/** A parent's rules: no temporary access, and "blocked" is a window that never closes. */
+function parentalRules(data: SnapshotData, strings: NativeStrings): NativeRules['rules'] {
+  // Data saved before parental rules existed has none.
+  return (data.restrictions ?? []).map((rule) => ({
+    limitId: `parent:${rule.id}`,
+    name: rule.appIdentifier === '*' ? strings.wholePhone : rule.appName,
+    packages: [rule.appIdentifier],
+    minutes: rule.blocked ? {} : budgets(rule.dailyMinutes, rule.dayOverrides),
+    windows: rule.blocked ? [ALWAYS] : toWindows(rule.blockWindows),
+    allowExceptions: false,
+    exceptionMinutes: 0,
+    maxExceptionsPerDay: 0,
+    exceptions: [],
+  }));
+}
 
 export function buildRules(
   data: SnapshotData,
@@ -46,17 +75,12 @@ export function buildRules(
     .filter((limit) => limit.isEnabled)
     .map((limit) => {
       const target = limitTarget(data, limit);
-      const minutes: Record<string, number> = {};
-      for (let day = 1; day <= 7; day++) {
-        const value = limit.dayOverrides?.[String(day)] ?? limit.dailyMinutes;
-        if (value !== null && value !== undefined) minutes[String(day)] = value;
-      }
       return {
         limitId: limit.id,
         name: target.name,
         packages: target.identifiers,
-        minutes,
-        windows: (limit.blockWindows ?? []).map((w) => ({ days: w.days, start: toMinutes(w.start), end: toMinutes(w.end) })),
+        minutes: budgets(limit.dailyMinutes, limit.dayOverrides),
+        windows: toWindows(limit.blockWindows),
         allowExceptions: limit.allowExceptions,
         exceptionMinutes: limit.exceptionMinutes,
         maxExceptionsPerDay: limit.maxExceptionsPerDay,
@@ -76,7 +100,7 @@ export function buildRules(
     warnPercent: data.settings.limitWarningPercent,
     notifyWarnings: data.settings.notificationsEnabled && data.settings.limitWarnings,
     strings,
-    rules,
+    rules: [...parentalRules(data, strings), ...rules],
     focus: blocked.length ? { endsAt: focus!.endsAt, packages: blocked } : null,
   };
 }

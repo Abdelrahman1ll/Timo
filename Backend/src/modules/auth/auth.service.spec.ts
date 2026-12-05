@@ -21,7 +21,7 @@ describe('AuthService', () => {
 
   it('answers 409 when the email is taken', async () => {
     const { subject, repo } = await setup();
-    repo(User).insert.mockRejectedValue(new QueryFailedError('insert', [], Object.assign(new Error(), { code: '23505' })));
+    repo(User).insert.mockRejectedValue(new QueryFailedError('insert', [], Object.assign(new Error(), { code: 'ER_DUP_ENTRY' })));
     await expect(subject.register({ email: 'a@b.c', password: 'password-1', name: 'A' })).rejects.toThrow(ConflictException);
   });
 

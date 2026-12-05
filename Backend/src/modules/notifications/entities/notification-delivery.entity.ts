@@ -1,5 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, type Relation } from 'typeorm';
-import { Created, Updated, UuidKey } from '../../../database/columns';
+import { Created, Updated, uuid, UuidKey } from '../../../database/columns';
 import { Device } from '../../devices/entities/device.entity';
 import { Notification } from './notification.entity';
 
@@ -12,10 +12,10 @@ export type DeliveryStatus = (typeof DeliveryStatus)[keyof typeof DeliveryStatus
 @Entity('notification_deliveries')
 export class NotificationDelivery {
   @UuidKey() id!: string;
-  @Index() @Column({ type: 'uuid' }) notificationId!: string;
-  @Index() @Column({ type: 'uuid' }) deviceId!: string;
-  @Column({ type: 'enum', enum: Object.values(DeliveryChannel), enumName: 'delivery_channel' }) channel!: DeliveryChannel;
-  @Column({ type: 'enum', enum: Object.values(DeliveryStatus), enumName: 'delivery_status' }) status!: DeliveryStatus;
+  @Index() @Column(uuid) notificationId!: string;
+  @Index() @Column(uuid) deviceId!: string;
+  @Column({ type: 'enum', enum: Object.values(DeliveryChannel) }) channel!: DeliveryChannel;
+  @Column({ type: 'enum', enum: Object.values(DeliveryStatus) }) status!: DeliveryStatus;
   @Column({ type: 'text', nullable: true }) providerId!: string | null;
   @Column({ type: 'text', nullable: true }) error!: string | null;
   @Created() createdAt!: Date;

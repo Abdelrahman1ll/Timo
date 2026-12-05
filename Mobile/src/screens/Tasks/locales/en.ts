@@ -33,6 +33,10 @@ export default {
   reminders: 'Reminders',
   offsets: { 0: 'On time', 5: '5 min before', 15: '15 min before', 60: '1 hour before', 1440: '1 day before' },
   alarm: 'Ring as an alarm',
+  fromParent: 'From your parent',
+  assignedHint: 'Your parent set this task. You can mark it done; only they can change it.',
+  markDone: 'Mark as done',
+  markOpen: 'Mark as not done',
   postpone: 'Move to tomorrow',
   remove: 'Delete task',
   errors: {

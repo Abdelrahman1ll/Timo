@@ -1,5 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, Unique, type Relation } from 'typeorm';
-import { Created, Updated, UuidKey } from '../../../database/columns';
+import { Created, Updated, uuid, UuidKey } from '../../../database/columns';
 import { AppGroup } from '../../applications/entities/app-group.entity';
 import { Application } from '../../applications/entities/application.entity';
 import { User } from '../../users/entities/user.entity';
@@ -19,16 +19,16 @@ export interface BlockWindow {
 @Unique(['groupId'])
 export class AppLimit {
   @UuidKey() id!: string;
-  @Index() @Column({ type: 'uuid' }) userId!: string;
-  @Column({ type: 'enum', enum: Object.values(LimitScope), enumName: 'limit_scope' }) scope!: LimitScope;
-  @Column({ type: 'uuid', nullable: true }) applicationId!: string | null;
-  @Column({ type: 'uuid', nullable: true }) groupId!: string | null;
+  @Index() @Column(uuid) userId!: string;
+  @Column({ type: 'enum', enum: Object.values(LimitScope) }) scope!: LimitScope;
+  @Column({ ...uuid, nullable: true }) applicationId!: string | null;
+  @Column({ ...uuid, nullable: true }) groupId!: string | null;
   /** Default minutes per day; null means no time budget (a schedule-only rule). */
   @Column({ type: 'int', nullable: true }) dailyMinutes!: number | null;
   /** Per-weekday overrides, for example {"6": 120, "7": 180}. */
-  @Column({ type: 'jsonb', nullable: true }) dayOverrides!: Record<string, number> | null;
+  @Column({ type: 'json', nullable: true }) dayOverrides!: Record<string, number> | null;
   /** Blocked windows; an end earlier than the start runs past midnight. */
-  @Column({ type: 'jsonb', nullable: true }) blockWindows!: BlockWindow[] | null;
+  @Column({ type: 'json', nullable: true }) blockWindows!: BlockWindow[] | null;
   @Column({ type: 'boolean', default: true }) allowExceptions!: boolean;
   @Column({ type: 'int', default: 5 }) exceptionMinutes!: number;
   @Column({ type: 'int', default: 3 }) maxExceptionsPerDay!: number;

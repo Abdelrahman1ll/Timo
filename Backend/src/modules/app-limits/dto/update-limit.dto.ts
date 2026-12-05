@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, Max, Min, registerDecorator, ValidateNested } from 'class-validator';
 import { IsLocalTime, IsWeekdays } from '../../../common/validators';
 
-function IsDayOverrides() {
+export function IsDayOverrides() {
   return (target: object, propertyName: string) =>
     registerDecorator({
       name: 'isDayOverrides',

@@ -1,0 +1,26 @@
+appId: com.timo.app
+---
+# Signs in an existing parent account given as PARENT_EMAIL and PARENT_PASSWORD.
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- tapOn:
+    id: "onboarding-skip"
+- tapOn:
+    id: "auth-email"
+- inputText: "${PARENT_EMAIL}"
+- hideKeyboard
+- tapOn:
+    id: "auth-password"
+- inputText: "${PARENT_PASSWORD}"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "auth-submit"
+- tapOn:
+    id: "auth-submit"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 20000

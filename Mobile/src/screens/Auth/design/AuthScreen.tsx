@@ -1,14 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { space } from '../../../shared/theme/tokens';
-import { Button, Input, Segmented } from '../../../shared/ui/controls';
+import { Button, Field, Input, Segmented } from '../../../shared/ui/controls';
 import { Notice } from '../../../shared/ui/feedback';
 import { Screen } from '../../../shared/ui/layout';
 import { useAuth } from '../logic/useAuth';
 
 export function AuthScreen() {
   const { t } = useTranslation('auth');
-  const { mode, values, errors, failure, busy, setMode, set, submit } = useAuth();
+  const { mode, role, setRole, values, errors, failure, busy, setMode, set, submit } = useAuth();
   const error = (key: 'name' | 'email' | 'password') => (errors[key] ? t(`errors.${key}`) : null);
   return (
     <Screen testID="auth-screen" title={mode === 'signIn' ? t('welcome') : t('create')} subtitle={t('subtitle')}>
@@ -22,6 +22,19 @@ export function AuthScreen() {
         ]}
       />
       <View style={{ gap: space.lg }}>
+        {mode === 'signUp' ? (
+          <Field label={t('role')}>
+            <Segmented
+              testID="auth-role"
+              value={role}
+              onChange={setRole}
+              options={[
+                { value: 'PARENT', label: t('parent') },
+                { value: 'CHILD', label: t('child') },
+              ]}
+            />
+          </Field>
+        ) : null}
         {mode === 'signUp' ? (
           <Input testID="auth-name" label={t('name')} value={values.name} onChangeText={set('name')} error={error('name')} autoComplete="name" />
         ) : null}

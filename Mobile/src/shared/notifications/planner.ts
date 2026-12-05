@@ -8,13 +8,15 @@ export type Channel = 'reminders' | 'alarms';
 export interface PlannedNotification {
   /** Stable per occurrence, so re-planning replaces instead of duplicating. */
   key: string;
-  type: 'TASK' | 'ROUTINE' | 'HABIT';
+  type: 'TASK' | 'ROUTINE' | 'HABIT' | 'ALARM';
   title: string;
   body: string;
   fireAt: number;
   channel: Channel;
   sourceId: string;
   reminderId?: string;
+  /** A parent's alarm: it rings with sound whatever the child's own settings say. */
+  urgent?: boolean;
 }
 
 export interface PlanTexts {
@@ -28,6 +30,36 @@ export interface PlanTexts {
 export const MAX_PENDING = 60;
 const HORIZON_DAYS = 14;
 
+/** The rings still ahead of a parent's alarms, so they sound without a connection. */
+function parentAlarms(data: SnapshotData): PlannedNotification[] {
+  return (data.alarms ?? []).flatMap((alarm) => {
+    if (!alarm.nextAt) return [];
+    const task = data.tasks.find((t) => t.id === alarm.taskId);
+    const rings = alarm.repeatMinutes ? alarm.maxSends - alarm.sendCount : 1;
+    return Array.from({ length: rings }, (_, i): PlannedNotification => ({
+      key: `alarm:${alarm.id}:${alarm.sendCount + i}`,
+      type: 'ALARM',
+      title: alarm.title,
+      body: alarm.body,
+      fireAt: Date.parse(alarm.nextAt!) + i * (alarm.repeatMinutes ?? 0) * 60_000,
+      channel: 'alarms',
+      sourceId: alarm.id,
+      urgent: true,
+    })).filter((ring) => {
+      if (!task) return true;
+      if (task.recurrence === 'NONE') return !task.completedAt;
+      const day = toLocalDate(new Date(ring.fireAt));
+      return !task.completions.some((c) => c.localDate === day && !c.skipped);
+    });
+  });
+}
+
+const upcoming = (plan: PlannedNotification[], now: Date) =>
+  plan
+    .filter((n) => n.fireAt > now.getTime())
+    .sort((a, b) => a.fireAt - b.fireAt)
+    .slice(0, MAX_PENDING);
+
 /** Pure: the local notifications that should be pending, soonest first. */
 export function planNotifications(
   data: SnapshotData,
@@ -36,10 +68,11 @@ export function planNotifications(
   now = new Date(),
 ): PlannedNotification[] {
   const { settings } = data;
-  if (!settings.notificationsEnabled) return [];
+  const alarms = parentAlarms(data);
+  if (!settings.notificationsEnabled) return upcoming(alarms, now);
   const today = toLocalDate(now);
   const days = dateRange(today, addDays(today, HORIZON_DAYS));
-  const plan: PlannedNotification[] = [];
+  const plan: PlannedNotification[] = [...alarms];
 
   if (settings.taskReminders) {
     for (const task of data.tasks) {
@@ -115,8 +148,5 @@ export function planNotifications(
     });
   }
 
-  return plan
-    .filter((n) => n.fireAt > now.getTime())
-    .sort((a, b) => a.fireAt - b.fireAt)
-    .slice(0, MAX_PENDING);
+  return upcoming(plan, now);
 }

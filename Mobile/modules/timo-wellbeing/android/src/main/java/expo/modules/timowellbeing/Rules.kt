@@ -6,6 +6,9 @@ import java.util.Calendar
 
 // Mirrors NativeRules in modules/timo-wellbeing/src/rules.ts.
 
+/** A rule listing this package covers every app on the phone. */
+const val WHOLE_PHONE = "*"
+
 data class Window(val days: Set<Int>, val start: Int, val end: Int)
 
 data class Exemption(val clientId: String, val localDate: String, val expiresAt: Long)

@@ -1,6 +1,6 @@
 # Timo
 
-Two independent applications: `Backend/` (NestJS + Prisma + PostgreSQL) and `Mobile/` (Expo development build).
+Two independent applications: `Backend/` (NestJS + TypeORM + MySQL) and `Mobile/` (Expo development build).
 All Claude Code files for both apps live here in `.claude/`; do not add `.claude/`, `CLAUDE.md` or `AGENTS.md` inside the apps.
 
 - Backend guidance: @docs/backend-agents.md
@@ -17,4 +17,11 @@ Run commands from inside the app folder. Mobile packages are added with `npx exp
 - Shared folders under `Mobile/src/shared/` hold at most 3-4 files each.
 - Route files in `Mobile/src/app/` only re-export a page.
 
-The backend follows NestJS conventions.
+## Backend layout (mandatory)
+
+- No Prisma: plain MySQL tables through TypeORM entities and migrations.
+- One folder per API, `Backend/src/modules/<api>/`, holding only what belongs to that API:
+  `entities/` (tables), `dto/`, `<api>.module.ts`, `<api>.controller.ts` (routes), `<api>.service.ts`,
+  and `<api>.controller.spec.ts` + `<api>.service.spec.ts`.
+- Any other file of an API goes in its `helpers/`, each with its own spec.
+- Outside the API folders only `src/database/`, `src/common/`, `src/config/`.

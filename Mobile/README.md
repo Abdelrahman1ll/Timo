@@ -21,6 +21,7 @@ npm start                 # later runs: only the JavaScript server
 | --- | --- |
 | `EXPO_PUBLIC_API_URL` | API base including `/api/v1`. Empty in development means the Metro machine, port 3000. Android emulator: `http://10.0.2.2:3000/api/v1`. |
 | `TIMO_ALLOW_HTTP` | Set to `1` only to test a **release** build against a plain-HTTP local API. |
+| `TIMO_CXX_DIR` | Windows only: short folder for native build files, to stay under the 260-character path limit. Default `<drive>\tcxx`; applied at prebuild. |
 
 ## Layout
 
@@ -36,6 +37,63 @@ e2e/                     one numbered Maestro flow per page, shared steps in e2e
 
 `android/` and `ios/` are generated (`npx expo prebuild`) and never edited by hand.
 
+## Parents and children
+
+The account type is chosen when registering. A parent opens **You → My family**, creates a code and
+shows its QR; a child opens **You → Connect to a parent**, scans or types it, and waits for approval.
+Scanning needs the camera, so rebuild the development build after pulling this change
+(`npx expo run:android`). The camera is on only while the scanner is open.
+
+### App control (Android children)
+
+In **My family**, tapping a child shows their apps with today's use. The parent can block an app, give it
+minutes per day (different per weekday if wanted) and blocked hours, or set a daily total and hours for
+the whole phone (calls and system settings stay reachable). The child's phone applies changes when it
+next syncs, which is immediate while Timo is open or push works, and keeps enforcing them offline. The
+child sees every rule on the Screen time tab.
+
+**What the child's phone needs:** *Usage access* and *Display over other apps*, granted in system
+settings. The parent is warned when the phone last reported it cannot enforce.
+
+**What a child can still do:** revoke those permissions, force stop or uninstall the app, or sign out,
+which removes the rules from the phone until they sign in again. Preventing that needs Android device
+owner management, which this app does not use. iOS children are not supported.
+
+### Tasks and alarms
+
+From a child's app page, **Tasks and alarms** lets the parent assign tasks (due date and time, priority,
+repeat, reminders), follow completed, pending and overdue ones, and ring an alarm now or later, with a
+message and optionally repeating until a task is done. The child sees assigned tasks among their own,
+marked *From your parent*, and can only complete or snooze them. Parent alarms sound even if the child
+turned Timo's own notifications or sound off.
+
+**Limits:** the phone's volume, Do Not Disturb and notification permission still apply, and an alarm is a
+high priority notification, not a full screen alarm clock. An immediate alarm reaches a phone with Timo
+closed only when Firebase push is configured; otherwise it shows at the next sync. *Received* means the
+child's app got it, so an alarm that rang while the app stayed closed is confirmed when it next opens.
+
+### Dashboard and reports
+
+**You → Parent dashboard** shows each child: whether the phone is connected now, today's screen time and
+most used apps, time left under each rule, tasks and alarms, with links to their pages. **Reports** covers
+a day, a week or 30 days: screen time per day, apps by time or openings with a history for each, limits
+passed, assigned tasks done and alarms received.
+
+**What the figures are:** only what the connected Android phone uploaded, from the day it connected; a
+day it sent nothing is not shown as zero use. Rules keep no history, so a passed limit is only reported
+for days after the rule was last changed, and blocked hours are not checked. The app in use at this
+moment is not shown.
+
+### The child's dashboard
+
+A child account's first tab is its own dashboard: phone time left and the parent's rules, a warning when
+a missing permission stops them from working, today's schedule (tasks and routine steps), progress on the
+parent's tasks, overdue and upcoming ones, waiting and recent parent alarms, and the connection with the
+parent, including what the parent can see. Everything but the connection status and recent alarms comes
+from the phone's own copy, so it works offline.
+
+Parents cannot yet monitor screen, camera or microphone.
+
 ## How data moves
 
 - The server snapshot is cached on the phone. Changes are queued as operations (`shared/offline`),
@@ -45,6 +103,8 @@ e2e/                     one numbered Maestro flow per page, shared steps in e2e
 - The server also pushes each reminder when it falls due. Local alarms, planned up to 14 days ahead
   (at most 60 pending), are the offline backup. Both use one identifier, so they share one entry in the
   notification list; a phone may still sound twice.
+- While signed in and on screen, a Socket.IO connection (`shared/realtime`) receives the server's messages
+  at once and syncs, with or without push credentials.
 - A push also wakes a closed app, which pulls the changes and re-applies alarms and device rules.
 - Device rules (limits, schedules, focus blocking) are handed to the native module from the cached data.
 
@@ -66,6 +126,8 @@ TIMO_ALLOW_HTTP=1 EXPO_PUBLIC_API_URL=http://10.0.2.2:3000/api/v1 npx expo prebu
 TIMO_ALLOW_HTTP=1 EXPO_PUBLIC_API_URL=http://10.0.2.2:3000/api/v1 npx expo run:android --variant release
 npm run e2e                      # or: maestro test e2e/6-tasks.yaml
 ```
+
+Flows 17 to 20 need an existing parent with a connected child (`-e PARENT_EMAIL=… -e PARENT_PASSWORD=…`).
 
 The flows have **not been run yet**. The ones that open Android system settings (4 and 5) tap labels
 that differ between Android versions and may need adjusting for your device.

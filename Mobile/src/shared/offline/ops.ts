@@ -5,7 +5,7 @@ import { occursOn } from '../domain/recurrence';
  * Every change a user can make while offline. Each op is serialisable, can be applied
  * to the local snapshot, and maps to one idempotent API request (see requests.ts).
  */
-export type TaskInput = Omit<Task, 'completedAt' | 'completions' | 'category' | 'reminders'> & {
+export type TaskInput = Omit<Task, 'completedAt' | 'completions' | 'category' | 'reminders' | 'assignedMemberId'> & {
   reminders: Reminder[];
 };
 

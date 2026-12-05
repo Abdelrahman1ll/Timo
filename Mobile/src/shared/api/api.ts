@@ -1,7 +1,30 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import type { ApiRequest } from '../offline/requests';
 import { baseQuery } from './baseQuery';
-import type { Dashboard, Device, FocusSession, FocusStats, NotificationItem, Report, Session, Snapshot, UsageSummary, User } from './types';
+import type {
+  AssignedTaskInput,
+  ChildControl,
+  ChildProgress,
+  ChildReport,
+  DashboardChild,
+  NewAlarm,
+  SentAlarm,
+  Dashboard,
+  Device,
+  Family,
+  FocusSession,
+  FocusStats,
+  NotificationItem,
+  PairingRequest,
+  PairingState,
+  ParentRule,
+  Report,
+  Role,
+  Session,
+  Snapshot,
+  UsageSummary,
+  User,
+} from './types';
 
 interface Range {
   from: string;
@@ -17,11 +40,11 @@ interface Credentials {
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Server', 'Notifications', 'Devices'],
+  tagTypes: ['Server', 'Notifications', 'Devices', 'Family'],
   refetchOnReconnect: true,
   endpoints: (build) => ({
     login: build.mutation<Session, Credentials>({ query: (body) => ({ url: '/auth/login', method: 'POST', body }) }),
-    register: build.mutation<Session, Credentials & { name: string; timezone: string }>({
+    register: build.mutation<Session, Credentials & { name: string; role: Role; timezone: string }>({
       query: (body) => ({ url: '/auth/register', method: 'POST', body }),
     }),
     logout: build.mutation<void, { refreshToken: string }>({
@@ -75,6 +98,90 @@ export const api = createApi({
     markAllRead: build.mutation<void, void>({
       query: () => ({ url: '/notifications/read-all', method: 'POST' }),
       invalidatesTags: ['Notifications'],
+    }),
+
+    // Also tagged Server, so pulling to refresh reloads them.
+    family: build.query<Family, void>({ query: () => '/families/me', providesTags: ['Family', 'Server'] }),
+    removeChild: build.mutation<void, string>({
+      query: (id) => ({ url: `/families/me/children/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Family'],
+    }),
+    createPairingCode: build.mutation<{ code: string; expiresAt: string }, void>({
+      query: () => ({ url: '/pairing/codes', method: 'POST' }),
+    }),
+    pairingRequests: build.query<PairingRequest[], void>({ query: () => '/pairing/requests', providesTags: ['Family', 'Server'] }),
+    decidePairing: build.mutation<unknown, { id: string; approve: boolean }>({
+      query: ({ id, approve }) => ({ url: `/pairing/requests/${id}/${approve ? 'approve' : 'reject'}`, method: 'POST' }),
+      invalidatesTags: ['Family'],
+    }),
+    pairingStatus: build.query<PairingState, void>({ query: () => '/pairing/status', providesTags: ['Family', 'Server'] }),
+    requestPairing: build.mutation<PairingState, string>({
+      query: (code) => ({ url: '/pairing/requests', method: 'POST', body: { code } }),
+      invalidatesTags: ['Family'],
+    }),
+    cancelPairing: build.mutation<void, string>({
+      query: (id) => ({ url: `/pairing/requests/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Family'],
+    }),
+
+    childControl: build.query<ChildControl, string>({
+      query: (childId) => `/restrictions/children/${childId}`,
+      providesTags: ['Family', 'Server'],
+    }),
+    setParentRule: build.mutation<ParentRule, { childId: string; rule: Partial<ParentRule> & { appIdentifier: string } }>({
+      query: ({ childId, rule }) => ({ url: `/restrictions/children/${childId}/rules`, method: 'PUT', body: rule }),
+      invalidatesTags: ['Family'],
+    }),
+    removeParentRule: build.mutation<void, { childId: string; ruleId: string }>({
+      query: ({ childId, ruleId }) => ({ url: `/restrictions/children/${childId}/rules/${ruleId}`, method: 'DELETE' }),
+      invalidatesTags: ['Family'],
+    }),
+    reportChildApps: build.mutation<unknown, { apps: { appIdentifier: string; displayName: string; category?: string }[] }>({
+      query: (body) => ({ url: '/restrictions/apps', method: 'PUT', body }),
+    }),
+
+    parentDashboard: build.query<{ children: DashboardChild[] }, void>({
+      query: () => '/child-reports/dashboard',
+      providesTags: ['Family', 'Server'],
+    }),
+    childReport: build.query<ChildReport, { childId: string; from: string; to: string }>({
+      query: ({ childId, from, to }) => `/child-reports/${childId}?from=${from}&to=${to}`,
+      providesTags: ['Family', 'Server'],
+    }),
+    childTasks: build.query<ChildProgress, string>({
+      query: (childId) => `/child-tasks/${childId}`,
+      providesTags: ['Family', 'Server'],
+    }),
+    saveChildTask: build.mutation<unknown, { childId: string; taskId?: string; task: AssignedTaskInput }>({
+      query: ({ childId, taskId, task }) => ({
+        url: taskId ? `/child-tasks/${childId}/${taskId}` : `/child-tasks/${childId}`,
+        method: taskId ? 'PATCH' : 'POST',
+        body: task,
+      }),
+      invalidatesTags: ['Family'],
+    }),
+    removeChildTask: build.mutation<void, { childId: string; taskId: string }>({
+      query: ({ childId, taskId }) => ({ url: `/child-tasks/${childId}/${taskId}`, method: 'DELETE' }),
+      invalidatesTags: ['Family'],
+    }),
+    childAlarms: build.query<SentAlarm[], string>({
+      query: (childId) => `/alarms/children/${childId}`,
+      providesTags: ['Family', 'Server'],
+    }),
+    createAlarm: build.mutation<SentAlarm, { childId: string; alarm: NewAlarm }>({
+      query: ({ childId, alarm }) => ({ url: `/alarms/children/${childId}`, method: 'POST', body: alarm }),
+      invalidatesTags: ['Family'],
+    }),
+    resendAlarm: build.mutation<SentAlarm, { childId: string; alarmId: string }>({
+      query: ({ childId, alarmId }) => ({ url: `/alarms/children/${childId}/${alarmId}/resend`, method: 'POST' }),
+      invalidatesTags: ['Family'],
+    }),
+    removeAlarm: build.mutation<void, { childId: string; alarmId: string }>({
+      query: ({ childId, alarmId }) => ({ url: `/alarms/children/${childId}/${alarmId}`, method: 'DELETE' }),
+      invalidatesTags: ['Family'],
+    }),
+    confirmAlarm: build.mutation<void, { id: string; send: number }>({
+      query: ({ id, send }) => ({ url: `/alarms/${id}/received`, method: 'POST', body: { send } }),
     }),
 
     devices: build.query<Device[], void>({ query: () => '/devices', providesTags: ['Devices'] }),

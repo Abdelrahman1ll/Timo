@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { build, stub } from '../../../../test/support/mocks';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { AuthGuard } from './auth.guard';
+import { SessionVerifier } from './session-verifier.service';
 
 const context = (request: object) =>
   ({ getHandler: () => null, getClass: () => null, switchToHttp: () => ({ getRequest: () => request }) }) as unknown as ExecutionContext;
@@ -11,6 +12,7 @@ const context = (request: object) =>
 describe('AuthGuard', () => {
   const setup = () =>
     build(AuthGuard, [RefreshToken], [
+      SessionVerifier,
       stub(Reflector, { getAllAndOverride: () => false }),
       stub(JwtService, { verifyAsync: jest.fn(async () => ({ sub: 'u1', sid: 's1', did: 'd1' })) }),
     ]);

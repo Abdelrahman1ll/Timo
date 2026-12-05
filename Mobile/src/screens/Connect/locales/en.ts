@@ -1,0 +1,18 @@
+export default {
+  title: 'Connect to a parent',
+  subtitle: 'Link this phone to your family.',
+  intro: 'Ask your parent to open “My family” and create a pairing code.',
+  scan: 'Scan the QR code',
+  stopScan: 'Close camera',
+  cameraNeeded: 'Allow the camera to scan, or type the code instead.',
+  notOurs: 'That is not a Timo pairing code.',
+  code: 'Pairing code',
+  connect: 'Send request',
+  invalid: 'A pairing code has 8 letters and numbers.',
+  waiting: 'Waiting for {{name}} to approve your request.',
+  cancel: 'Cancel request',
+  connected: 'This account is connected to {{name}}.',
+  connectedHint: 'Your parent can see your name, email, this phone, the apps installed on it and how long you use them, and can block apps or limit their time. They can also give you tasks and ring alarms on this phone, and see when you finish the tasks and whether an alarm reached you. Your screen, camera and microphone are not shared.',
+  offline: 'Can’t reach the server. Pull down to try again.',
+  failed: 'That didn’t work. Check the code and try again.',
+};

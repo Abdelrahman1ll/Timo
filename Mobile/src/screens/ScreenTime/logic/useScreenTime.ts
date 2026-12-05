@@ -44,7 +44,12 @@ export function useScreenTime() {
     }))
     .filter((entry) => entry.status);
 
+  // Data saved before parental rules existed has none.
+  const parentRules = view.restrictions ?? [];
+  const managed = parentRules.length > 0;
+
   const setProtection = async (enabled: boolean) => {
+    if (managed && !enabled) return;
     await wellbeing.setMonitoring(enabled);
     refresh();
   };
@@ -61,6 +66,11 @@ export function useScreenTime() {
     limits,
     measured: device.granted,
     capabilities,
+    managed,
+    parentRules,
+    usageByPackage: device.byPackage,
+    phoneMs: device.totalMs,
+    today,
     grant: async (kind: PermissionKind) => {
       await wellbeing.requestPermission(kind);
       refresh();

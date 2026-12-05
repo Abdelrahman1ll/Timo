@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import {
   Between,
@@ -30,6 +30,7 @@ import type { UpdateTaskDto } from './dto/update-task.dto';
 import { TaskCategory } from './entities/task-category.entity';
 import { TaskCompletion } from './entities/task-completion.entity';
 import { Task } from './entities/task.entity';
+import { CompletionNotifier } from './helpers/completion-notifier.service';
 import { assertSchedule } from './helpers/task-rules';
 
 /** A task with everything a client needs; relations are loaded with separate queries. */
@@ -65,6 +66,7 @@ export class TasksService {
     @InjectRepository(TaskCompletion) private readonly completions: Repository<TaskCompletion>,
     @InjectDataSource() private readonly database: DataSource,
     private readonly sync: SyncService,
+    private readonly completionNotifier: CompletionNotifier,
   ) {}
 
   private async find(options: Parameters<Repository<Task>['find']>[0]) {
@@ -82,11 +84,15 @@ export class TasksService {
       // The search text is matched literally, wildcards included.
       ...(search ? { title: ILike(`%${search.replace(/[\\%_]/g, '\\$&')}%`) } : {}),
     };
-    return this.find({
-      where,
-      order: { date: { direction: 'ASC', nulls: 'LAST' }, startTime: { direction: 'ASC', nulls: 'LAST' } },
-      take: 500,
-    });
+    // MySQL has no NULLS LAST: ordering by "is null" first puts unscheduled values at the end.
+    return this.tasks
+      .createQueryBuilder('task')
+      .setFindOptions({ ...include, where, take: 500 })
+      .orderBy('task.date IS NULL')
+      .addOrderBy('task.date')
+      .addOrderBy('task.startTime IS NULL')
+      .addOrderBy('task.startTime')
+      .getMany() as Promise<TaskRow[]>;
   }
 
   /** Every task that can occur between two dates. */
@@ -124,15 +130,38 @@ export class TasksService {
     return found((await this.tasks.findOne({ ...include, where: { id, userId } })) as TaskRow | null, 'Task');
   }
 
+  /** Tasks a parent gave this child: every open one, and those finished from `since` on. */
+  assigned(childId: string, memberId: string, since: Date) {
+    const mine = { userId: childId, assignedMemberId: memberId };
+    return this.find({
+      where: [{ ...mine, completedAt: IsNull() }, { ...mine, completedAt: MoreThanOrEqual(since) }],
+      order: { date: 'DESC' },
+      take: 200,
+    });
+  }
+
+  /**
+   * A task is changed by whoever set it: the user their own, a parent the ones they assigned.
+   * `assignedBy` is the family member a parent is acting for.
+   */
+  private async editable(userId: string, id: string, assignedBy?: string) {
+    const task = await this.get(userId, id);
+    if (assignedBy) found(task.assignedMemberId === assignedBy || null, 'Task');
+    else if (task.assignedMemberId) throw new ForbiddenException('This task was set by your parent');
+    return task;
+  }
+
   private async assertCategory(userId: string, categoryId?: string | null) {
     if (categoryId) found((await this.taskCategories.existsBy({ id: categoryId, userId })) || null, 'Category');
   }
 
-  async create(user: AuthUser, { reminders = [], ...dto }: CreateTaskDto) {
+  async create(user: AuthUser, { reminders = [], ...dto }: CreateTaskDto, assignedBy?: string) {
     if (dto.id) {
       const existing = await this.tasks.findOneBy({ id: dto.id });
       if (existing) {
-        if (existing.userId !== user.id) throw new ConflictException('Task id is already in use');
+        if (existing.userId !== user.id || (assignedBy && existing.assignedMemberId !== assignedBy)) {
+          throw new ConflictException('Task id is already in use');
+        }
         return this.get(user.id, existing.id);
       }
     }
@@ -149,7 +178,7 @@ export class TasksService {
       reminders.length,
     );
     const id = await this.database.transaction(async (manager) => {
-      const task = await insertRow(manager.getRepository(Task), { ...dto, userId: user.id });
+      const task = await insertRow(manager.getRepository(Task), { ...dto, userId: user.id, assignedMemberId: assignedBy ?? null });
       await addReminders(manager, task.id, reminders);
       return task.id;
     });
@@ -157,8 +186,8 @@ export class TasksService {
     return this.get(user.id, id);
   }
 
-  async update(user: AuthUser, id: string, { reminders, ...dto }: UpdateTaskDto) {
-    const current = await this.get(user.id, id);
+  async update(user: AuthUser, id: string, { reminders, ...dto }: UpdateTaskDto, assignedBy?: string) {
+    const current = await this.editable(user.id, id, assignedBy);
     await this.assertCategory(user.id, dto.categoryId);
     const changes = defined(dto);
     assertSchedule({ ...current, ...changes }, reminders?.length ?? current.reminders.length);
@@ -177,7 +206,8 @@ export class TasksService {
     return this.get(user.id, id);
   }
 
-  async remove(user: AuthUser, id: string) {
+  async remove(user: AuthUser, id: string, assignedBy?: string) {
+    await this.editable(user.id, id, assignedBy);
     await deleteRow(this.tasks, { id, userId: user.id }, 'Task');
     await this.sync.bump(user.id, user.deviceId);
   }
@@ -189,14 +219,19 @@ export class TasksService {
 
   async setCompleted(user: AuthUser, id: string, completed: boolean, date?: string) {
     const task = await this.get(user.id, id);
-    if (task.recurrence === 'NONE') {
+    const localDate = task.recurrence === 'NONE' ? null : this.occurrenceDate(task, date);
+    const wasCompleted = localDate === null ? task.completedAt !== null : occurrenceOf(task, localDate).completed;
+    if (localDate === null) {
       await this.tasks.update({ id, userId: user.id }, { completedAt: completed ? (task.completedAt ?? new Date()) : null });
+    } else if (completed) {
+      await upsertRow(this.completions, { taskId: id, localDate, skipped: false }, ['taskId', 'localDate']);
     } else {
-      const localDate = this.occurrenceDate(task, date);
-      if (completed) await upsertRow(this.completions, { taskId: id, localDate, skipped: false }, ['taskId', 'localDate']);
-      else await this.completions.delete({ taskId: id, localDate });
+      await this.completions.delete({ taskId: id, localDate });
     }
     await this.sync.bump(user.id, user.deviceId);
+    if (completed && !wasCompleted && task.assignedMemberId) {
+      await this.completionNotifier.completed(task.assignedMemberId, task, localDate);
+    }
     return this.get(user.id, id);
   }
 
@@ -205,7 +240,7 @@ export class TasksService {
    * it is skipped in the series and recreated as a one-off task.
    */
   async postpone(user: AuthUser, id: string, dto: PostponeDto) {
-    const task = await this.get(user.id, id);
+    const task = await this.editable(user.id, id);
     const times = { startTime: dto.startTime ?? task.startTime, dueTime: dto.dueTime ?? task.dueTime };
     assertSchedule({ ...task, ...times, date: dto.date, recurrence: 'NONE', recurrenceEnd: null }, task.reminders.length);
 

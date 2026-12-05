@@ -1,5 +1,5 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique, type Relation } from 'typeorm';
-import { Created, Updated, UuidKey } from '../../../database/columns';
+import { Created, Updated, uuid, UuidKey, varchar } from '../../../database/columns';
 import { User } from '../../users/entities/user.entity';
 import { Application } from './application.entity';
 
@@ -7,9 +7,9 @@ import { Application } from './application.entity';
 @Unique(['userId', 'name'])
 export class AppGroup {
   @UuidKey() id!: string;
-  @Column({ type: 'uuid' }) userId!: string;
-  @Column({ type: 'text' }) name!: string;
-  @Column({ type: 'text', default: '#4B4DED' }) color!: string;
+  @Column(uuid) userId!: string;
+  @Column(varchar(60)) name!: string;
+  @Column({ ...varchar(7), default: '#4B4DED' }) color!: string;
   @Created() createdAt!: Date;
   @Updated() updatedAt!: Date;
 

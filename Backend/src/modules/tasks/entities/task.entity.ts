@@ -1,5 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, type Relation } from 'typeorm';
-import { Created, timestamp, Updated, UuidKey } from '../../../database/columns';
+import { Created, jsonList, timestamp, Updated, uuid, UuidKey, varchar } from '../../../database/columns';
+import { FamilyMember } from '../../families/entities/family-member.entity';
 import { TaskReminder } from '../../reminders/entities/task-reminder.entity';
 import { User } from '../../users/entities/user.entity';
 import { TaskCategory } from './task-category.entity';
@@ -18,17 +19,19 @@ export type RecurrenceType = (typeof RecurrenceType)[keyof typeof RecurrenceType
 @Index(['userId', 'completedAt'])
 export class Task {
   @UuidKey() id!: string;
-  @Column({ type: 'uuid' }) userId!: string;
-  @Column({ type: 'uuid', nullable: true }) categoryId!: string | null;
+  @Column(uuid) userId!: string;
+  @Column({ ...uuid, nullable: true }) categoryId!: string | null;
+  /** Set when a parent gave this task. The child may complete it but not change or delete it. */
+  @Column({ ...uuid, nullable: true }) assignedMemberId!: string | null;
   @Column({ type: 'text' }) title!: string;
   @Column({ type: 'text', nullable: true }) description!: string | null;
   @Column({ type: 'text', nullable: true }) notes!: string | null;
-  @Column({ type: 'text', nullable: true }) date!: string | null;
+  @Column({ ...varchar(10), nullable: true }) date!: string | null;
   @Column({ type: 'text', nullable: true }) startTime!: string | null;
   @Column({ type: 'text', nullable: true }) dueTime!: string | null;
-  @Column({ type: 'enum', enum: Object.values(TaskPriority), enumName: 'task_priority', default: 'MEDIUM' }) priority!: TaskPriority;
-  @Column({ type: 'enum', enum: Object.values(RecurrenceType), enumName: 'recurrence_type', default: 'NONE' }) recurrence!: RecurrenceType;
-  @Column({ type: 'int', array: true, default: '{}' }) recurrenceDays!: number[];
+  @Column({ type: 'enum', enum: Object.values(TaskPriority), default: 'MEDIUM' }) priority!: TaskPriority;
+  @Column({ type: 'enum', enum: Object.values(RecurrenceType), default: 'NONE' }) recurrence!: RecurrenceType;
+  @Column(jsonList()) recurrenceDays!: number[];
   @Column({ type: 'text', nullable: true }) recurrenceEnd!: string | null;
   /** Completion of a one-off task. Repeating tasks use TaskCompletion. */
   @Column({ ...timestamp, nullable: true }) completedAt!: Date | null;
@@ -42,6 +45,11 @@ export class Task {
   @ManyToOne(() => TaskCategory, { onDelete: 'SET NULL' })
   @JoinColumn({ name: 'categoryId' })
   category?: Relation<TaskCategory> | null;
+
+  /** Disconnecting a child leaves the task with them, as their own. */
+  @ManyToOne(() => FamilyMember, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'assignedMemberId' })
+  assignedMember?: Relation<FamilyMember> | null;
 
   @OneToMany(() => TaskReminder, (reminder) => reminder.task)
   reminders?: Relation<TaskReminder>[];

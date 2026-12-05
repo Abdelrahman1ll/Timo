@@ -1,16 +1,16 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, type Relation } from 'typeorm';
-import { Created, timestamp, UuidKey } from '../../../database/columns';
+import { Created, timestamp, uuid, UuidKey, varchar } from '../../../database/columns';
 import { Device } from '../../devices/entities/device.entity';
 import { User } from '../../users/entities/user.entity';
 
 @Entity('refresh_tokens')
 export class RefreshToken {
   @UuidKey() id!: string;
-  @Index() @Column({ type: 'uuid' }) userId!: string;
-  @Column({ type: 'uuid', nullable: true }) deviceId!: string | null;
+  @Index() @Column(uuid) userId!: string;
+  @Column({ ...uuid, nullable: true }) deviceId!: string | null;
   /** All rotations of one login share a family; reusing an old token revokes the family. */
-  @Index() @Column({ type: 'uuid' }) familyId!: string;
-  @Column({ type: 'text', unique: true }) tokenHash!: string;
+  @Index() @Column(uuid) familyId!: string;
+  @Column({ ...varchar(64), unique: true }) tokenHash!: string;
   @Column(timestamp) expiresAt!: Date;
   @Column({ ...timestamp, nullable: true }) usedAt!: Date | null;
   @Column({ ...timestamp, nullable: true }) revokedAt!: Date | null;

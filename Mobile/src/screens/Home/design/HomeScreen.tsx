@@ -3,17 +3,24 @@ import { Bell, CalendarCheck } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { formatDate, splitMinutes, toLocalTime } from '../../../shared/domain/dates';
-import { useAppDispatch } from '../../../shared/store/hooks';
+import { useAppDispatch, useAppSelector } from '../../../shared/store/hooks';
 import { dataActions } from '../../../shared/store/data';
 import { space } from '../../../shared/theme/tokens';
 import { Bars } from '../../../shared/ui/charts';
 import { AppText, Button, IconButton } from '../../../shared/ui/controls';
 import { CheckCircle, Empty, Notice, Progress } from '../../../shared/ui/feedback';
 import { Card, ListItem, Row, Screen, Section } from '../../../shared/ui/layout';
+import { ChildHomeScreen } from '../../ChildHome/design/ChildHomeScreen';
 import { DayHero } from '../DayHero';
 import { useHome } from '../logic/useHome';
 
+/** A child lands on a dashboard of their own. */
 export function HomeScreen() {
+  const child = useAppSelector((s) => s.session.user?.role === 'CHILD');
+  return child ? <ChildHomeScreen /> : <PersonalHome />;
+}
+
+function PersonalHome() {
   const { t, i18n } = useTranslation('home');
   const dispatch = useAppDispatch();
   const home = useHome();

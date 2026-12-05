@@ -1,5 +1,4 @@
 import { Test } from '@nestjs/testing';
-import { user } from '../../../test/support/mocks';
 import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
 
