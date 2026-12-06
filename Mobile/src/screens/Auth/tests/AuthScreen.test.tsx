@@ -12,11 +12,13 @@ describe('AuthScreen', () => {
     expect(screen.getByTestId('auth-role-CHILD').props.accessibilityState.selected).toBe(true);
   });
 
-  it('asks for a name only when creating an account', async () => {
+  it('asks for a name and password confirmation only when creating an account', async () => {
     await renderWithApp(<AuthScreen />, signedOutStore());
     expect(screen.queryByTestId('auth-name')).toBeNull();
+    expect(screen.queryByTestId('auth-confirm-password')).toBeNull();
     await fireEvent.press(screen.getByTestId('auth-mode-signUp'));
     expect(screen.getByTestId('auth-name')).toBeTruthy();
+    expect(screen.getByTestId('auth-confirm-password')).toBeTruthy();
   });
 
   it('offers a way back in to someone who forgot their password', async () => {

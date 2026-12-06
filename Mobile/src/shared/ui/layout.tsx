@@ -1,13 +1,25 @@
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
+import {
+  Dimensions,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ViewProps,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { runSync } from '../services/sync';
 import { radius, space } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { AppText, IconButton } from './controls';
+import { ScreenFocusContext, type FocusTarget } from './screenFocus';
 
 export function Screen({
   title,
@@ -27,6 +39,54 @@ export function Screen({
   const { colors } = useTheme();
   const { t, i18n } = useTranslation();
   const [refreshing, setRefreshing] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollOffsetRef = useRef(0);
+  const focusedInputRef = useRef<FocusTarget | null>(null);
+  const keyboardTopRef = useRef<number | null>(null);
+
+  const ensureVisible = useCallback((target: FocusTarget | null, keyboardTop: number | null) => {
+    if (!target || keyboardTop === null) return;
+    target.measureInWindow?.((_x, y, _width, height) => {
+      if (!height) return;
+      const margin = 24;
+      const overlap = y + height - (keyboardTop - margin);
+      if (overlap > 0) {
+        scrollRef.current?.scrollTo({ y: Math.max(0, scrollOffsetRef.current + overlap), animated: true });
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = Keyboard.addListener(showEvent, (event) => {
+      const kbHeight = event.endCoordinates.height;
+      const kbTop = event.endCoordinates.screenY > 0 ? event.endCoordinates.screenY : Dimensions.get('window').height - kbHeight;
+      keyboardTopRef.current = kbTop;
+      setKeyboardHeight(kbHeight);
+      requestAnimationFrame(() => ensureVisible(focusedInputRef.current, kbTop));
+    });
+    const onHide = Keyboard.addListener(hideEvent, () => {
+      keyboardTopRef.current = null;
+      setKeyboardHeight(0);
+    });
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, [ensureVisible]);
+
+  const registerFocus = useCallback(
+    (target: FocusTarget | null) => {
+      focusedInputRef.current = target;
+      if (keyboardTopRef.current !== null) {
+        requestAnimationFrame(() => ensureVisible(target, keyboardTopRef.current));
+      }
+    },
+    [ensureVisible],
+  );
+
   const refresh = async () => {
     setRefreshing(true);
     await runSync();
@@ -35,27 +95,35 @@ export function Screen({
   return (
     <SafeAreaView testID={testID} edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
-        >
-          {title ? (
-            <View style={styles.header}>
-              {back ? (
-                <IconButton icon={i18n.dir() === 'rtl' ? ChevronRight : ChevronLeft} label={t('common:back')} onPress={() => router.back()} testID="back" />
-              ) : null}
-              <View style={{ flex: 1 }}>
-                <AppText variant="display" accessibilityRole="header">
-                  {title}
-                </AppText>
-                {subtitle ? <AppText tone="muted">{subtitle}</AppText> : null}
+        <ScreenFocusContext.Provider value={registerFocus}>
+          <ScrollView
+            ref={scrollRef}
+            onScroll={(e) => {
+              scrollOffsetRef.current = e.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
+            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+            contentContainerStyle={[styles.content, keyboardHeight > 0 && { paddingBottom: keyboardHeight + 48 }]}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+          >
+            {title ? (
+              <View style={styles.header}>
+                {back ? (
+                  <IconButton icon={i18n.dir() === 'rtl' ? ChevronRight : ChevronLeft} label={t('common:back')} onPress={() => router.back()} testID="back" />
+                ) : null}
+                <View style={{ flex: 1 }}>
+                  <AppText variant="display" accessibilityRole="header">
+                    {title}
+                  </AppText>
+                  {subtitle ? <AppText tone="muted">{subtitle}</AppText> : null}
+                </View>
+                {action}
               </View>
-              {action}
-            </View>
-          ) : null}
-          {children}
-        </ScrollView>
+            ) : null}
+            {children}
+          </ScrollView>
+        </ScreenFocusContext.Provider>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

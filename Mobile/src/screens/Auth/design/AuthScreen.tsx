@@ -10,7 +10,7 @@ import { useAuth } from '../logic/useAuth';
 export function AuthScreen() {
   const { t } = useTranslation('auth');
   const { mode, role, setRole, values, errors, failure, busy, setMode, set, submit } = useAuth();
-  const error = (key: 'name' | 'email' | 'password') => (errors[key] ? t(`errors.${key}`) : null);
+  const error = (key: 'name' | 'email' | 'password' | 'confirmPassword') => (errors[key] ? t(`errors.${key}`) : null);
   return (
     <Screen testID="auth-screen" title={mode === 'signIn' ? t('welcome') : t('create')} subtitle={t('subtitle')}>
       <Segmented
@@ -58,8 +58,22 @@ export function AuthScreen() {
           error={error('password')}
           secureTextEntry
           autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
-          onSubmitEditing={submit}
+          returnKeyType={mode === 'signIn' ? 'done' : 'next'}
+          onSubmitEditing={mode === 'signIn' ? submit : undefined}
         />
+        {mode === 'signUp' ? (
+          <Input
+            testID="auth-confirm-password"
+            label={t('confirmPassword')}
+            value={values.confirmPassword}
+            onChangeText={set('confirmPassword')}
+            error={error('confirmPassword')}
+            secureTextEntry
+            autoComplete="new-password"
+            returnKeyType="done"
+            onSubmitEditing={submit}
+          />
+        ) : null}
         {failure ? <Notice testID="auth-failure" tone="coral" message={failure} /> : null}
         <Button testID="auth-submit" label={mode === 'signIn' ? t('signIn') : t('signUp')} onPress={submit} loading={busy} />
         {mode === 'signIn' ? (

@@ -18,7 +18,7 @@ export function useAuth() {
   const [register, registerState] = api.useRegisterMutation();
   const [mode, setMode] = useState<Mode>('signIn');
   const [role, setRole] = useState<Role>('PARENT');
-  const [values, setValues] = useState<AuthValues>({ name: '', email: '', password: '' });
+  const [values, setValues] = useState<AuthValues>({ name: '', email: '', password: '', confirmPassword: '' });
   const [errors, setErrors] = useState<AuthErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -41,8 +41,14 @@ export function useAuth() {
       // The root layout registers for push once the session is active.
       await notificationsAllowed(true);
     } catch (error) {
-      const offline = (error as { status?: unknown }).status === 'FETCH_ERROR';
-      setFailure(offline ? t('errors.network') : (errorMessage(error) ?? t('errors.generic')));
+      const { status, error: detail } = (error as { status?: unknown; error?: unknown }) ?? {};
+      if (status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR') {
+        setFailure(t('errors.network'));
+      } else if (status === 'CUSTOM_ERROR' && typeof detail === 'string' && detail.includes('EXPO_PUBLIC_API_URL')) {
+        setFailure(t('errors.notConfigured'));
+      } else {
+        setFailure(errorMessage(error) ?? t('errors.generic'));
+      }
     }
   };
 

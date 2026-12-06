@@ -10,12 +10,15 @@ export default {
   name: 'Name',
   email: 'Email',
   password: 'Password',
+  confirmPassword: 'Confirm password',
   forgot: 'Forgot password?',
   errors: {
     name: 'Enter your name.',
     email: 'Enter a valid email address.',
     password: 'Use at least 8 characters.',
+    confirmPassword: 'The two passwords are not the same.',
     network: 'Can’t reach the server. Check your connection and try again.',
+    notConfigured: 'The server address is not configured. Set EXPO_PUBLIC_API_URL and try again.',
     generic: 'That didn’t work. Try again.',
   },
 };

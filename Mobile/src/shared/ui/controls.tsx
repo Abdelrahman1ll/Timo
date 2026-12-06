@@ -1,7 +1,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { Minus, Plus, type LucideIcon } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -19,6 +19,7 @@ import { formatDate, localInstant, toLocalDate, toLocalTime } from '../domain/da
 import { fonts } from '../theme/fonts';
 import { radius, space, type Tone } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { useScreenFocus } from './screenFocus';
 
 const variants = {
   display: { fontFamily: fonts.display, fontSize: 28, lineHeight: 38 },
@@ -179,15 +180,22 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function Input({ label, error, style, ...rest }: TextInputProps & { label: string; error?: string | null }) {
+export function Input({ label, error, style, onFocus, ...rest }: TextInputProps & { label: string; error?: string | null }) {
   const { colors } = useTheme();
   const { i18n } = useTranslation();
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const notifyFocus = useScreenFocus();
   return (
     <Field label={label}>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
         {...rest}
+        onFocus={(e) => {
+          notifyFocus?.(inputRef.current);
+          onFocus?.(e);
+        }}
         style={[
           styles.input,
           {
