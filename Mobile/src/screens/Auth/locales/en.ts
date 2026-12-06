@@ -5,7 +5,7 @@ export default {
   signIn: 'Sign in',
   signUp: 'Create account',
   role: 'This account is for',
-  parent: 'A parent',
+  parent: 'Myself or a parent',
   child: 'A child',
   name: 'Name',
   email: 'Email',

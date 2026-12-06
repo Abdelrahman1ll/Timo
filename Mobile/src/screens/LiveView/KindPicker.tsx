@@ -4,12 +4,13 @@ import { AppText, Button } from '../../shared/ui/controls';
 
 const KINDS: LiveKind[] = ['SCREEN', 'CAMERA', 'MICROPHONE'];
 
-export function KindPicker({ onPick }: { onPick: (kind: LiveKind) => void }) {
+/** An iPhone cannot share its whole screen from inside an app, so `screen` is false for one. */
+export function KindPicker({ onPick, screen = true }: { onPick: (kind: LiveKind) => void; screen?: boolean }) {
   const { t } = useTranslation('liveView');
   return (
     <>
       <AppText tone="muted">{t('intro')}</AppText>
-      {KINDS.map((kind) => (
+      {KINDS.filter((kind) => screen || kind !== 'SCREEN').map((kind) => (
         <Button key={kind} testID={`live-${kind}`} label={t(`kinds.${kind}`)} onPress={() => onPick(kind)} />
       ))}
     </>

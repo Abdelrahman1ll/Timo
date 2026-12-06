@@ -7,7 +7,7 @@ const ar: typeof en = {
   signIn: 'تسجيل الدخول',
   signUp: 'إنشاء حساب',
   role: 'هذا الحساب لـ',
-  parent: 'ولي أمر',
+  parent: 'لنفسي أو كولي أمر',
   child: 'طفل',
   name: 'الاسم',
   email: 'البريد الإلكتروني',
