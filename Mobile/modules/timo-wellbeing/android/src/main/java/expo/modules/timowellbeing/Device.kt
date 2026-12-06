@@ -3,6 +3,7 @@ package expo.modules.timowellbeing
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.AppOpsManager
+import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -29,6 +30,8 @@ object Permissions {
     return mode == AppOpsManager.MODE_ALLOWED
   }
 
+  fun deviceAdmin(context: Context): Boolean = Guard.adminActive(context)
+
   fun exactAlarms(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
       (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
@@ -45,6 +48,11 @@ object Permissions {
       "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, own)
       "exactAlarms" -> if (exactAlarms(context)) return else Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, own)
       "batteryUnrestricted" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, own)
+      "deviceAdmin" -> if (deviceAdmin(context)) return else {
+        Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+          .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, Guard.component(context))
+          .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, Store(context).guardText("explain"))
+      }
       else -> throw IllegalArgumentException("Unknown permission: $kind")
     }
     context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -1,4 +1,4 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { QueryFailedError } from 'typeorm';
@@ -9,14 +9,18 @@ import { UserSettings } from '../settings/entities/user-settings.entity';
 import { SyncState } from '../sync/entities/sync-state.entity';
 import { User } from '../users/entities/user.entity';
 import { AuthService } from './auth.service';
+import { createHash } from 'node:crypto';
+import { PasswordReset } from './entities/password-reset.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
+import { MailerService } from './helpers/mailer.service';
 
 describe('AuthService', () => {
   const setup = () =>
-    build(AuthService, [User, RefreshToken, Device, UserSettings, SyncState], [
+    build(AuthService, [User, RefreshToken, Device, UserSettings, SyncState, PasswordReset], [
       stub(JwtService, { signAsync: jest.fn(async () => 'access') }),
       stub(ConfigService, { get: () => 30 }),
       stub(DevicesService, { register: jest.fn() }),
+      stub(MailerService, { sendResetCode: jest.fn(async () => undefined) }),
     ]);
 
   it('answers 409 when the email is taken', async () => {
@@ -40,5 +44,69 @@ describe('AuthService', () => {
       { revokedAt: expect.any(Date) },
     );
     expect(repo(RefreshToken).insert).not.toHaveBeenCalled();
+  });
+
+  describe('password reset', () => {
+    const hashed = (code: string) => createHash('sha256').update(`u1:${code}`).digest('hex');
+    const pending = (patch = {}) => ({ id: 'r1', userId: 'u1', codeHash: hashed('123456'), expiresAt: new Date(Date.now() + 60_000), attempts: 0, ...patch });
+
+    it('emails a code to a registered address and stores only its hash', async () => {
+      const { subject, repo } = await setup();
+      repo(User).findOne.mockResolvedValue({ id: 'u1', name: 'Sara', email: 'a@b.c' });
+      repo(PasswordReset).existsBy.mockResolvedValue(false);
+      await subject.forgotPassword('a@b.c');
+      const stored = repo(PasswordReset).insert.mock.calls[0][0];
+      expect(stored.codeHash).toMatch(/^[0-9a-f]{64}$/);
+      expect(stored.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('answers the same for an unknown address and sends nothing', async () => {
+      const { subject, repo } = await setup();
+      await expect(subject.forgotPassword('nobody@b.c')).resolves.toBeUndefined();
+      expect(repo(PasswordReset).insert).not.toHaveBeenCalled();
+    });
+
+    it('does not send a second code within a minute', async () => {
+      const { subject, repo } = await setup();
+      repo(User).findOne.mockResolvedValue({ id: 'u1', name: 'Sara', email: 'a@b.c' });
+      repo(PasswordReset).existsBy.mockResolvedValue(true);
+      await subject.forgotPassword('a@b.c');
+      expect(repo(PasswordReset).insert).not.toHaveBeenCalled();
+    });
+
+    it('sets the new password, spends the code and signs the user out everywhere', async () => {
+      const { subject, repo } = await setup();
+      repo(User).findOne.mockResolvedValue({ id: 'u1' });
+      repo(PasswordReset).findOneBy.mockResolvedValue(pending());
+      await subject.resetPassword('a@b.c', '123456', 'new-password-1');
+      expect(repo(User).update).toHaveBeenCalledWith({ id: 'u1' }, { passwordHash: expect.stringMatching(/^\$argon2/) });
+      expect(repo(PasswordReset).update).toHaveBeenLastCalledWith({ id: 'r1', usedAt: expect.anything() }, { usedAt: expect.any(Date) });
+      expect(repo(RefreshToken).update).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1' }), { revokedAt: expect.any(Date) });
+    });
+
+    it('refuses a wrong code without touching the password', async () => {
+      const { subject, repo } = await setup();
+      repo(User).findOne.mockResolvedValue({ id: 'u1' });
+      repo(PasswordReset).findOneBy.mockResolvedValue(pending());
+      await expect(subject.resetPassword('a@b.c', '000000', 'new-password-1')).rejects.toThrow(BadRequestException);
+      expect(repo(User).update).not.toHaveBeenCalled();
+    });
+
+    it('refuses an expired code and one that was guessed at too often', async () => {
+      const { subject, repo } = await setup();
+      repo(User).findOne.mockResolvedValue({ id: 'u1' });
+      repo(PasswordReset).findOneBy.mockResolvedValue(pending({ expiresAt: new Date(Date.now() - 1) }));
+      await expect(subject.resetPassword('a@b.c', '123456', 'new-password-1')).rejects.toThrow(BadRequestException);
+      repo(PasswordReset).findOneBy.mockResolvedValue(pending());
+      repo(PasswordReset).update.mockResolvedValueOnce({ affected: 0 });
+      await expect(subject.resetPassword('a@b.c', '123456', 'new-password-1')).rejects.toThrow(BadRequestException);
+      expect(repo(User).update).not.toHaveBeenCalled();
+    });
+
+    it('refuses when the email has no pending code', async () => {
+      const { subject, repo } = await setup();
+      repo(User).findOne.mockResolvedValue({ id: 'u1' });
+      await expect(subject.resetPassword('a@b.c', '123456', 'new-password-1')).rejects.toThrow(BadRequestException);
+    });
   });
 });

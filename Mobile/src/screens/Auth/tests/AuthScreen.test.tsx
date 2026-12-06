@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderWithApp, signedOutStore } from '../../../shared/testing/app';
 import { AuthScreen } from '../design/AuthScreen';
 
@@ -16,5 +17,13 @@ describe('AuthScreen', () => {
     expect(screen.queryByTestId('auth-name')).toBeNull();
     await fireEvent.press(screen.getByTestId('auth-mode-signUp'));
     expect(screen.getByTestId('auth-name')).toBeTruthy();
+  });
+
+  it('offers a way back in to someone who forgot their password', async () => {
+    await renderWithApp(<AuthScreen />, signedOutStore());
+    await fireEvent.press(screen.getByTestId('auth-forgot'));
+    expect(router.push).toHaveBeenCalledWith('/forgot-password');
+    await fireEvent.press(screen.getByTestId('auth-mode-signUp'));
+    expect(screen.queryByTestId('auth-forgot')).toBeNull();
   });
 });

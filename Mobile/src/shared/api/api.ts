@@ -53,6 +53,16 @@ export const api = createApi({
     register: build.mutation<Session, Credentials & { name: string; role: Role; timezone: string }>({
       query: (body) => ({ url: '/auth/register', method: 'POST', body }),
     }),
+    forgotPassword: build.mutation<void, { email: string }>({
+      query: (body) => ({ url: '/auth/forgot-password', method: 'POST', body }),
+    }),
+    resetPassword: build.mutation<void, { email: string; code: string; password: string }>({
+      query: (body) => ({ url: '/auth/reset-password', method: 'POST', body }),
+    }),
+    /** A child proves a parent is present: 204 when the password is the parent's, 403 when it is not. */
+    verifyParentPassword: build.mutation<void, { password: string }>({
+      query: (body) => ({ url: '/uninstall-guard/verify', method: 'POST', body }),
+    }),
     logout: build.mutation<void, { refreshToken: string }>({
       query: (body) => ({ url: '/auth/logout', method: 'POST', body }),
     }),

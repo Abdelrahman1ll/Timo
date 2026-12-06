@@ -63,7 +63,7 @@ export function ScreenTimeScreen() {
               onChange={(v) => void model.setProtection(v)}
             />
           </Card>
-          <PermissionList platform={model.platform} capabilities={model.capabilities} onGrant={(kind) => void model.grant(kind)} />
+          <PermissionList platform={model.platform} capabilities={model.capabilities} child={model.child} onGrant={(kind) => void model.grant(kind)} />
         </>
       ) : null}
 

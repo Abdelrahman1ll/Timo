@@ -2,9 +2,11 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe,
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, Public, type AuthUser } from '../../common/auth';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { AuthService } from './auth.service';
 
 const STRICT = { default: { limit: 10, ttl: 60_000 } };
@@ -27,6 +29,23 @@ export class AuthController {
   @Post('login')
   login(@Body() dto: LoginDto, @Headers('user-agent') userAgent?: string) {
     return this.auth.login(dto, userAgent);
+  }
+
+  /** Always answers 204, so it does not reveal which emails have an account. */
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(204)
+  @Post('forgot-password')
+  forgotPassword(@Body() { email }: ForgotPasswordDto) {
+    return this.auth.forgotPassword(email);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(204)
+  @Post('reset-password')
+  resetPassword(@Body() { email, code, password }: ResetPasswordDto) {
+    return this.auth.resetPassword(email, code, password);
   }
 
   @Public()

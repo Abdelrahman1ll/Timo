@@ -37,6 +37,8 @@ class TimoWellbeingModule : Module() {
         "overlay" to android.provider.Settings.canDrawOverlays(context),
         "exactAlarms" to Permissions.exactAlarms(context),
         "batteryUnrestricted" to Permissions.batteryUnrestricted(context),
+        "deviceAdmin" to Permissions.deviceAdmin(context),
+        "guard" to Store(context).guardEnabled,
         "monitoring" to Store(context).enabled,
       )
     }
@@ -55,6 +57,18 @@ class TimoWellbeingModule : Module() {
     AsyncFunction("setMonitoring") { enabled: Boolean ->
       Store(context).enabled = enabled
       MonitorService.reconcile(context)
+    }
+
+    AsyncFunction("setGuard") { enabled: Boolean, texts: String ->
+      val store = Store(context)
+      store.guardTexts = texts
+      store.guardEnabled = enabled
+      MonitorService.reconcile(context)
+    }
+
+    // The parent proved who they are: the removal screens stay open for a few minutes.
+    AsyncFunction("unlockGuard") {
+      Store(context).guardUnlockedUntil = System.currentTimeMillis() + Guard.UNLOCK_MINUTES * 60_000L
     }
 
     AsyncFunction("getInstalledApps") {

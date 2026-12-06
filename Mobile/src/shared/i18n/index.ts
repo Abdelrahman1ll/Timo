@@ -25,6 +25,8 @@ import familyAr from '../../screens/Family/locales/ar';
 import familyEn from '../../screens/Family/locales/en';
 import focusAr from '../../screens/Focus/locales/ar';
 import focusEn from '../../screens/Focus/locales/en';
+import forgotPasswordAr from '../../screens/ForgotPassword/locales/ar';
+import forgotPasswordEn from '../../screens/ForgotPassword/locales/en';
 import habitsAr from '../../screens/Habits/locales/ar';
 import habitsEn from '../../screens/Habits/locales/en';
 import homeAr from '../../screens/Home/locales/ar';
@@ -49,6 +51,8 @@ import statisticsAr from '../../screens/Statistics/locales/ar';
 import statisticsEn from '../../screens/Statistics/locales/en';
 import tasksAr from '../../screens/Tasks/locales/ar';
 import tasksEn from '../../screens/Tasks/locales/en';
+import uninstallGuardAr from '../../screens/UninstallGuard/locales/ar';
+import uninstallGuardEn from '../../screens/UninstallGuard/locales/en';
 import { localStore } from '../services/secureStorage';
 import { ar, en } from './common';
 
@@ -56,12 +60,12 @@ export type Language = 'en' | 'ar';
 
 export const resources = {
   en: {
-    common: en, liveShare: liveShareEn, liveView: liveViewEn, childControl: childControlEn, childHome: childHomeEn, childTasks: childTasksEn, childReport: childReportEn, dashboard: dashboardEn, connect: connectEn, family: familyEn, apps: appsEn, auth: authEn, calendar: calendarEn, focus: focusEn, habits: habitsEn, home: homeEn,
+    common: en, liveShare: liveShareEn, liveView: liveViewEn, childControl: childControlEn, childHome: childHomeEn, childTasks: childTasksEn, childReport: childReportEn, dashboard: dashboardEn, connect: connectEn, family: familyEn, apps: appsEn, auth: authEn, calendar: calendarEn, focus: focusEn, forgotPassword: forgotPasswordEn, uninstallGuard: uninstallGuardEn, habits: habitsEn, home: homeEn,
     notifications: notificationsEn, onboarding: onboardingEn, profile: profileEn, routine: routineEn,
     screenTime: screenTimeEn, settings: settingsEn, statistics: statisticsEn, tasks: tasksEn,
   },
   ar: {
-    common: ar, liveShare: liveShareAr, liveView: liveViewAr, childControl: childControlAr, childHome: childHomeAr, childTasks: childTasksAr, childReport: childReportAr, dashboard: dashboardAr, connect: connectAr, family: familyAr, apps: appsAr, auth: authAr, calendar: calendarAr, focus: focusAr, habits: habitsAr, home: homeAr,
+    common: ar, liveShare: liveShareAr, liveView: liveViewAr, childControl: childControlAr, childHome: childHomeAr, childTasks: childTasksAr, childReport: childReportAr, dashboard: dashboardAr, connect: connectAr, family: familyAr, apps: appsAr, auth: authAr, calendar: calendarAr, focus: focusAr, forgotPassword: forgotPasswordAr, uninstallGuard: uninstallGuardAr, habits: habitsAr, home: homeAr,
     notifications: notificationsAr, onboarding: onboardingAr, profile: profileAr, routine: routineAr,
     screenTime: screenTimeAr, settings: settingsAr, statistics: statisticsAr, tasks: tasksAr,
   },

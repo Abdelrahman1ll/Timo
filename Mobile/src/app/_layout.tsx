@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Provider } from 'react-redux';
+import { useProtection } from '../screens/UninstallGuard/logic/useProtection';
 import { useFocusWatcher } from '../screens/Focus/logic/useFocusWatcher';
 import { LiveShareOverlay } from '../screens/LiveShare/design/LiveShareOverlay';
 import { restoreLanguage } from '../shared/i18n';
@@ -34,6 +35,7 @@ function Root() {
   const status = useAppSelector((s) => s.session.status);
   const { scheme, colors } = useTheme();
   useFocusWatcher();
+  useProtection();
 
   useEffect(() => {
     let stop: (() => void)[] = [];
@@ -74,6 +76,9 @@ function Root() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
+        {/* Reachable signed out too: a parent who forgot the password types it on the child's phone. */}
+        <Stack.Screen name="forgot-password" />
+        <Stack.Screen name="uninstall-guard" />
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="onboarding" />
           <Stack.Screen name="auth" />

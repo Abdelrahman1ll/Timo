@@ -26,6 +26,7 @@ import { RoutinesModule } from './modules/routines/routines.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { TasksModule } from './modules/tasks/tasks.module';
+import { UninstallGuardModule } from './modules/uninstall-guard/uninstall-guard.module';
 import { UsageTrackingModule } from './modules/usage-tracking/usage-tracking.module';
 import { UsersModule } from './modules/users/users.module';
 import { DatabaseModule } from './database/database.module';
@@ -43,6 +44,7 @@ import { DatabaseModule } from './database/database.module';
     DevicesModule,
     FamiliesModule,
     PairingModule,
+    UninstallGuardModule,
     RestrictionsModule,
     ChildTasksModule,
     AlarmsModule,

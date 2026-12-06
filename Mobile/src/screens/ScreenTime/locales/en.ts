@@ -32,6 +32,8 @@ export default {
   exactAlarmsHint: 'Lets reminders fire at the exact minute.',
   battery: 'Unrestricted battery use',
   batteryHint: 'Stops the system from pausing monitoring.',
+  deviceAdmin: 'Protect Timo from removal',
+  deviceAdminHint: 'Needed so Timo can’t be removed without your parent’s password.',
   familyControls: 'Screen Time access',
   familyControlsHint: 'Needed to shield the apps you choose.',
   iosNote: 'iOS shields apps you pick, but never tells Timo how long you used them, so usage figures are not available on this device.',

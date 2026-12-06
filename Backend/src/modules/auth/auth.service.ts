@@ -1,10 +1,10 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { hash, verify } from 'argon2';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { DataSource, IsNull, LessThan, MoreThan, Not, Repository } from 'typeorm';
 import { found } from '../../common/ownership';
 import type { Env } from '../../config/env';
@@ -18,13 +18,21 @@ import { SyncState } from '../sync/entities/sync-state.entity';
 import { User } from '../users/entities/user.entity';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+import { PasswordReset } from './entities/password-reset.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
+import { MailerService, RESET_MINUTES } from './helpers/mailer.service';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+/** Wrong guesses allowed before a reset code stops working: a code has only a million values. */
+const RESET_ATTEMPTS = 5;
+/** A new code is not sent again within this time. */
+const RESET_RESEND_MS = 60_000;
+const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 type PublicUser = Pick<User, 'id' | 'email' | 'name' | 'role' | 'createdAt'>;
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   /** Verified against when the email is unknown, so timing does not reveal which emails exist. */
   private readonly decoyHash = hash(randomBytes(32).toString('hex'));
 
@@ -32,10 +40,12 @@ export class AuthService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(RefreshToken) private readonly tokens: Repository<RefreshToken>,
     @InjectRepository(Device) private readonly deviceRows: Repository<Device>,
+    @InjectRepository(PasswordReset) private readonly resets: Repository<PasswordReset>,
     @InjectDataSource() private readonly database: DataSource,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
     private readonly devices: DevicesService,
+    private readonly mailer: MailerService,
   ) {}
 
   async register(dto: RegisterDto, userAgent?: string) {
@@ -145,8 +155,53 @@ export class AuthService {
     );
   }
 
+  /**
+   * Emails a code to the account's owner. Answers the same whether or not the email is registered,
+   * so this cannot be used to find out who has an account.
+   */
+  async forgotPassword(email: string) {
+    const user = await this.users.findOne({ where: { email }, select: { id: true, name: true, email: true } });
+    if (!user) return;
+    const recent = await this.resets.existsBy({ userId: user.id, createdAt: MoreThan(new Date(Date.now() - RESET_RESEND_MS)) });
+    if (recent) return;
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    await this.resets.delete({ userId: user.id });
+    await this.resets.insert({
+      userId: user.id,
+      codeHash: this.resetHash(user.id, code),
+      expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000),
+    });
+    // Not awaited: the answer must not take longer for a registered email.
+    void this.mailer.sendResetCode(user.email, user.name, code).catch((error: Error) => {
+      this.logger.error(`Could not send a reset code: ${error.message}`);
+    });
+  }
+
+  async resetPassword(email: string, code: string, password: string) {
+    const invalid = new BadRequestException('The code is wrong or has expired');
+    const user = await this.users.findOne({ where: { email }, select: { id: true } });
+    const reset = user && (await this.resets.findOneBy({ userId: user.id, usedAt: IsNull() }));
+    if (!user || !reset || reset.expiresAt <= new Date()) throw invalid;
+    // Counted before comparing, in one statement, so parallel guesses cannot all slip through.
+    const counted = await this.resets.update(
+      { id: reset.id, usedAt: IsNull(), attempts: LessThan(RESET_ATTEMPTS) },
+      { attempts: () => 'attempts + 1' },
+    );
+    if (counted.affected !== 1 || !sameHash(reset.codeHash, this.resetHash(user.id, code))) throw invalid;
+    const spent = await this.resets.update({ id: reset.id, usedAt: IsNull() }, { usedAt: new Date() });
+    if (spent.affected !== 1) throw invalid;
+    await this.users.update({ id: user.id }, { passwordHash: await hash(password) });
+    // Whoever knew the old password, or held a stolen session, is signed out everywhere.
+    await this.revokeAll(user.id);
+  }
+
+  private resetHash(userId: string, code: string) {
+    return sha256(`${userId}:${code}`);
+  }
+
   @Cron(CronExpression.EVERY_DAY_AT_4AM)
   async pruneExpired() {
     await this.tokens.delete({ expiresAt: LessThan(new Date()) });
+    await this.resets.delete({ expiresAt: LessThan(new Date()) });
   }
 }

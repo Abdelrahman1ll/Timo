@@ -7,7 +7,7 @@ import { limitStatuses } from '../../../shared/domain/limits';
 import { useNow } from '../../../shared/hooks/useNow';
 import { useCapabilities, useDeviceUsage } from '../../../shared/hooks/useUsage';
 import { newId } from '../../../shared/services/device';
-import { useCommit, useView } from '../../../shared/store/hooks';
+import { useAppSelector, useCommit, useView } from '../../../shared/store/hooks';
 import { exceptionsLeft, newException } from './exceptions';
 
 export type Period = 'day' | 'week' | 'month';
@@ -15,6 +15,7 @@ const SPAN: Record<Period, number> = { day: 1, week: 7, month: 30 };
 
 export function useScreenTime() {
   const view = useView();
+  const child = useAppSelector((s) => s.session.user?.role === 'CHILD');
   const commit = useCommit();
   const { today } = useNow();
   const [period, setPeriod] = useState<Period>('day');
@@ -56,6 +57,7 @@ export function useScreenTime() {
 
   return {
     platform: Platform.OS,
+    child,
     available: wellbeing.isAvailable,
     canReadUsage: wellbeing.canReadUsage,
     period,
