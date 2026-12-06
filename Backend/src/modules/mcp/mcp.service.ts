@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException, UnauthorizedExcepti
 import { JwtService } from '@nestjs/jwt';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
+import { verify } from 'argon2';
+import { createHash } from 'node:crypto';
 import { LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import type { AuthUser } from '../../common/auth';
 import { AppLimit, LimitScope } from '../app-limits/entities/app-limit.entity';
@@ -230,6 +232,73 @@ export class McpService {
 
   issueToken(userId: string, tokenVersion = 1): string {
     return this.jwt.sign({ sub: userId, purpose: 'mcp', ver: tokenVersion } satisfies McpPayload, { expiresIn: '180d' });
+  }
+
+  async authenticateUser(email: string, password: string): Promise<string | null> {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) return null;
+    const record = await this.users.findOne({
+      where: { email: cleanEmail },
+      select: { id: true, passwordHash: true },
+    });
+    if (!record?.passwordHash) return null;
+    const ok = await verify(record.passwordHash, password).catch(() => false);
+    return ok ? record.id : null;
+  }
+
+  issueAuthCode(params: {
+    userId: string;
+    clientId: string;
+    redirectUri: string;
+    codeChallenge?: string;
+    codeChallengeMethod?: string;
+  }): string {
+    return this.jwt.sign(
+      {
+        sub: params.userId,
+        purpose: 'mcp_code',
+        clientId: params.clientId,
+        redirectUri: params.redirectUri,
+        codeChallenge: params.codeChallenge,
+        codeChallengeMethod: params.codeChallengeMethod,
+      },
+      { expiresIn: '5m' },
+    );
+  }
+
+  async exchangeAuthCode(params: { code: string; redirectUri?: string; codeVerifier?: string }) {
+    let payload: {
+      sub: string;
+      purpose: string;
+      redirectUri?: string;
+      codeChallenge?: string;
+      codeChallengeMethod?: string;
+    };
+    try {
+      payload = await this.jwt.verifyAsync(params.code);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired authorization code');
+    }
+    if (payload.purpose !== 'mcp_code' || !payload.sub) {
+      throw new UnauthorizedException('Invalid authorization code');
+    }
+    if (payload.redirectUri && params.redirectUri && payload.redirectUri !== params.redirectUri) {
+      throw new BadRequestException('redirect_uri mismatch');
+    }
+    if (payload.codeChallenge) {
+      const verifier = params.codeVerifier ?? '';
+      const method = (payload.codeChallengeMethod ?? 'plain').toUpperCase();
+      const computed = method === 'S256' ? createHash('sha256').update(verifier).digest('base64url') : verifier;
+      if (computed !== payload.codeChallenge) {
+        throw new UnauthorizedException('Invalid PKCE code_verifier');
+      }
+    }
+    const conn = await this.ensureConnection(payload.sub);
+    return {
+      access_token: this.issueToken(payload.sub, conn.tokenVersion),
+      token_type: 'Bearer',
+      expires_in: 180 * 24 * 60 * 60,
+    };
   }
 
   async verifyToken(token: string): Promise<AuthUser> {

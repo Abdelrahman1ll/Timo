@@ -78,6 +78,11 @@ export class AuthService {
     return this.startSession({ id, email, name, role, createdAt }, dto.device, userAgent);
   }
 
+  async issueMaintenanceSession(user: PublicUser) {
+    const tokens = await this.issueTokens(user.id, randomUUID(), null, 'Timo Admin Maintenance');
+    return { user, deviceId: null, ...tokens };
+  }
+
   private async startSession(user: PublicUser, deviceInfo?: DeviceInfoDto, userAgent?: string) {
     const device = deviceInfo ? await this.devices.register(user.id, deviceInfo) : null;
     // A device holds one session: signing in again replaces it.

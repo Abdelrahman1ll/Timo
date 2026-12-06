@@ -4,6 +4,7 @@ import { api } from '../../../shared/api/api';
 import { errorMessage } from '../../../shared/api/baseQuery';
 import type { Role } from '../../../shared/api/types';
 import { notificationsAllowed } from '../../../shared/notifications/scheduler';
+import { saveIfAdminContext } from '../../../shared/services/accountSwitch';
 import { deviceInfo, timezone } from '../../../shared/services/device';
 import { tokenStore } from '../../../shared/services/secureStorage';
 import { sessionActions } from '../../../shared/store/session';
@@ -35,6 +36,12 @@ export function useAuth() {
           ? await login(credentials).unwrap()
           : await register({ ...credentials, name: values.name.trim(), role, timezone: timezone() }).unwrap();
       await tokenStore.set(session);
+      await saveIfAdminContext({
+        user: session.user,
+        deviceId: session.deviceId,
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      });
       dispatch(sessionActions.signedIn({ user: session.user, deviceId: session.deviceId }));
       // A new account keeps the language it was created in.
       if (mode === 'signUp') commit({ type: 'settings.update', patch: { language: i18n.language === 'ar' ? 'ar' : 'en' } });

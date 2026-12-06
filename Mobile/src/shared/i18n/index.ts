@@ -3,6 +3,8 @@ import { getLocales } from 'expo-localization';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { I18nManager, Platform } from 'react-native';
+import adminAr from '../../screens/Admin/locales/ar';
+import adminEn from '../../screens/Admin/locales/en';
 import appsAr from '../../screens/Apps/locales/ar';
 import appsEn from '../../screens/Apps/locales/en';
 import aiConnectAr from '../../screens/AiConnect/locales/ar';
@@ -62,12 +64,12 @@ export type Language = 'en' | 'ar';
 
 export const resources = {
   en: {
-    common: en, aiConnect: aiConnectEn, liveShare: liveShareEn, liveView: liveViewEn, childControl: childControlEn, childHome: childHomeEn, childTasks: childTasksEn, childReport: childReportEn, dashboard: dashboardEn, connect: connectEn, family: familyEn, apps: appsEn, auth: authEn, calendar: calendarEn, focus: focusEn, forgotPassword: forgotPasswordEn, uninstallGuard: uninstallGuardEn, habits: habitsEn, home: homeEn,
+    common: en, admin: adminEn, aiConnect: aiConnectEn, liveShare: liveShareEn, liveView: liveViewEn, childControl: childControlEn, childHome: childHomeEn, childTasks: childTasksEn, childReport: childReportEn, dashboard: dashboardEn, connect: connectEn, family: familyEn, apps: appsEn, auth: authEn, calendar: calendarEn, focus: focusEn, forgotPassword: forgotPasswordEn, uninstallGuard: uninstallGuardEn, habits: habitsEn, home: homeEn,
     notifications: notificationsEn, onboarding: onboardingEn, profile: profileEn, routine: routineEn,
     screenTime: screenTimeEn, settings: settingsEn, statistics: statisticsEn, tasks: tasksEn,
   },
   ar: {
-    common: ar, aiConnect: aiConnectAr, liveShare: liveShareAr, liveView: liveViewAr, childControl: childControlAr, childHome: childHomeAr, childTasks: childTasksAr, childReport: childReportAr, dashboard: dashboardAr, connect: connectAr, family: familyAr, apps: appsAr, auth: authAr, calendar: calendarAr, focus: focusAr, forgotPassword: forgotPasswordAr, uninstallGuard: uninstallGuardAr, habits: habitsAr, home: homeAr,
+    common: ar, admin: adminAr, aiConnect: aiConnectAr, liveShare: liveShareAr, liveView: liveViewAr, childControl: childControlAr, childHome: childHomeAr, childTasks: childTasksAr, childReport: childReportAr, dashboard: dashboardAr, connect: connectAr, family: familyAr, apps: appsAr, auth: authAr, calendar: calendarAr, focus: focusAr, forgotPassword: forgotPasswordAr, uninstallGuard: uninstallGuardAr, habits: habitsAr, home: homeAr,
     notifications: notificationsAr, onboarding: onboardingAr, profile: profileAr, routine: routineAr,
     screenTime: screenTimeAr, settings: settingsAr, statistics: statisticsAr, tasks: tasksAr,
   },

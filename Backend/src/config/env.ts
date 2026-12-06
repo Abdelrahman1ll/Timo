@@ -20,6 +20,9 @@ export interface Env extends DatabaseEnv {
   CORS_ORIGINS: string;
   SWAGGER_ENABLED: string;
   ADMIN_API_KEY: string;
+  ADMIN_EMAIL: string;
+  ADMIN_PASSWORD: string;
+  ADMIN_NAME: string;
   FIREBASE_SERVICE_ACCOUNT_FILE: string;
   APNS_KEY_FILE: string;
   APNS_KEY_ID: string;
@@ -98,6 +101,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     CORS_ORIGINS: text('CORS_ORIGINS'),
     SWAGGER_ENABLED: text('SWAGGER_ENABLED', 'false'),
     ADMIN_API_KEY: text('ADMIN_API_KEY'),
+    ADMIN_EMAIL: text('ADMIN_EMAIL'),
+    ADMIN_PASSWORD: text('ADMIN_PASSWORD'),
+    ADMIN_NAME: text('ADMIN_NAME', 'Timo Admin'),
     FIREBASE_SERVICE_ACCOUNT_FILE: text('FIREBASE_SERVICE_ACCOUNT_FILE'),
     APNS_KEY_FILE: text('APNS_KEY_FILE'),
     APNS_KEY_ID: text('APNS_KEY_ID'),

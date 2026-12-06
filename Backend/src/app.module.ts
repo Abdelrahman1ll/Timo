@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validateEnv } from './config/env';
+import { AdminModule } from './modules/admin/admin.module';
 import { AlarmsModule } from './modules/alarms/alarms.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AppLimitsModule } from './modules/app-limits/app-limits.module';
@@ -38,6 +39,7 @@ import { DatabaseModule } from './database/database.module';
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     DatabaseModule,
+    AdminModule,
     SettingsModule,
     SyncModule,
     AuthModule,

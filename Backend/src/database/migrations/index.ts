@@ -5,6 +5,7 @@ import { AssignedTasksAlarms1796494870606 } from './1796494870606-AssignedTasksA
 import { PasswordResets1796495900000 } from './1796495900000-PasswordResets';
 import { McpActions1796496000000 } from './1796496000000-McpActions';
 import { McpConnections1796496100000 } from './1796496100000-McpConnections';
+import { AdminRole1796496200000 } from './1796496200000-AdminRole';
 
 /** Every migration, oldest first. Add the class here after generating one. */
-export const migrations = [Initial1796491451346, FamilyPairing1796492743463, ParentalRules1796493854875, AssignedTasksAlarms1796494870606, PasswordResets1796495900000, McpActions1796496000000, McpConnections1796496100000];
+export const migrations = [Initial1796491451346, FamilyPairing1796492743463, ParentalRules1796493854875, AssignedTasksAlarms1796494870606, PasswordResets1796495900000, McpActions1796496000000, McpConnections1796496100000, AdminRole1796496200000];

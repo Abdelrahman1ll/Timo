@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 import { formatDate } from '../../../shared/domain/dates';
+import { useTheme } from '../../../shared/theme/useTheme';
 import { Bars } from '../../../shared/ui/charts';
 import { AppText, IconButton, Segmented } from '../../../shared/ui/controls';
 import { Notice } from '../../../shared/ui/feedback';
@@ -14,6 +15,7 @@ import { ViolationList } from '../ViolationList';
 
 export function ChildReportScreen() {
   const { t, i18n } = useTranslation('childReport');
+  const { colors } = useTheme();
   const duration = useDuration();
   const model = useChildReport();
   const { data, range } = model;
@@ -35,7 +37,7 @@ export function ChildReportScreen() {
         </View>
       </Row>
       {model.offline ? <Notice testID="report-offline" message={t('offline')} /> : null}
-      {model.loading ? <ActivityIndicator /> : null}
+      {model.loading ? <ActivityIndicator color={colors.primary} /> : null}
       {data ? (
         <>
           {data.connectedSince > data.from ? <Notice message={t('since', { date: date(data.connectedSince) })} /> : null}

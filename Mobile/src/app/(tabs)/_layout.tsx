@@ -47,7 +47,7 @@ export default function TabsLayout() {
             }}
           />
         ))}
-        <Tabs.Screen name="ai-connect" options={{ href: null }} />
+        <Tabs.Screen name="ai-connect" options={{ tabBarItemStyle: { display: 'none' } }} />
       </Tabs>
       <PermissionsPrompt />
     </>

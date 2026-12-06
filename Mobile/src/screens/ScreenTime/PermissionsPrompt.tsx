@@ -26,7 +26,6 @@ export function PermissionsPrompt() {
 
   useEffect(() => {
     if (capabilities && !missing && seen === false) {
-      setSeen(true);
       void AsyncStorage.setItem(SEEN_KEY, '1');
     }
   }, [capabilities, missing, seen]);

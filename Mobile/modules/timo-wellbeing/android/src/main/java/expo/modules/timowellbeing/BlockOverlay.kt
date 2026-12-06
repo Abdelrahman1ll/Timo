@@ -63,7 +63,7 @@ class BlockOverlay(private val context: Context) {
       setPadding(dp(32), dp(32), dp(32), dp(32))
       background = GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(Color.parseColor("#2B2D77"), Color.parseColor("#4B4DED")),
+        intArrayOf(Color.parseColor("#0B1B3B"), Color.parseColor("#2563EB")),
       )
     }
     fun text(value: String, size: Float, bottom: Int) = TextView(context).apply {
@@ -77,7 +77,7 @@ class BlockOverlay(private val context: Context) {
     fun button(label: String, filled: Boolean, action: () -> Unit) = Button(context).apply {
       text = label
       isAllCaps = false
-      setTextColor(if (filled) Color.parseColor("#2B2D77") else Color.WHITE)
+      setTextColor(if (filled) Color.parseColor("#1E3A8A") else Color.WHITE)
       background = GradientDrawable().apply {
         cornerRadius = dp(28).toFloat()
         if (filled) setColor(Color.WHITE) else setStroke(dp(1), Color.WHITE)

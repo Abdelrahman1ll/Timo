@@ -123,6 +123,37 @@ export const api = createApi({
       invalidatesTags: ['Server'],
     }),
 
+    adminOverview: build.query<
+      {
+        totals: { users: number; parents: number; children: number; devices: number; activeToday: number; tasks: number; focusMinutes: number; screenMinutes: number };
+        users: { id: string; name: string; email: string; role: string; createdAt: string; devicesCount: number; lastSyncAt: string | null; tasksCount: number; focusMinutes: number; screenMinutes: number }[];
+      },
+      string | void
+    >({
+      query: (q) => (q ? `/admin/overview?q=${encodeURIComponent(q)}` : '/admin/overview'),
+      providesTags: ['Server'],
+    }),
+    adminUserDetail: build.query<
+      {
+        user: { id: string; name: string; email: string; role: string; createdAt: string };
+        devices: { id: string; name: string; platform: string; lastSeenAt: string; lastSyncAt: string | null }[];
+        apps: { id: string; displayName: string; appIdentifier: string; platform: string; isControlled: boolean; blockInFocus: boolean; limit: { dailyMinutes: number | null; isEnabled: boolean } | null }[];
+        stats: { tasksCount: number; focusMinutes: number; screenMinutes: number };
+        topUsage: { appName: string; localDate: string; minutes: number }[];
+      },
+      string
+    >({
+      query: (id) => `/admin/users/${id}`,
+      providesTags: ['Server'],
+    }),
+    adminImpersonate: build.mutation<{ user: User; deviceId: string | null; accessToken: string; refreshToken: string }, string>({
+      query: (id) => ({ url: `/admin/users/${id}/impersonate`, method: 'POST' }),
+    }),
+    adminRemoveDevice: build.mutation<{ ok: boolean }, { userId: string; deviceId: string }>({
+      query: ({ userId, deviceId }) => ({ url: `/admin/users/${userId}/devices/${deviceId}`, method: 'DELETE' }),
+      invalidatesTags: ['Server'],
+    }),
+
     notifications: build.query<{ items: NotificationItem[]; unread: number }, void>({
       query: () => '/notifications?limit=50',
       providesTags: ['Notifications'],

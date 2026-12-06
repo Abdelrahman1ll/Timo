@@ -18,6 +18,7 @@ import { useAppSelector } from '../shared/store/hooks';
 import { restoreStore, store } from '../shared/store/store';
 import { useAppFonts } from '../shared/theme/fonts';
 import { useTheme } from '../shared/theme/useTheme';
+import { LaunchLoader } from '../shared/ui/LaunchLoader';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -62,10 +63,6 @@ function Root() {
   }, [resumed]);
 
   const ready = restored && status !== 'loading' && (fontsLoaded || !!fontError);
-  useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
-  if (!ready) return null;
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const signedIn = status === 'signedIn';
@@ -74,34 +71,40 @@ function Root() {
       value={{ ...base, colors: { ...base.colors, background: colors.background, card: colors.surface, primary: colors.primary } }}
     >
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        {/* Reachable signed out too: a parent who forgot the password types it on the child's phone. */}
-        <Stack.Screen name="forgot-password" />
-        <Stack.Screen name="uninstall-guard" />
-        <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="onboarding" />
-          <Stack.Screen name="auth" />
-        </Stack.Protected>
-        <Stack.Protected guard={signedIn}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="apps" />
-          <Stack.Screen name="family" />
-          <Stack.Screen name="connect" />
-          <Stack.Screen name="child-control" />
-          <Stack.Screen name="child-tasks" />
-          <Stack.Screen name="child-report" />
-          <Stack.Screen name="dashboard" />
-          <Stack.Screen name="live-view" />
-          <Stack.Screen name="calendar" />
-          <Stack.Screen name="routine" />
-          <Stack.Screen name="habits" />
-          <Stack.Screen name="statistics" />
-          <Stack.Screen name="notifications" />
-          <Stack.Screen name="settings" />
-        </Stack.Protected>
-      </Stack>
-      {signedIn ? <LiveShareOverlay /> : null}
+      {ready ? (
+        <>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="index" />
+            {/* Reachable signed out too: a parent who forgot the password types it on the child's phone. */}
+            <Stack.Screen name="forgot-password" />
+            <Stack.Screen name="uninstall-guard" />
+            <Stack.Protected guard={!signedIn}>
+              <Stack.Screen name="onboarding" />
+              <Stack.Screen name="auth" />
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn}>
+              <Stack.Screen name="admin" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="apps" />
+              <Stack.Screen name="family" />
+              <Stack.Screen name="connect" />
+              <Stack.Screen name="child-control" />
+              <Stack.Screen name="child-tasks" />
+              <Stack.Screen name="child-report" />
+              <Stack.Screen name="dashboard" />
+              <Stack.Screen name="live-view" />
+              <Stack.Screen name="calendar" />
+              <Stack.Screen name="routine" />
+              <Stack.Screen name="habits" />
+              <Stack.Screen name="statistics" />
+              <Stack.Screen name="notifications" />
+              <Stack.Screen name="settings" />
+            </Stack.Protected>
+          </Stack>
+          {signedIn ? <LiveShareOverlay /> : null}
+        </>
+      ) : null}
+      <LaunchLoader ready={ready} />
     </ThemeProvider>
   );
 }

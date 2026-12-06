@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
-import { AppWindow, Bell, CalendarDays, ChartColumn, LayoutDashboard, Link2, Repeat, Settings, Smartphone, Sparkles, Sunrise, Users } from 'lucide-react-native';
+import { AppWindow, Bell, CalendarDays, ChartColumn, LayoutDashboard, Link2, Repeat, Settings, ShieldCheck, Smartphone, Sparkles, Sunrise, Users } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
 import { wellbeing, type PermissionKind } from '../../../../modules/timo-wellbeing';
 import { formatDate, toLocalDate, toLocalTime } from '../../../shared/domain/dates';
 import { useCapabilities } from '../../../shared/hooks/useUsage';
+import { switchToAccount } from '../../../shared/services/accountSwitch';
+import { accountVault, type SavedAccount } from '../../../shared/services/secureStorage';
 import { useTheme } from '../../../shared/theme/useTheme';
 import { AppText, Button } from '../../../shared/ui/controls';
 import { ListItem, Screen, Section } from '../../../shared/ui/layout';
@@ -26,13 +29,23 @@ const LINKS = [
 const FAMILY_LINKS = {
   PARENT: [['dashboard', '/dashboard', LayoutDashboard], ['family', '/family', Users]],
   CHILD: [['connect', '/connect', Link2]],
+  ADMIN: [],
 } as const;
 
 export function ProfileScreen() {
   const { t, i18n } = useTranslation('profile');
+  const { t: tAdmin } = useTranslation('admin');
   const { colors } = useTheme();
   const model = useProfile();
   const { capabilities, refresh } = useCapabilities();
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
+
+  useEffect(() => {
+    void accountVault.list().then(setSavedAccounts);
+  }, [model.user?.id]);
+
+  const otherAccounts = savedAccounts.filter((a) => a.user.id !== model.user?.id);
+  const hasAdminVault = savedAccounts.some((a) => a.user.role === 'ADMIN');
   const grantPermission = async (kind: PermissionKind) => {
     await wellbeing.requestPermission(kind);
     refresh();
@@ -44,6 +57,19 @@ export function ProfileScreen() {
   };
   return (
     <Screen testID="profile-screen" title={t('title')} subtitle={model.user?.email}>
+      {hasAdminVault && otherAccounts.length ? (
+        <Section title={tAdmin('savedAccounts')}>
+          {otherAccounts.map((acc) => (
+            <ListItem
+              key={acc.user.id}
+              leading={<ShieldCheck size={20} color={acc.user.role === 'ADMIN' ? colors.primary : colors.muted} />}
+              title={acc.user.name}
+              subtitle={`${acc.user.email} · ${acc.user.role === 'ADMIN' ? tAdmin('adminLabel') : acc.user.role}`}
+              trailing={<Button kind="secondary" label={tAdmin('switchBtn')} onPress={() => void switchToAccount(acc)} testID={`profile-switch-${acc.user.id}`} />}
+            />
+          ))}
+        </Section>
+      ) : null}
       <Section title={t('plan')}>
         {[...FAMILY_LINKS[model.user?.role ?? 'PARENT'], ...LINKS].map(([key, route, Icon]) => (
           <ListItem key={key} testID={`link-${key}`} title={t(key)} leading={<Icon size={22} color={colors.primary} />} onPress={() => router.push(route)} />

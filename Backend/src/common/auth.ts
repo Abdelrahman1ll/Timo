@@ -1,6 +1,6 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
 
-export const Role = { PARENT: 'PARENT', CHILD: 'CHILD' } as const;
+export const Role = { PARENT: 'PARENT', CHILD: 'CHILD', ADMIN: 'ADMIN' } as const;
 export type Role = (typeof Role)[keyof typeof Role];
 
 export const ROLES = 'roles';

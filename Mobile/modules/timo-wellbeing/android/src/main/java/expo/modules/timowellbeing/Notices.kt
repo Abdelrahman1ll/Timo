@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import androidx.core.app.NotificationCompat
 
@@ -30,6 +31,7 @@ object Notices {
     }
     return NotificationCompat.Builder(context, channel)
       .setSmallIcon(R.drawable.ic_timo_notice)
+      .setColor(Color.parseColor("#2563EB"))
       .setContentTitle(title)
       .setContentText(body)
       .setContentIntent(open)
