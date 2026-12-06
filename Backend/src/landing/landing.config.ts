@@ -3,7 +3,7 @@
  * ضع رابط الجيت هاب هنا، وأول ما العميل يضغط على زر الأندرويد هيبدأ التنزيل على طول.
  */
 export const ANDROID_DOWNLOAD_URL =
-  'https://github.com/YOUR_USERNAME/YOUR_REPO/releases/latest/download/app-release.apk';
+  'https://github.com/Abdelrahman1ll/Timo/releases/download/v.1.0.0/app-release.apk';
 
 /**
  * رابط تنزيل نسخة الآيفون (iOS - App Store / TestFlight / IPA) من GitHub أو المتجر.
