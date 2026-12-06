@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { hash } from 'argon2';
 import { Role } from '../../common/auth';
 import { AppLimit } from '../app-limits/entities/app-limit.entity';
 import { Application } from '../applications/entities/application.entity';
@@ -15,7 +16,7 @@ import { AdminService } from './admin.service';
 
 describe('AdminService', () => {
   const setup = async () => {
-    const users = { findOneBy: jest.fn().mockResolvedValue(null), update: jest.fn(), find: jest.fn().mockResolvedValue([]) };
+    const users = { findOne: jest.fn().mockResolvedValue(null), findOneBy: jest.fn().mockResolvedValue(null), update: jest.fn(), find: jest.fn().mockResolvedValue([]) };
     const devices = { find: jest.fn().mockResolvedValue([]), findBy: jest.fn().mockResolvedValue([]), delete: jest.fn() };
     const tasks = { find: jest.fn().mockResolvedValue([]), countBy: jest.fn().mockResolvedValue(0) };
     const focus = { find: jest.fn().mockResolvedValue([]) };
@@ -58,6 +59,21 @@ describe('AdminService', () => {
     const { subject } = await setup();
     const created = await subject.seedAdmin('admin@timo.app', 'Admin@123456', 'Timo Admin');
     expect(created.role).toBe(Role.ADMIN);
+  });
+
+  it('resets the password of an existing account to the env password and makes it admin', async () => {
+    const { subject, users } = await setup();
+    users.findOne.mockResolvedValue({ id: 'u1', email: 'admin@timo.app', role: Role.PARENT, passwordHash: await hash('old-password') });
+    const admin = await subject.seedAdmin('admin@timo.app', 'Admin@123456', 'Timo Admin');
+    expect(users.update).toHaveBeenCalledWith({ id: 'u1' }, { role: Role.ADMIN, passwordHash: expect.any(String) });
+    expect(admin).not.toHaveProperty('passwordHash');
+  });
+
+  it('leaves an admin whose password already matches untouched', async () => {
+    const { subject, users } = await setup();
+    users.findOne.mockResolvedValue({ id: 'u1', email: 'admin@timo.app', role: Role.ADMIN, passwordHash: await hash('Admin@123456') });
+    await subject.seedAdmin('admin@timo.app', 'Admin@123456', 'Timo Admin');
+    expect(users.update).not.toHaveBeenCalled();
   });
 
   it('returns overview totals and customer list', async () => {

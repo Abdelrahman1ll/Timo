@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { hash } from 'argon2';
+import { hash, verify } from 'argon2';
 import { DataSource, ILike, Not, Repository } from 'typeorm';
 import { Role } from '../../common/auth';
 import type { Env } from '../../config/env';
@@ -35,24 +35,41 @@ export class AdminService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    const email = this.config.get('ADMIN_EMAIL', { infer: true }).trim().toLowerCase();
-    const password = this.config.get('ADMIN_PASSWORD', { infer: true }).trim();
-    const name = this.config.get('ADMIN_NAME', { infer: true }).trim() || 'Timo Admin';
-    if (!email || !password) return;
+    const email = this.config.get('ADMIN_EMAIL', { infer: true }).toLowerCase();
+    const password = this.config.get('ADMIN_PASSWORD', { infer: true });
+    const name = this.config.get('ADMIN_NAME', { infer: true });
+    if (!email || !password) {
+      this.log.warn('ADMIN_EMAIL or ADMIN_PASSWORD is not set: no admin account was seeded');
+      return;
+    }
     try {
       await this.seedAdmin(email, password, name);
     } catch (error) {
-      this.log.warn(`Admin seed skipped: ${error instanceof Error ? error.message : String(error)}`);
+      // Usually the AdminRole migration has not run (DB_MIGRATIONS_RUN=false), so 'ADMIN' is not a valid role yet.
+      this.log.error(`Admin seed failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
+  /**
+   * The env is the source of truth for the admin account: an existing row with the same email
+   * (registered earlier, or seeded with an older ADMIN_PASSWORD) is made admin and gets the env password.
+   */
   async seedAdmin(email: string, password: string, name: string) {
-    const existing = await this.users.findOneBy({ email });
+    const existing = await this.users.findOne({
+      where: { email },
+      select: { id: true, email: true, name: true, role: true, createdAt: true, passwordHash: true },
+    });
     if (existing) {
-      if (existing.role !== Role.ADMIN) {
-        await this.users.update({ id: existing.id }, { role: Role.ADMIN });
+      const samePassword = !!existing.passwordHash && (await verify(existing.passwordHash, password).catch(() => false));
+      const changes: Partial<User> = {};
+      if (existing.role !== Role.ADMIN) changes.role = Role.ADMIN;
+      if (!samePassword) changes.passwordHash = await hash(password);
+      if (Object.keys(changes).length) {
+        await this.users.update({ id: existing.id }, changes);
+        this.log.log(`Updated admin account ${email} from env (${Object.keys(changes).join(', ')})`);
       }
-      return existing;
+      const { passwordHash: _hash, ...user } = existing;
+      return { ...user, role: Role.ADMIN };
     }
     const passwordHash = await hash(password);
     const created = await this.database.transaction(async (manager) => {
