@@ -51,7 +51,11 @@ class Enforcer(private val context: Context) {
     if (guardRemoval(usage, moment)) return
     if (rules == null) return overlay.hide()
     val app = usage.foreground
-    if (app == null || app in exempt) return overlay.hide()
+    if (app == null) return
+    if (app in exempt) {
+      if (app == context.packageName) overlay.hide()
+      return
+    }
 
     val focus = rules.focus
     if (focus != null && focus.endsAt > moment.now && app in focus.packages) {

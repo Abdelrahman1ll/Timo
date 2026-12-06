@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { space } from '../../../shared/theme/tokens';
 import { Button, Field, Input, Segmented } from '../../../shared/ui/controls';
 import { Notice } from '../../../shared/ui/feedback';
@@ -11,6 +11,10 @@ export function AuthScreen() {
   const { t } = useTranslation('auth');
   const { mode, role, setRole, values, errors, failure, busy, setMode, set, submit } = useAuth();
   const error = (key: 'name' | 'email' | 'password' | 'confirmPassword') => (errors[key] ? t(`errors.${key}`) : null);
+  const handleSubmit = () => {
+    Keyboard.dismiss();
+    void submit();
+  };
   return (
     <Screen testID="auth-screen" title={mode === 'signIn' ? t('welcome') : t('create')} subtitle={t('subtitle')}>
       <Segmented
@@ -59,7 +63,7 @@ export function AuthScreen() {
           secureTextEntry
           autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
           returnKeyType={mode === 'signIn' ? 'done' : 'next'}
-          onSubmitEditing={mode === 'signIn' ? submit : undefined}
+          onSubmitEditing={mode === 'signIn' ? handleSubmit : undefined}
         />
         {mode === 'signUp' ? (
           <Input
@@ -71,11 +75,11 @@ export function AuthScreen() {
             secureTextEntry
             autoComplete="new-password"
             returnKeyType="done"
-            onSubmitEditing={submit}
+            onSubmitEditing={handleSubmit}
           />
         ) : null}
+        <Button testID="auth-submit" label={mode === 'signIn' ? t('signIn') : t('signUp')} onPress={handleSubmit} loading={busy} />
         {failure ? <Notice testID="auth-failure" tone="coral" message={failure} /> : null}
-        <Button testID="auth-submit" label={mode === 'signIn' ? t('signIn') : t('signUp')} onPress={submit} loading={busy} />
         {mode === 'signIn' ? (
           <Button testID="auth-forgot" kind="plain" label={t('forgot')} onPress={() => router.push('/forgot-password')} />
         ) : null}

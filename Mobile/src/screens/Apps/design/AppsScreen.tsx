@@ -23,14 +23,56 @@ export function AppsScreen() {
   };
   const icon = (identifier: string) =>
     model.icons[identifier] ? (
-      <Image source={{ uri: `data:image/png;base64,${model.icons[identifier]}` }} style={{ width: 36, height: 36 }} />
+      <Image source={{ uri: `data:image/png;base64,${model.icons[identifier]}` }} style={{ width: 40, height: 40, borderRadius: 10 }} />
     ) : (
-      <Smartphone size={28} color={colors.muted} />
+      <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}>
+        <Smartphone size={22} color={colors.muted} />
+      </View>
+    );
+  const controlledByPkg = new Map(model.controlled.map((a) => [a.appIdentifier, a]));
+  const searching = model.search.trim().length > 0;
+  const installedSection =
+    model.platform === 'IOS' ? (
+      <Section title={t('pickIos')}>
+        <AppText tone="muted">{t('pickIosHint')}</AppText>
+        <Button label={t('pickIos')} onPress={() => void model.pickIos()} testID="pick-ios" />
+      </Section>
+    ) : (
+      <Section title={t('installed')}>
+        {!model.canList ? (
+          <Notice message={t('unavailable')} testID="apps-unavailable" />
+        ) : !model.hasAccess ? (
+          <Empty icon={Smartphone} message={t('needAccess')} />
+        ) : (
+          <>
+            {!searching ? <Input label={t('search')} value={model.search} onChangeText={model.setSearch} testID="app-search" /> : null}
+            {model.installed.slice(0, MAX_LISTED).map((a) => {
+              const existing = controlledByPkg.get(a.packageName);
+              const sub = existing ? summary({ kind: 'app', app: existing, isNew: false }) : undefined;
+              return (
+                <ListItem
+                  key={a.packageName}
+                  leading={icon(a.packageName)}
+                  title={a.label}
+                  subtitle={sub}
+                  onPress={() => (existing ? model.open({ kind: 'app', app: existing, isNew: false }) : model.openInstalled(a.packageName, a.label, a.category))}
+                />
+              );
+            })}
+          </>
+        )}
+      </Section>
     );
 
   return (
     <Screen testID="apps-screen" title={t('title')} back>
-      <Section title={t('controlled')}>
+      {model.platform !== 'IOS' && model.canList && model.hasAccess && searching ? (
+        <Input label={t('search')} value={model.search} onChangeText={model.setSearch} testID="app-search" />
+      ) : null}
+
+      {searching ? installedSection : null}
+
+      <Section title={`${t('controlled')}${model.controlled.length ? ` (${model.controlled.length})` : ''}`}>
         {model.controlled.length === 0 ? <AppText tone="muted">{t('none')}</AppText> : null}
         {model.controlled.map((app) => {
           const target: Target = { kind: 'app', app, isNew: false };
@@ -54,27 +96,7 @@ export function AppsScreen() {
         </View>
       </Section>
 
-      {model.platform === 'IOS' ? (
-        <Section title={t('pickIos')}>
-          <AppText tone="muted">{t('pickIosHint')}</AppText>
-          <Button label={t('pickIos')} onPress={() => void model.pickIos()} testID="pick-ios" />
-        </Section>
-      ) : (
-        <Section title={t('installed')}>
-          {!model.canList ? (
-            <Notice message={t('unavailable')} testID="apps-unavailable" />
-          ) : !model.hasAccess ? (
-            <Empty icon={Smartphone} message={t('needAccess')} />
-          ) : (
-            <>
-              <Input label={t('search')} value={model.search} onChangeText={model.setSearch} testID="app-search" />
-              {model.installed.slice(0, MAX_LISTED).map((a) => (
-                <ListItem key={a.packageName} leading={icon(a.packageName)} title={a.label} onPress={() => model.openInstalled(a.packageName, a.label, a.category)} />
-              ))}
-            </>
-          )}
-        </Section>
-      )}
+      {!searching ? installedSection : null}
 
       <Sheet
         visible={!!model.target}

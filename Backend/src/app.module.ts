@@ -16,6 +16,7 @@ import { FamiliesModule } from './modules/families/families.module';
 import { FocusModule } from './modules/focus/focus.module';
 import { HabitsModule } from './modules/habits/habits.module';
 import { HealthModule } from './modules/health/health.module';
+import { McpModule } from './modules/mcp/mcp.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
 import { LandingModule } from './landing/landing.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -61,6 +62,7 @@ import { DatabaseModule } from './database/database.module';
     HabitsModule,
     AnalyticsModule,
     HealthModule,
+    McpModule,
     LandingModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

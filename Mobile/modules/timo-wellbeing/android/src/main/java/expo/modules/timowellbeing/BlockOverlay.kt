@@ -23,6 +23,7 @@ class BlockOverlay(private val context: Context) {
   private var shownKey: String? = null
 
   val allowed: Boolean get() = Settings.canDrawOverlays(context)
+  val isShowing: Boolean get() = view != null
 
   fun show(block: Block) {
     if (shownKey == block.key) return
@@ -44,6 +45,7 @@ class BlockOverlay(private val context: Context) {
     windows.addView(content, params)
     view = content
     shownKey = block.key
+    sendHome()
   }
 
   fun hide() {
@@ -95,10 +97,14 @@ class BlockOverlay(private val context: Context) {
     return root
   }
 
-  private fun goHome() {
+  private fun sendHome() {
     context.startActivity(
       Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
+  }
+
+  private fun goHome() {
+    sendHome()
     hide()
   }
 }

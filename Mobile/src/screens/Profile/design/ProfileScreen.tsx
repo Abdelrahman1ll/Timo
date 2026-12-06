@@ -1,10 +1,14 @@
 import { router } from 'expo-router';
-import { AppWindow, Bell, CalendarDays, ChartColumn, LayoutDashboard, Link2, Repeat, Settings, Smartphone, Sunrise, Users } from 'lucide-react-native';
+import { AppWindow, Bell, CalendarDays, ChartColumn, LayoutDashboard, Link2, Repeat, Settings, Smartphone, Sparkles, Sunrise, Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { Platform } from 'react-native';
+import { wellbeing, type PermissionKind } from '../../../../modules/timo-wellbeing';
 import { formatDate, toLocalDate, toLocalTime } from '../../../shared/domain/dates';
+import { useCapabilities } from '../../../shared/hooks/useUsage';
 import { useTheme } from '../../../shared/theme/useTheme';
 import { AppText, Button } from '../../../shared/ui/controls';
 import { ListItem, Screen, Section } from '../../../shared/ui/layout';
+import { PermissionList } from '../../ScreenTime/PermissionList';
 import { AccountSection } from '../AccountSection';
 import { useProfile } from '../logic/useProfile';
 
@@ -16,6 +20,7 @@ const LINKS = [
   ['statistics', '/statistics', ChartColumn],
   ['notifications', '/notifications', Bell],
   ['settings', '/settings', Settings],
+  ['aiConnect', '/ai-connect', Sparkles],
 ] as const;
 
 const FAMILY_LINKS = {
@@ -27,6 +32,11 @@ export function ProfileScreen() {
   const { t, i18n } = useTranslation('profile');
   const { colors } = useTheme();
   const model = useProfile();
+  const { capabilities, refresh } = useCapabilities();
+  const grantPermission = async (kind: PermissionKind) => {
+    await wellbeing.requestPermission(kind);
+    refresh();
+  };
   const synced = (at: string | null) => {
     if (!at) return t('never');
     const date = new Date(at);
@@ -58,6 +68,15 @@ export function ProfileScreen() {
           />
         ))}
       </Section>
+      {wellbeing.isAvailable && capabilities ? (
+        <PermissionList
+          platform={Platform.OS}
+          capabilities={capabilities}
+          child={model.user?.role === 'CHILD'}
+          allowManage
+          onGrant={(kind) => void grantPermission(kind)}
+        />
+      ) : null}
       <AccountSection model={model} />
     </Screen>
   );

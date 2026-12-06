@@ -13,7 +13,7 @@ object Notices {
   const val SERVICE_ID = 7401
   const val LIVE_ID = 7402
   private const val LIVE = "timo.live"
-  private const val MONITOR = "timo.monitor"
+  private const val MONITOR = "timo.monitor.v2"
   private const val LIMITS = "timo.limits"
 
   private fun manager(context: Context) = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -28,17 +28,26 @@ object Notices {
     val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
       PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
-    val icon = context.applicationInfo.icon.takeIf { it != 0 } ?: android.R.drawable.ic_lock_idle_alarm
     return NotificationCompat.Builder(context, channel)
-      .setSmallIcon(icon)
+      .setSmallIcon(R.drawable.ic_timo_notice)
       .setContentTitle(title)
       .setContentText(body)
       .setContentIntent(open)
   }
 
   fun service(context: Context, title: String, body: String): Notification {
-    channel(context, MONITOR, title, NotificationManager.IMPORTANCE_LOW)
-    return builder(context, MONITOR, title, body).setOngoing(true).setSilent(true).build()
+    val importance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      NotificationManager.IMPORTANCE_MIN
+    } else {
+      NotificationManager.IMPORTANCE_LOW
+    }
+    channel(context, MONITOR, title, importance)
+    return builder(context, MONITOR, title, body)
+      .setOngoing(true)
+      .setSilent(true)
+      .setShowWhen(false)
+      .setPriority(NotificationCompat.PRIORITY_MIN)
+      .build()
   }
 
   /** The standing notice of a live viewing, with the button that stops it. */

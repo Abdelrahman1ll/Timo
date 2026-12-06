@@ -24,7 +24,16 @@ export class UsageTrackingService {
     await this.database.transaction(async (manager) => {
       const repo = manager.getRepository(UsageRecord);
       for (const { appIdentifier, localDate, appName, durationSec, launchCount } of records) {
-        const row = { userId, deviceId, appIdentifier, localDate, appName, durationSec, launchCount };
+        const existing = await repo.findOneBy({ deviceId, appIdentifier, localDate });
+        const row = {
+          userId,
+          deviceId,
+          appIdentifier,
+          localDate,
+          appName,
+          durationSec: Math.max(existing?.durationSec ?? 0, durationSec),
+          launchCount: Math.max(existing?.launchCount ?? 0, launchCount ?? 0),
+        };
         await upsertRow(repo, row, ['deviceId', 'appIdentifier', 'localDate']);
       }
     });

@@ -9,5 +9,6 @@ import { UsageTrackingService } from './usage-tracking.service';
   imports: [TypeOrmModule.forFeature([UsageRecord, Device])],
   controllers: [UsageTrackingController],
   providers: [UsageTrackingService],
+  exports: [UsageTrackingService],
 })
 export class UsageTrackingModule {}

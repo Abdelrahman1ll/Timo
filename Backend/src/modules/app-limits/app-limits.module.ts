@@ -11,5 +11,6 @@ import { AppLimitsService } from './app-limits.service';
   imports: [TypeOrmModule.forFeature([AppLimit, LimitException, Application, AppGroup])],
   controllers: [AppLimitsController],
   providers: [AppLimitsService],
+  exports: [AppLimitsService],
 })
 export class AppLimitsModule {}

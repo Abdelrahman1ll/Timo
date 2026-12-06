@@ -102,6 +102,26 @@ export const api = createApi({
       query: ({ from, to }) => `/usage/summary?from=${from}&to=${to}`,
       providesTags: ['Server'],
     }),
+    mcpConnection: build.query<{ token: string; endpoint: string; clientName: string | null; isEnabled: boolean; lastUsedAt: string | null }, void>({
+      query: () => '/mcp/connection',
+      providesTags: ['Server'],
+    }),
+    setMcpEnabled: build.mutation<{ isEnabled: boolean }, boolean>({
+      query: (isEnabled) => ({ url: '/mcp/connection', method: 'PATCH', body: { isEnabled } }),
+      invalidatesTags: ['Server'],
+    }),
+    disconnectMcp: build.mutation<unknown, void>({
+      query: () => ({ url: '/mcp/disconnect', method: 'POST' }),
+      invalidatesTags: ['Server'],
+    }),
+    mcpActions: build.query<{ id: string; toolName: string; summary: string; revertedAt: string | null; createdAt: string; expiresAt: string }[], void>({
+      query: () => '/mcp/actions',
+      providesTags: ['Server'],
+    }),
+    undoMcpAction: build.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/mcp/actions/${id}/undo`, method: 'POST' }),
+      invalidatesTags: ['Server'],
+    }),
 
     notifications: build.query<{ items: NotificationItem[]; unread: number }, void>({
       query: () => '/notifications?limit=50',

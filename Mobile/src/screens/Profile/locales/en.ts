@@ -11,6 +11,7 @@ export default {
   statistics: 'Statistics',
   notifications: 'Notifications',
   settings: 'Settings',
+  aiConnect: 'AI Connection',
   account: 'Account',
   name: 'Name',
   saveName: 'Save name',
