@@ -36,7 +36,7 @@ export class AdminService implements OnModuleInit {
 
   async onModuleInit() {
     const email = this.config.get('ADMIN_EMAIL', { infer: true }).trim().toLowerCase();
-    const password = this.config.get('ADMIN_PASSWORD', { infer: true });
+    const password = this.config.get('ADMIN_PASSWORD', { infer: true }).trim();
     const name = this.config.get('ADMIN_NAME', { infer: true }).trim() || 'Timo Admin';
     if (!email || !password) return;
     try {
@@ -57,7 +57,7 @@ export class AdminService implements OnModuleInit {
     const passwordHash = await hash(password);
     const created = await this.database.transaction(async (manager) => {
       const user = await insertRow(manager.getRepository(User), { email, name, role: Role.ADMIN, passwordHash });
-      await manager.getRepository(UserSettings).insert({ userId: user.id, timezone: 'UTC' });
+      await manager.getRepository(UserSettings).insert({ userId: user.id, timezone: 'UTC', theme: 'light' });
       await manager.getRepository(SyncState).insert({ userId: user.id });
       return user;
     });

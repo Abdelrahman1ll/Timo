@@ -1,9 +1,10 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
-import { Minus, Plus, type LucideIcon } from 'lucide-react-native';
+import { Eye, EyeOff, Minus, Plus, type LucideIcon } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  I18nManager,
   Platform,
   Pressable,
   StyleSheet,
@@ -180,34 +181,94 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function Input({ label, error, style, onFocus, ...rest }: TextInputProps & { label: string; error?: string | null }) {
+export function Input({ label, error, style, onFocus, secureTextEntry, ...rest }: TextInputProps & { label: string; error?: string | null }) {
   const { colors } = useTheme();
   const { i18n } = useTranslation();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const notifyFocus = useScreenFocus();
+  const [revealed, setRevealed] = useState(false);
+  const textRtl = i18n.dir() === 'rtl';
+  const layoutRtl = I18nManager.isRTL;
+  const align = textRtl ? 'right' : 'left';
+
+  if (!secureTextEntry) {
+    return (
+      <Field label={label}>
+        <TextInput
+          ref={inputRef}
+          accessibilityLabel={label}
+          placeholderTextColor={colors.muted}
+          {...rest}
+          onFocus={(e) => {
+            notifyFocus?.(inputRef.current);
+            onFocus?.(e);
+          }}
+          style={[
+            styles.input,
+            {
+              color: colors.ink,
+              backgroundColor: colors.raised,
+              borderColor: error ? colors.coral : 'transparent',
+              textAlign: align,
+            },
+            rest.multiline && styles.multiline,
+            style,
+          ]}
+        />
+        {error ? (
+          <AppText variant="caption" tone="coral" accessibilityLiveRegion="polite">
+            {error}
+          </AppText>
+        ) : null}
+      </Field>
+    );
+  }
+
+  const eyeButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      onPress={() => setRevealed((v) => !v)}
+      style={{ paddingHorizontal: space.md, justifyContent: 'center' }}
+    >
+      {revealed ? <EyeOff size={20} color={colors.muted} /> : <Eye size={20} color={colors.muted} />}
+    </Pressable>
+  );
+
   return (
     <Field label={label}>
-      <TextInput
-        ref={inputRef}
-        accessibilityLabel={label}
-        placeholderTextColor={colors.muted}
-        {...rest}
-        onFocus={(e) => {
-          notifyFocus?.(inputRef.current);
-          onFocus?.(e);
-        }}
+      <View
         style={[
-          styles.input,
+          styles.inputRow,
           {
-            color: colors.ink,
             backgroundColor: colors.raised,
             borderColor: error ? colors.coral : 'transparent',
-            textAlign: i18n.dir() === 'rtl' ? 'right' : 'left',
           },
-          rest.multiline && styles.multiline,
-          style,
         ]}
-      />
+      >
+        {!layoutRtl ? eyeButton : null}
+        <TextInput
+          ref={inputRef}
+          accessibilityLabel={label}
+          placeholderTextColor={colors.muted}
+          {...rest}
+          secureTextEntry={!revealed}
+          onFocus={(e) => {
+            notifyFocus?.(inputRef.current);
+            onFocus?.(e);
+          }}
+          style={[
+            styles.inputInner,
+            {
+              color: colors.ink,
+              textAlign: align,
+            },
+            style,
+          ]}
+        />
+        {layoutRtl ? eyeButton : null}
+      </View>
       {error ? (
         <AppText variant="caption" tone="coral" accessibilityLiveRegion="polite">
           {error}
@@ -346,6 +407,8 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', borderRadius: radius.control, padding: 4, gap: 4 },
   segment: { flex: 1, minHeight: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs },
   input: { minHeight: 48, borderRadius: radius.control, borderWidth: 1, paddingHorizontal: space.md, fontFamily: fonts.body, fontSize: 15 },
+  inputRow: { minHeight: 48, borderRadius: radius.control, borderWidth: 1, flexDirection: 'row', alignItems: 'center' },
+  inputInner: { flex: 1, minHeight: 48, paddingHorizontal: space.md, fontFamily: fonts.body, fontSize: 15 },
   multiline: { minHeight: 88, paddingTop: space.md, textAlignVertical: 'top' },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
   stepValue: { minWidth: 72, textAlign: 'center' },

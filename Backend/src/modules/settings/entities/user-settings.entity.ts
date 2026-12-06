@@ -7,7 +7,7 @@ export class UserSettings {
   @PrimaryColumn(uuid) userId!: string;
   @Column({ ...varchar(64), default: 'UTC' }) timezone!: string;
   @Column({ ...varchar(8), default: 'en' }) language!: string;
-  @Column({ ...varchar(10), default: 'system' }) theme!: string;
+  @Column({ ...varchar(10), default: 'light' }) theme!: string;
   @Column({ type: 'int', default: 1 }) weekStartsOn!: number;
   @Column({ type: 'boolean', default: true }) notificationsEnabled!: boolean;
   @Column({ type: 'boolean', default: true }) soundEnabled!: boolean;

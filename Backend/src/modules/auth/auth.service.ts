@@ -54,7 +54,7 @@ export class AuthService {
     try {
       user = await this.database.transaction(async (manager) => {
         const created = await insertRow(manager.getRepository(User), { email: dto.email, name: dto.name.trim(), role: dto.role, passwordHash });
-        await manager.getRepository(UserSettings).insert({ userId: created.id, timezone: dto.timezone ?? 'UTC' });
+        await manager.getRepository(UserSettings).insert({ userId: created.id, timezone: dto.timezone ?? 'UTC', theme: 'light' });
         await manager.getRepository(SyncState).insert({ userId: created.id });
         return created;
       });
