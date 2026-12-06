@@ -1,6 +1,7 @@
 import { Controller, Get, NotFoundException, Param, Res } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import { Public } from '../common/auth';
 import type { Response } from 'express';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -24,6 +25,7 @@ function escapeHtmlAttr(value: string): string {
 }
 
 @ApiExcludeController()
+@Public()
 @SkipThrottle()
 @Controller()
 export class LandingController {
