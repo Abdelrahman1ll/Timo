@@ -25,6 +25,7 @@
     "migration:revert": "npm run build && typeorm migration:revert -d dist/database/data-source.js"
   },
   "dependencies": {
+    "@nestjs/cli": "^12.0.15",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",
@@ -36,6 +37,8 @@
     "@nestjs/throttler": "^6.8.0",
     "@nestjs/typeorm": "^12.0.3",
     "@nestjs/websockets": "^12.6.3",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
     "argon2": "^0.45.2",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
@@ -46,16 +49,14 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.4",
-    "typeorm": "^1.1.4"
+    "typeorm": "^1.1.4",
+    "typescript": "^6.0.2"
   },
   "devDependencies": {
-    "@nestjs/cli": "^12.0.15",
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
-    "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.0.0",
     "@types/supertest": "^7.0.0",
     "jest": "^30.0.0",
     "oxlint": "^1.58.0",
@@ -67,7 +68,6 @@
     "ts-jest": "^29.4.0",
     "ts-loader": "^9.5.2",
     "ts-node": "^10.9.2",
-    "tsconfig-paths": "^4.2.0",
-    "typescript": "^6.0.2"
+    "tsconfig-paths": "^4.2.0"
   }
 }
