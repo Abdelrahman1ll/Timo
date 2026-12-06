@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { cert, deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { connect, constants } from 'node:http2';
 import type { Env } from '../../../config/env';
 
@@ -79,8 +79,10 @@ export class PushService implements OnModuleDestroy {
     private readonly jwt: JwtService,
   ) {
     const file = config.get('FIREBASE_SERVICE_ACCOUNT_FILE', { infer: true });
-    if (file) {
+    if (file && existsSync(file)) {
       this.firebase = initializeApp({ credential: cert(JSON.parse(readFileSync(file, 'utf8'))) }, 'timo');
+    } else if (file) {
+      this.logger.warn(`FCM service account file not found at "${file}": Android push messages will be recorded as failed`);
     } else {
       this.logger.warn('FCM is not configured: Android push messages will be recorded as failed');
     }
