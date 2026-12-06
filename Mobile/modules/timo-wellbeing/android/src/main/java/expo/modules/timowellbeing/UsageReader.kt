@@ -6,7 +6,7 @@ import android.content.Context
 
 data class PackageUsage(var totalMs: Long = 0, var launches: Int = 0)
 
-data class UsageSnapshot(val byPackage: Map<String, PackageUsage>, val foreground: String?)
+data class UsageSnapshot(val byPackage: Map<String, PackageUsage>, val foreground: String?, val foregroundClass: String? = null)
 
 /**
  * Foreground time rebuilt from raw usage events. The system's aggregated
@@ -19,6 +19,7 @@ class UsageReader(context: Context) {
     val until = minOf(end, now)
     val totals = HashMap<String, PackageUsage>()
     var current: String? = null
+    var currentClass: String? = null
     var since = 0L
     var pausedAt: Long? = null
     var previous: String? = null
@@ -43,6 +44,7 @@ class UsageReader(context: Context) {
       when (event.eventType) {
         RESUMED -> {
           val name = event.packageName
+          currentClass = event.className
           if (current == name) {
             pausedAt = null
           } else {
@@ -58,8 +60,9 @@ class UsageReader(context: Context) {
       }
     }
     val foreground = if (pausedAt == null) current else null
+    val foregroundClass = if (foreground != null) currentClass else null
     close(pausedAt ?: until)
-    return UsageSnapshot(totals, foreground)
+    return UsageSnapshot(totals, foreground, foregroundClass)
   }
 
   private companion object {

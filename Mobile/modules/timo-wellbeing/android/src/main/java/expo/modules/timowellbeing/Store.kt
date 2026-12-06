@@ -21,9 +21,27 @@ class Store(context: Context) {
     get() = prefs.getString("rules", null)
     set(value) = prefs.edit().putString("rules", value).apply()
 
-  /** The monitor is needed for limits the user switched on, and for any running focus session. */
+  /** Set on a child's phone: removing the app then asks for the parent's password. */
+  var guardEnabled: Boolean
+    get() = prefs.getBoolean("guard", false)
+    set(value) = prefs.edit().putBoolean("guard", value).apply()
+
+  /** Until this moment (ms) the parent has proven who they are and the removal screens are left alone. */
+  var guardUnlockedUntil: Long
+    get() = prefs.getLong("guardUnlockedUntil", 0)
+    set(value) = prefs.edit().putLong("guardUnlockedUntil", value).apply()
+
+  /** The words of the password prompt, in the user's language, as the app last sent them. */
+  var guardTexts: String?
+    get() = prefs.getString("guardTexts", null)
+    set(value) = prefs.edit().putString("guardTexts", value).apply()
+
+  fun guardText(key: String): String =
+    guardTexts?.let { runCatching { JSONObject(it).optString(key) }.getOrNull() }.orEmpty()
+
+  /** The monitor is needed for limits the user switched on, the guard, and any running focus session. */
   val wanted: Boolean
-    get() = enabled || rulesJson?.let { runCatching { Rules.parse(it) }.getOrNull() }?.focusRunning() == true
+    get() = enabled || guardEnabled || rulesJson?.let { runCatching { Rules.parse(it) }.getOrNull() }?.focusRunning() == true
 
   /** True the first time a key is seen, so each notice is shown once. */
   @Synchronized

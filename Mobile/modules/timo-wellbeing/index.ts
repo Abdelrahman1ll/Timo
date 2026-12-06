@@ -13,9 +13,23 @@ export interface Capabilities {
   exactAlarms: boolean;
   batteryUnrestricted: boolean;
   monitoring: boolean;
+  /** Android only: the app is a device administrator, which stops it being uninstalled. */
+  deviceAdmin: boolean;
+  /** Android only: removing the app asks for the parent's password. */
+  guard: boolean;
 }
 
-export type PermissionKind = 'usageAccess' | 'overlay' | 'exactAlarms' | 'batteryUnrestricted';
+export type PermissionKind = 'usageAccess' | 'overlay' | 'exactAlarms' | 'batteryUnrestricted' | 'deviceAdmin';
+
+/** The words of the password prompt shown over the screens that could remove the app. */
+export interface GuardTexts {
+  title: string;
+  body: string;
+  enter: string;
+  home: string;
+  explain: string;
+  warning: string;
+}
 
 export interface InstalledApp {
   packageName: string;
@@ -53,6 +67,8 @@ interface TimoWellbeingNative {
   setMonitoring(enabled: boolean): Promise<void>;
   drainExceptions(): Promise<GrantedException[]>;
   // Android only
+  setGuard?(enabled: boolean, texts: string): Promise<void>;
+  unlockGuard?(): Promise<void>;
   startLiveNotice?(kind: string, title: string, body: string, stop: string): Promise<void>;
   stopLiveNotice?(): Promise<void>;
   addListener?(event: LiveEvent, listener: () => void): { remove(): void };
@@ -70,6 +86,8 @@ const unsupported: Capabilities = {
   exactAlarms: false,
   batteryUnrestricted: false,
   monitoring: false,
+  deviceAdmin: false,
+  guard: false,
 };
 
 /**
@@ -92,6 +110,10 @@ export const wellbeing = {
     const subscription = native?.addListener?.(event, listener);
     return () => subscription?.remove();
   },
+  /** On a child's phone: removing the app needs the parent's password. Android only. */
+  setGuard: (enabled: boolean, texts: GuardTexts) => native?.setGuard?.(enabled, JSON.stringify(texts)) ?? Promise.resolve(),
+  /** The parent's password was right: the removal screens stay open for a few minutes. */
+  unlockGuard: () => native?.unlockGuard?.() ?? Promise.resolve(),
   getInstalledApps: () => native?.getInstalledApps?.() ?? Promise.resolve<InstalledApp[]>([]),
   getUsage: (startMs: number, endMs: number) => native?.getUsage?.(startMs, endMs) ?? Promise.resolve<AppUsage[]>([]),
   drainExceptions: () => native?.drainExceptions() ?? Promise.resolve<GrantedException[]>([]),

@@ -34,4 +34,10 @@ describe('validateEnv', () => {
     expect(secretFor('k'.repeat(32))).toBe('k'.repeat(32));
     expect(() => secretFor('short')).toThrow('JWT_ACCESS_SECRET');
   });
+
+  it('has no mail server unless one is configured', () => {
+    const env = validateEnv({ DB_DATABASE: 'timo' });
+    expect([env.SMTP_HOST, env.SMTP_PORT]).toEqual(['', 587]);
+    expect(validateEnv({ DB_DATABASE: 'timo', SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465' }).SMTP_PORT).toBe(465);
+  });
 });

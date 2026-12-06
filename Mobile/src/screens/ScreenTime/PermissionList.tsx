@@ -9,21 +9,25 @@ const ANDROID: [PermissionKind, string][] = [
   ['exactAlarms', 'exactAlarms'],
   ['batteryUnrestricted', 'battery'],
 ];
+/** Only a child's phone is protected from removal. */
+const ANDROID_CHILD: [PermissionKind, string][] = [...ANDROID, ['deviceAdmin', 'deviceAdmin']];
 const IOS: [PermissionKind, string][] = [['usageAccess', 'familyControls']];
 
 export function PermissionList({
   platform,
   capabilities,
+  child = false,
   onGrant,
 }: {
   platform: string;
   capabilities: Capabilities;
+  child?: boolean;
   onGrant: (kind: PermissionKind) => void;
 }) {
   const { t } = useTranslation('screenTime');
   return (
     <Section title={t('permissions')}>
-      {(platform === 'ios' ? IOS : ANDROID).map(([kind, key]) => (
+      {(platform === 'ios' ? IOS : child ? ANDROID_CHILD : ANDROID).map(([kind, key]) => (
         <ListItem
           key={kind}
           title={t(key)}

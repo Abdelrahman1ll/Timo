@@ -45,9 +45,11 @@ class Enforcer(private val context: Context) {
 
   private fun check() {
     val rules = rules()
-    if (rules == null || !power.isInteractive || keyguard.isKeyguardLocked) return overlay.hide()
+    if ((rules == null && !store.guardEnabled) || !power.isInteractive || keyguard.isKeyguardLocked) return overlay.hide()
     val moment = Moment.of(System.currentTimeMillis())
     val usage = reader.read(moment.startOfDay, moment.now, moment.now)
+    if (guardRemoval(usage, moment)) return
+    if (rules == null) return overlay.hide()
     val app = usage.foreground
     if (app == null || app in exempt) return overlay.hide()
 
@@ -87,6 +89,27 @@ class Enforcer(private val context: Context) {
       }
     }
     overlay.hide()
+  }
+
+  /** Covers a screen that could remove this app until the parent has typed their password. */
+  private fun guardRemoval(usage: UsageSnapshot, moment: Moment): Boolean {
+    if (!store.guardEnabled || moment.now < store.guardUnlockedUntil) return false
+    if (!Guard.isRemovalScreen(usage.foreground, usage.foregroundClass)) return false
+    if (!overlay.allowed) {
+      if (store.once("guard", moment.date)) Notices.alert(context, "guard", store.guardText("title"), store.guardText("body"))
+      return false
+    }
+    overlay.show(
+      Block(
+        key = "guard",
+        title = store.guardText("title"),
+        body = store.guardText("body"),
+        homeLabel = store.guardText("home"),
+        extraLabel = store.guardText("enter"),
+        onExtra = { Guard.openPasswordScreen(context) },
+      ),
+    )
+    return true
   }
 
   fun stop() = overlay.hide()

@@ -1,0 +1,47 @@
+appId: com.timo.app
+---
+# The screen Android opens over the removal dialogs. A child nobody supervises has no parent password to ask for.
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- tapOn:
+    id: "onboarding-skip"
+- tapOn:
+    id: "auth-mode-signUp"
+- tapOn:
+    id: "auth-role-CHILD"
+- evalScript: ${output.email = "child" + Date.now() + "@example.com"}
+- tapOn:
+    id: "auth-name"
+- inputText: "Omar"
+- hideKeyboard
+- tapOn:
+    id: "auth-email"
+- inputText: "${output.email}"
+- hideKeyboard
+- tapOn:
+    id: "auth-password"
+- inputText: "e2e-password-123"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "auth-submit"
+- tapOn:
+    id: "auth-submit"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 20000
+- openLink: "timo://uninstall-guard"
+- assertVisible:
+    id: "guard-screen"
+# Nothing typed: refused before it reaches the server.
+- tapOn:
+    id: "guard-unlock"
+- assertVisible:
+    id: "guard-failure"
+- tapOn:
+    id: "guard-forgot"
+- assertVisible:
+    id: "forgot-screen"

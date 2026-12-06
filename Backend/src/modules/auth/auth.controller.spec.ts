@@ -4,7 +4,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
 describe('AuthController', () => {
-  const service = { login: jest.fn(async () => 'ok'), logout: jest.fn(async () => 'ok'), refresh: jest.fn(async () => 'ok'), register: jest.fn(async () => 'ok'), revokeAll: jest.fn(async () => 'ok'), revokeSession: jest.fn(async () => 'ok'), sessions: jest.fn(async () => 'ok') };
+  const service = { forgotPassword: jest.fn(async () => 'ok'), resetPassword: jest.fn(async () => 'ok'), login: jest.fn(async () => 'ok'), logout: jest.fn(async () => 'ok'), refresh: jest.fn(async () => 'ok'), register: jest.fn(async () => 'ok'), revokeAll: jest.fn(async () => 'ok'), revokeSession: jest.fn(async () => 'ok'), sessions: jest.fn(async () => 'ok') };
   let controller: AuthController;
 
   beforeEach(async () => {
@@ -24,6 +24,16 @@ describe('AuthController', () => {
   it('signs in', async () => {
     await controller.login({} as never, 'agent');
     expect(service.login).toHaveBeenCalledWith({}, 'agent');
+  });
+
+  it('starts a password reset', async () => {
+    await controller.forgotPassword({ email: 'a@b.c' });
+    expect(service.forgotPassword).toHaveBeenCalledWith('a@b.c');
+  });
+
+  it('finishes a password reset', async () => {
+    await controller.resetPassword({ email: 'a@b.c', code: '123456', password: 'new-password-1' });
+    expect(service.resetPassword).toHaveBeenCalledWith('a@b.c', '123456', 'new-password-1');
   });
 
   it('refreshes a session', async () => {

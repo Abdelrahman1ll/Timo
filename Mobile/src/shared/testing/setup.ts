@@ -21,7 +21,7 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), setParams: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true), setParams: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
 jest.mock('expo-localization', () => ({

@@ -10,6 +10,7 @@ export default {
   name: 'Name',
   email: 'Email',
   password: 'Password',
+  forgot: 'Forgot password?',
   errors: {
     name: 'Enter your name.',
     email: 'Enter a valid email address.',

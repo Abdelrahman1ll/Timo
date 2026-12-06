@@ -9,15 +9,17 @@ import { DevicesModule } from '../devices/devices.module';
 import { User } from '../users/entities/user.entity';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { PasswordReset } from './entities/password-reset.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { AuthGuard } from './helpers/auth.guard';
+import { MailerService } from './helpers/mailer.service';
 import { RolesGuard } from './helpers/roles.guard';
 import { SessionVerifier } from './helpers/session-verifier.service';
 
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([RefreshToken, User, Device]),
+    TypeOrmModule.forFeature([RefreshToken, PasswordReset, User, Device]),
     DevicesModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -31,6 +33,7 @@ import { SessionVerifier } from './helpers/session-verifier.service';
   controllers: [AuthController],
   providers: [
     AuthService,
+    MailerService,
     SessionVerifier,
     // In this order: roles are checked once the caller is known.
     { provide: APP_GUARD, useClass: AuthGuard },

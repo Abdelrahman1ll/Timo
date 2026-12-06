@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { router } from 'expo-router';
 import { View } from 'react-native';
 import { space } from '../../../shared/theme/tokens';
 import { Button, Field, Input, Segmented } from '../../../shared/ui/controls';
@@ -61,6 +62,9 @@ export function AuthScreen() {
         />
         {failure ? <Notice testID="auth-failure" tone="coral" message={failure} /> : null}
         <Button testID="auth-submit" label={mode === 'signIn' ? t('signIn') : t('signUp')} onPress={submit} loading={busy} />
+        {mode === 'signIn' ? (
+          <Button testID="auth-forgot" kind="plain" label={t('forgot')} onPress={() => router.push('/forgot-password')} />
+        ) : null}
       </View>
     </Screen>
   );

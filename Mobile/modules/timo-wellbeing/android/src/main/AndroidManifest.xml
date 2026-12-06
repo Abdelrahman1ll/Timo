@@ -50,6 +50,17 @@
         android:value="Shows the child that they are sharing their screen with their parent, and lets them stop" />
     </service>
     <receiver
+      android:name=".GuardAdminReceiver"
+      android:exported="true"
+      android:permission="android.permission.BIND_DEVICE_ADMIN">
+      <meta-data
+        android:name="android.app.device_admin"
+        android:resource="@xml/timo_device_admin" />
+      <intent-filter>
+        <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+      </intent-filter>
+    </receiver>
+    <receiver
       android:name=".BootReceiver"
       android:exported="false">
       <intent-filter>

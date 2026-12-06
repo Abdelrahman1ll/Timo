@@ -27,6 +27,11 @@ export interface Env extends DatabaseEnv {
   APNS_BUNDLE_ID: string;
   APNS_PRODUCTION: string;
   LIVE_ICE_SERVERS: string;
+  SMTP_HOST: string;
+  SMTP_PORT: number;
+  SMTP_USER: string;
+  SMTP_PASSWORD: string;
+  SMTP_FROM: string;
 }
 
 function required(raw: Record<string, unknown>, key: string): string {
@@ -100,5 +105,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     APNS_BUNDLE_ID: text('APNS_BUNDLE_ID', 'com.timo.app'),
     APNS_PRODUCTION: text('APNS_PRODUCTION', 'false'),
     LIVE_ICE_SERVERS: text('LIVE_ICE_SERVERS'),
+    SMTP_HOST: text('SMTP_HOST'),
+    SMTP_PORT: positiveInt(raw, 'SMTP_PORT', 587),
+    SMTP_USER: text('SMTP_USER'),
+    SMTP_PASSWORD: text('SMTP_PASSWORD'),
+    SMTP_FROM: text('SMTP_FROM'),
   };
 }
