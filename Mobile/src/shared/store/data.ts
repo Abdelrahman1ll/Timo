@@ -6,7 +6,7 @@ import { sessionActions } from './session';
 export const defaultSettings: Settings = {
   timezone: 'UTC',
   language: 'en',
-  theme: 'system',
+  theme: 'light',
   weekStartsOn: 1,
   notificationsEnabled: true,
   soundEnabled: true,
