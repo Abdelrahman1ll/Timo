@@ -1,6 +1,6 @@
 export default {
   title: 'Live view',
-  intro: 'Your child is asked every time and sees a notice while you watch. Nothing is recorded, and nothing is sent from your phone to theirs.',
+  intro: 'The request starts automatically on your child’s phone and a notice stays visible while you watch. Nothing is recorded, and nothing is sent from your phone to theirs.',
   kinds: { SCREEN: 'View screen', CAMERA: 'View camera', MICROPHONE: 'Listen' },
   waiting: 'Waiting for your child to allow it…',
   childOffline: 'Their phone does not look connected right now. They need to open Timo within two minutes.',
@@ -9,6 +9,8 @@ export default {
   listening: 'Listening through their microphone',
   front: 'Front camera',
   back: 'Back camera',
+  audioOn: 'Turn sound on',
+  audioOff: 'Turn sound off',
   stop: 'Stop',
   failed: 'That didn’t work. Check the connection and try again.',
   ended: {

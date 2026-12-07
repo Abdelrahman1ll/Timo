@@ -25,7 +25,7 @@ export function RuleEditor({
     <>
       <Toggle testID="block-all" label={t('blockAll')} value={draft.blocked} onChange={(blocked) => setDraft({ ...draft, blocked })} />
       {!draft.blocked ? (
-        <LimitFields exceptions={false} form={draft.form} onChange={(patch) => setDraft((d) => ({ ...d, form: { ...d.form, ...patch } }))} />
+        <LimitFields form={draft.form} onChange={(patch) => setDraft((d) => ({ ...d, form: { ...d.form, ...patch } }))} />
       ) : null}
       {failure ? <Notice testID="rule-failure" tone="coral" message={failure} /> : null}
       <Button testID="rule-save" label={t('save')} loading={busy} onPress={() => onSave(draft)} />

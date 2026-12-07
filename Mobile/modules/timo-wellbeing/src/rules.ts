@@ -58,9 +58,9 @@ function parentalRules(data: SnapshotData, strings: NativeStrings): NativeRules[
     packages: [rule.appIdentifier],
     minutes: rule.blocked ? {} : budgets(rule.dailyMinutes, rule.dayOverrides),
     windows: rule.blocked ? [ALWAYS] : toWindows(rule.blockWindows),
-    allowExceptions: false,
-    exceptionMinutes: 0,
-    maxExceptionsPerDay: 0,
+    allowExceptions: !rule.blocked && !!rule.allowExceptions,
+    exceptionMinutes: rule.exceptionMinutes ?? 5,
+    maxExceptionsPerDay: rule.maxExceptionsPerDay ?? 3,
     exceptions: [],
   }));
 }

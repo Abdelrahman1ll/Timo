@@ -75,6 +75,9 @@ export function runSync(): Promise<boolean> {
     if (status !== 'signedIn') return false;
     try {
       for (const exception of await wellbeing.drainExceptions()) {
+        // Parent rules are enforced locally. Their temporary passes must stay
+        // local too: app-limit exceptions belong to a different server table.
+        if (exception.limitId.startsWith('parent:')) continue;
         const { limitId, ...rest } = exception;
         enqueue({ type: 'limit.exception', limitId, exception: rest });
       }

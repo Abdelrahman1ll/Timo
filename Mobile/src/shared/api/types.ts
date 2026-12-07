@@ -187,6 +187,10 @@ export interface ParentRule {
   dailyMinutes: number | null;
   dayOverrides: Record<string, number> | null;
   blockWindows: BlockWindow[] | null;
+  /** Optional while a device is using a server before the extension migration. */
+  allowExceptions?: boolean;
+  exceptionMinutes?: number;
+  maxExceptionsPerDay?: number;
 }
 
 export interface ControlledApp {

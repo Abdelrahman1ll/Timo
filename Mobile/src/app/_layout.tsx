@@ -15,8 +15,8 @@ import { listenForNotifications, registerForPush } from '../shared/notifications
 import { notificationsAllowed } from '../shared/notifications/scheduler';
 import { startRealtime } from '../shared/realtime/socket';
 import { registerBackgroundSync } from '../shared/services/background';
-import { switchToAccount } from '../shared/services/accountSwitch';
-import { accountVault, type SavedAccount } from '../shared/services/secureStorage';
+import { maintenanceReturn, switchToAccount } from '../shared/services/accountSwitch';
+import type { SavedAccount } from '../shared/services/secureStorage';
 import { startSyncEffects } from '../shared/services/sync';
 import { useAppSelector } from '../shared/store/hooks';
 import { restoreStore, store } from '../shared/store/store';
@@ -78,7 +78,7 @@ function Root() {
       setAdminReturn(null);
       return;
     }
-    void accountVault.list().then((accounts) => setAdminReturn(accounts.find((account) => account.user.role === 'ADMIN') ?? null));
+    void maintenanceReturn().then((account) => setAdminReturn(account?.user.role === 'ADMIN' ? account : null));
   }, [signedIn, user?.id, user?.role]);
   return (
     <ThemeProvider

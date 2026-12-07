@@ -93,7 +93,7 @@ export class RestrictionsService {
 
   async setRule(parentId: string, childId: string, dto: SetRuleDto) {
     const { id: memberId } = await this.families.childOf(parentId, childId);
-    const { appIdentifier, blocked = false, dailyMinutes = null, dayOverrides = null } = dto;
+    const { appIdentifier, blocked = false, dailyMinutes = null, dayOverrides = null, allowExceptions = false, exceptionMinutes = 5, maxExceptionsPerDay = 3 } = dto;
     const blockWindows = dto.blockWindows?.map((w) => ({ days: w.days, start: w.start, end: w.end })) ?? null;
     if (!blocked && dailyMinutes === null && !Object.keys(dayOverrides ?? {}).length && !blockWindows?.length) {
       throw new BadRequestException('A rule must block, limit the time or set blocked hours');
@@ -104,7 +104,7 @@ export class RestrictionsService {
       const kept = app ? null : await this.rules.findOneBy({ memberId, appIdentifier });
       appName = found(app?.displayName ?? kept?.appName, 'Application');
     }
-    const row = { memberId, appIdentifier, appName, blocked, dailyMinutes, dayOverrides, blockWindows };
+    const row = { memberId, appIdentifier, appName, blocked, dailyMinutes, dayOverrides, blockWindows, allowExceptions, exceptionMinutes, maxExceptionsPerDay };
     await upsertRow(this.rules, row, ['memberId', 'appIdentifier']);
     await this.sync.bump(childId);
     return this.rules.findOneByOrFail({ memberId, appIdentifier });

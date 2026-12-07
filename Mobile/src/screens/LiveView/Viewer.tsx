@@ -1,4 +1,4 @@
-import { Mic } from 'lucide-react-native';
+import { Mic, Volume2, VolumeX } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { webrtc } from '../../shared/live/peer';
@@ -12,7 +12,7 @@ import type { LiveViewModel } from './logic/useLiveView';
 export function Viewer({ model }: { model: LiveViewModel }) {
   const { t } = useTranslation('liveView');
   const { colors } = useTheme();
-  const { phase, kind, streamUrl, childOnline, facing } = model;
+  const { phase, kind, streamUrl, childOnline, facing, audioOn } = model;
   const status = phase === 'live' ? t('live') : phase === 'connecting' ? t('connecting') : t('waiting');
   const picture = kind !== 'MICROPHONE' && streamUrl;
   const { RTCView } = picture ? webrtc() : { RTCView: null };
@@ -33,6 +33,15 @@ export function Viewer({ model }: { model: LiveViewModel }) {
       ) : null}
       {kind === 'CAMERA' && phase !== 'waiting' ? (
         <Button testID="live-turn" kind="secondary" label={t(facing === 'front' ? 'back' : 'front')} onPress={() => void model.turn()} />
+      ) : null}
+      {kind !== 'MICROPHONE' && phase === 'live' ? (
+        <Button
+          testID="live-audio"
+          kind="secondary"
+          icon={audioOn ? Volume2 : VolumeX}
+          label={t(audioOn ? 'audioOff' : 'audioOn')}
+          onPress={model.toggleAudio}
+        />
       ) : null}
       <Button testID="live-end" label={t('stop')} onPress={model.stop} />
     </Card>

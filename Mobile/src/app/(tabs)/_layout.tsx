@@ -1,11 +1,10 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { ChartColumn, Hourglass, House, ListChecks, Timer, UserRound } from 'lucide-react-native';
+import { Hourglass, House, ListChecks, Timer, UserRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PermissionsPrompt } from '../../screens/ScreenTime/PermissionsPrompt';
 import { fonts } from '../../shared/theme/fonts';
 import { useTheme } from '../../shared/theme/useTheme';
-import { useAppSelector } from '../../shared/store/hooks';
 
 const TABS = [
   ['home', 'home', House],
@@ -18,7 +17,6 @@ const TABS = [
 export default function TabsLayout() {
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const child = useAppSelector((s) => s.session.user?.role === 'CHILD');
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 10);
   return (
@@ -49,16 +47,7 @@ export default function TabsLayout() {
             }}
           />
         ))}
-        {child ? (
-          <Tabs.Screen
-            name="statistics"
-            options={{
-              title: t('common:tabs.statistics'),
-              tabBarButtonTestID: 'tab-statistics',
-              tabBarIcon: ({ color, size }) => <ChartColumn color={String(color)} size={size} />,
-            }}
-          />
-        ) : null}
+        <Tabs.Screen name="statistics" options={{ tabBarItemStyle: { display: 'none' } }} />
         <Tabs.Screen name="ai-connect" options={{ tabBarItemStyle: { display: 'none' } }} />
       </Tabs>
       <PermissionsPrompt />

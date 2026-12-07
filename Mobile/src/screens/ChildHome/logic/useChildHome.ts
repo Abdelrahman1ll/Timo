@@ -34,6 +34,11 @@ export function useChildHome() {
   const used = Math.floor(usage.totalMs / 60_000);
   const phoneTime =
     allowance !== null && usage.granted ? { allowance, used, remaining: Math.max(0, allowance - used) } : null;
+  const topApps = usage.usage.slice(0, 4).map((entry) => ({
+    key: entry.packageName,
+    name: usage.apps.find((app) => app.packageName === entry.packageName)?.label ?? entry.packageName,
+    minutes: Math.round(entry.totalMs / 60_000),
+  }));
 
   let enforcement: 'ok' | 'permissions' | 'unsupported' = 'ok';
   if (rules.length) {
@@ -62,6 +67,8 @@ export function useChildHome() {
     measured: usage.granted,
     usageByPackage: usage.byPackage,
     phoneMs: usage.totalMs,
+    screenMinutes: Math.round(usage.totalMs / 60_000),
+    topApps,
     schedule: daySchedule(view, today),
     work: parentWork(view.tasks, today),
     overdue: overdueTasks(view.tasks, today),

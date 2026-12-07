@@ -87,18 +87,20 @@ export async function checkRequest() {
 }
 
 async function permitted({ kind }: LiveSession) {
-  // Screen capture is granted in Android's own dialog, which capturing opens.
-  // iOS likewise asks for the camera or microphone itself, and a refusal makes capturing fail.
-  if (kind === 'SCREEN' || Platform.OS !== 'android') return true;
+  // Screen capture itself is granted in Android's system dialog. Audio is
+  // requested up front for camera, microphone, and screen sessions.
+  if (Platform.OS !== 'android') return true;
   const permission = kind === 'CAMERA' ? PermissionsAndroid.PERMISSIONS.CAMERA : PermissionsAndroid.PERMISSIONS.RECORD_AUDIO;
   return (await PermissionsAndroid.request(permission)) === PermissionsAndroid.RESULTS.GRANTED;
 }
 
 function capture({ kind, facing: side }: LiveSession): Promise<MediaStream> {
   const { mediaDevices } = webrtc();
-  if (kind === 'SCREEN') return mediaDevices.getDisplayMedia({}) as Promise<MediaStream>;
+  // react-native-webrtc accepts audio here on Android although its current
+  // Constraints declaration has not caught up with the native implementation.
+  if (kind === 'SCREEN') return mediaDevices.getDisplayMedia({ audio: true } as never) as Promise<MediaStream>;
   const video = kind === 'CAMERA' ? { facingMode: facingMode(side), width: 640, height: 480, frameRate: 24 } : false;
-  return mediaDevices.getUserMedia({ audio: kind === 'MICROPHONE', video }) as Promise<MediaStream>;
+  return mediaDevices.getUserMedia({ audio: true, video }) as Promise<MediaStream>;
 }
 
 function follow(update: LiveUpdate) {

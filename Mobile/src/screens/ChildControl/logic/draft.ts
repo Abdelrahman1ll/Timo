@@ -16,7 +16,7 @@ export function toDraft(rule: ParentRule | null): RuleDraft {
 export function toRule(appIdentifier: string, { blocked, form }: RuleDraft) {
   if (!blocked && !hasRule(form)) return null;
   const { dailyMinutes, dayOverrides, blockWindows } = toRules(form);
-  return { appIdentifier, blocked, dailyMinutes, dayOverrides, blockWindows };
+  return { appIdentifier, blocked, dailyMinutes, dayOverrides, blockWindows, allowExceptions: !blocked && form.allowExceptions, exceptionMinutes: form.exceptionMinutes, maxExceptionsPerDay: form.maxExceptionsPerDay };
 }
 
 /** Switches the block on or off while keeping the rest; null when nothing would remain. */
@@ -26,6 +26,9 @@ export function toggled(appIdentifier: string, rule: ParentRule | null) {
     dailyMinutes: rule?.dailyMinutes ?? null,
     dayOverrides: rule?.dayOverrides ?? null,
     blockWindows: rule?.blockWindows ?? null,
+    allowExceptions: rule?.allowExceptions ?? false,
+    exceptionMinutes: rule?.exceptionMinutes ?? 5,
+    maxExceptionsPerDay: rule?.maxExceptionsPerDay ?? 3,
   };
   if (!blocked && rest.dailyMinutes === null && !rest.dayOverrides && !rest.blockWindows?.length) return null;
   return { appIdentifier, blocked, ...rest };

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { api } from '../../../shared/api/api';
-import { switchToAccount } from '../../../shared/services/accountSwitch';
+import { enterMaintenance, switchToAccount } from '../../../shared/services/accountSwitch';
 import { deviceInfo } from '../../../shared/services/device';
 import { accountVault, tokenStore, type SavedAccount } from '../../../shared/services/secureStorage';
 import { useAppDispatch, useAppSelector } from '../../../shared/store/hooks';
@@ -67,16 +67,15 @@ export function AdminScreen() {
 
   const handleMaintenance = async (customerId: string) => {
     const tokens = await tokenStore.get();
-    if (user && tokens) {
-      await accountVault.upsert({ user, deviceId: null, ...tokens });
-    }
+    if (!user || !tokens) return;
+    await accountVault.upsert({ user, deviceId: null, ...tokens });
     const session = await impersonate(customerId).unwrap();
-    await switchToAccount({
+    await enterMaintenance({
       user: session.user,
       deviceId: session.deviceId,
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
-    });
+    }, { user, deviceId: null, ...tokens });
   };
 
   const handleAddAccount = async () => {

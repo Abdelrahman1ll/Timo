@@ -11,4 +11,7 @@ export class SetRuleDto {
   @IsOptional() @IsDayOverrides() dayOverrides?: Record<string, number> | null;
   @IsOptional() @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => BlockWindowDto)
   blockWindows?: BlockWindowDto[] | null;
+  @IsOptional() @IsBoolean() allowExceptions?: boolean;
+  @IsOptional() @IsInt() @Min(1) @Max(60) exceptionMinutes?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(20) maxExceptionsPerDay?: number;
 }

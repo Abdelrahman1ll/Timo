@@ -24,6 +24,10 @@ export class ParentalRule {
   @Column({ type: 'json', nullable: true }) dayOverrides!: Record<string, number> | null;
   /** Hours in which use is not allowed. */
   @Column({ type: 'json', nullable: true }) blockWindows!: BlockWindow[] | null;
+  /** The parent may let the child ask for a small temporary extension once blocked. */
+  @Column({ type: 'boolean', default: false }) allowExceptions!: boolean;
+  @Column({ type: 'int', default: 5 }) exceptionMinutes!: number;
+  @Column({ type: 'int', default: 3 }) maxExceptionsPerDay!: number;
   @Created() createdAt!: Date;
   @Updated() updatedAt!: Date;
 
