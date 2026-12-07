@@ -35,6 +35,10 @@ export function useApps() {
   });
 
   const controlled = view.applications.filter((a) => a.platform === platform);
+  // These rules belong to the parent. They are intentionally separate from a
+  // child's personal limits and cannot be edited or removed from this screen.
+  const parentRules = (view.restrictions ?? []).filter((rule) => rule.appIdentifier !== '*');
+  const isParentManaged = (identifier: string) => parentRules.some((rule) => rule.appIdentifier === identifier);
   const known = new Set(controlled.map((a) => a.appIdentifier));
   const query = search.trim().toLowerCase();
 
@@ -70,10 +74,14 @@ export function useApps() {
     hasAccess: device.granted,
     search,
     setSearch,
-    controlled,
+    controlled: controlled.filter((app) => !isParentManaged(app.appIdentifier)),
+    parentRules,
+    isParentManaged,
     groups: view.groups,
     installed: device.apps
-      .filter((a) => !known.has(a.packageName) && (!query || a.label.toLowerCase().includes(query)))
+      // Parent-managed apps have their own locked section. They must never be
+      // presented as unselected apps that the child could configure.
+      .filter((a) => !known.has(a.packageName) && !isParentManaged(a.packageName) && (!query || a.label.toLowerCase().includes(query)))
       .sort((a, b) => a.label.localeCompare(b.label)),
     icons: Object.fromEntries(device.apps.map((a) => [a.packageName, a.icon])),
     target,
@@ -90,8 +98,12 @@ export function useApps() {
       const app = draft(`ios:selection:${selection.selectionId}`, t('pickIosName', { count: controlled.length + 1 }), null);
       setTarget({ kind: 'app', app, isNew: true });
     },
-    save,
+    save: (next: Target, form: LimitForm | null, members: string[]) => {
+      if (next.kind === 'app' && isParentManaged(next.app.appIdentifier)) return;
+      save(next, form, members);
+    },
     remove: (current: Target) => {
+      if (current.kind === 'app' && isParentManaged(current.app.appIdentifier)) return;
       commit(current.kind === 'app' ? { type: 'app.delete', id: current.app.id } : { type: 'group.delete', id: current.group.id });
       setTarget(null);
     },

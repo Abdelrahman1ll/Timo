@@ -13,6 +13,12 @@ export interface Target {
   rule: ParentRule | null;
 }
 
+export type SourceFilter = 'all' | 'system' | 'downloaded';
+export type RuleFilter = 'all' | 'blocked' | 'limited' | 'unmanaged';
+
+const hasLimit = (rule: ParentRule | null) =>
+  !!rule && (rule.dailyMinutes !== null || !!Object.keys(rule.dayOverrides ?? {}).length || !!rule.blockWindows?.length);
+
 export function useChildControl() {
   const { t } = useTranslation('childControl');
   const { id: childId = '' } = useLocalSearchParams<{ id?: string }>();
@@ -21,6 +27,8 @@ export function useChildControl() {
   const [setRule, saving] = api.useSetParentRuleMutation();
   const [removeRule] = api.useRemoveParentRuleMutation();
   const [search, setSearch] = useState('');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
+  const [ruleFilter, setRuleFilter] = useState<RuleFilter>('all');
   const [target, setTarget] = useState<Target | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const { today } = useNow();
@@ -47,10 +55,22 @@ export function useChildControl() {
   return {
     data,
     offline: query.isError,
-    apps: (data?.apps ?? []).filter((app) => app.displayName.toLowerCase().includes(wanted)),
+    apps: (data?.apps ?? []).filter((app) => {
+      if (!app.displayName.toLowerCase().includes(wanted)) return false;
+      if (sourceFilter === 'system' && !app.isSystem) return false;
+      if (sourceFilter === 'downloaded' && !!app.isSystem) return false;
+      if (ruleFilter === 'blocked' && !app.rule?.blocked) return false;
+      if (ruleFilter === 'limited' && !hasLimit(app.rule)) return false;
+      if (ruleFilter === 'unmanaged' && app.rule) return false;
+      return true;
+    }),
     today,
     search,
     setSearch,
+    sourceFilter,
+    setSourceFilter,
+    ruleFilter,
+    setRuleFilter,
     target,
     open: (next: Target) => {
       setFailure(null);

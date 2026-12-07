@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Not, Repository } from 'typeorm';
 import type { AuthUser } from '../../common/auth';
 import { found } from '../../common/ownership';
 import { todayIn } from '../../common/time';
@@ -35,13 +35,21 @@ export class RestrictionsService {
     const memberId = member.id;
     // One row per app, however often the device lists it.
     const rows = [...new Map(apps.map((app) => [app.appIdentifier, app])).values()].map(
-      ({ appIdentifier, displayName, category }) => ({ memberId, appIdentifier, displayName, category: category ?? null }),
+      ({ appIdentifier, displayName, category, isSystem }) => ({ memberId, appIdentifier, displayName, category: category ?? null, isSystem: !!isSystem }),
     );
     await this.database.transaction(async (manager) => {
       const repo = manager.getRepository(ChildApp);
       await repo.delete({ memberId });
       if (rows.length) await repo.insert(rows);
     });
+    // A removed application cannot be limited or blocked. Delete its parent
+    // rule as soon as the child's connected phone reports the new app list;
+    // the next snapshot then removes it from both the parent and child views.
+    const identifiers = rows.map((row) => row.appIdentifier);
+    const stale = identifiers.length
+      ? await this.rules.delete({ memberId, appIdentifier: Not(In([...identifiers, WHOLE_PHONE])) })
+      : await this.rules.delete({ memberId, appIdentifier: Not(WHOLE_PHONE) });
+    if (stale?.affected) await this.sync.bump(child.id, child.deviceId);
     return { accepted: rows.length };
   }
 
@@ -57,15 +65,9 @@ export class RestrictionsService {
     ]);
     const used = new Map(records.map((record) => [record.appIdentifier, record]));
     const ruleFor = new Map(rules.map((rule) => [rule.appIdentifier, rule]));
-    // An app with a rule stays listed after it is uninstalled, so the rule can still be removed.
-    const listed = new Map<string, { appIdentifier: string; displayName: string; category: string | null }>(
+    const listed = new Map<string, { appIdentifier: string; displayName: string; category: string | null; isSystem: boolean }>(
       apps.map((app) => [app.appIdentifier, app]),
     );
-    for (const rule of rules) {
-      if (rule.appIdentifier !== WHOLE_PHONE && !listed.has(rule.appIdentifier)) {
-        listed.set(rule.appIdentifier, { appIdentifier: rule.appIdentifier, displayName: rule.appName, category: null });
-      }
-    }
     const capabilities = device?.capabilities ?? null;
     return {
       childName: member.child!.name,
@@ -76,10 +78,11 @@ export class RestrictionsService {
       totalSec: records.reduce((sum, record) => sum + record.durationSec, 0),
       phoneRule: ruleFor.get(WHOLE_PHONE) ?? null,
       apps: [...listed.values()]
-        .map(({ appIdentifier, displayName, category }) => ({
+        .map(({ appIdentifier, displayName, category, isSystem }) => ({
           appIdentifier,
           displayName,
           category,
+          isSystem,
           usedSec: used.get(appIdentifier)?.durationSec ?? 0,
           launches: used.get(appIdentifier)?.launchCount ?? 0,
           rule: ruleFor.get(appIdentifier) ?? null,

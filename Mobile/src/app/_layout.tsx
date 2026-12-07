@@ -2,6 +2,8 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Provider } from 'react-redux';
 import { useProtection } from '../screens/UninstallGuard/logic/useProtection';
 import { useFocusWatcher } from '../screens/Focus/logic/useFocusWatcher';
@@ -13,6 +15,8 @@ import { listenForNotifications, registerForPush } from '../shared/notifications
 import { notificationsAllowed } from '../shared/notifications/scheduler';
 import { startRealtime } from '../shared/realtime/socket';
 import { registerBackgroundSync } from '../shared/services/background';
+import { switchToAccount } from '../shared/services/accountSwitch';
+import { accountVault, type SavedAccount } from '../shared/services/secureStorage';
 import { startSyncEffects } from '../shared/services/sync';
 import { useAppSelector } from '../shared/store/hooks';
 import { restoreStore, store } from '../shared/store/store';
@@ -31,9 +35,12 @@ export default function RootLayout() {
 }
 
 function Root() {
+  const { t } = useTranslation('common');
   const [restored, setRestored] = useState(false);
   const [fontsLoaded, fontError] = useAppFonts();
   const status = useAppSelector((s) => s.session.status);
+  const user = useAppSelector((s) => s.session.user);
+  const [adminReturn, setAdminReturn] = useState<SavedAccount | null>(null);
   const { scheme, colors } = useTheme();
   useFocusWatcher();
   useProtection();
@@ -59,13 +66,20 @@ function Root() {
   // Push tokens change over time, so a restored session registers again on each launch.
   const resumed = restored && status === 'signedIn';
   useEffect(() => {
-    if (resumed) void notificationsAllowed(false).then((ok) => ok && registerForPush());
+    if (resumed) void notificationsAllowed(true).then((ok) => ok && registerForPush());
   }, [resumed]);
 
   const ready = restored && status !== 'loading' && (fontsLoaded || !!fontError);
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const signedIn = status === 'signedIn';
+  useEffect(() => {
+    if (!signedIn || user?.role === 'ADMIN') {
+      setAdminReturn(null);
+      return;
+    }
+    void accountVault.list().then((accounts) => setAdminReturn(accounts.find((account) => account.user.role === 'ADMIN') ?? null));
+  }, [signedIn, user?.id, user?.role]);
   return (
     <ThemeProvider
       value={{ ...base, colors: { ...base.colors, background: colors.background, card: colors.surface, primary: colors.primary } }}
@@ -102,6 +116,17 @@ function Root() {
             </Stack.Protected>
           </Stack>
           {signedIn ? <LiveShareOverlay /> : null}
+          {adminReturn ? (
+            <View style={{ position: 'absolute', top: 52, left: 16, right: 16, zIndex: 1000, alignItems: 'center' }} pointerEvents="box-none">
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void switchToAccount(adminReturn)}
+                style={{ backgroundColor: colors.primary, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '700' }}>{t('returnToAdmin')}</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </>
       ) : null}
       <LaunchLoader ready={ready} />

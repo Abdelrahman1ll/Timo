@@ -90,6 +90,13 @@ export class NotificationsService {
     return { users: recipients.length, pushed };
   }
 
+  /** A targeted message sent by an authenticated administrator. */
+  async messageUser(userId: string, title: string, body: string) {
+    const { id } = await insertRow(this.notifications, { userId, type: 'ANNOUNCEMENT', title, body });
+    const pushed = await this.pushToUser(userId, { title, body, data: { type: 'ANNOUNCEMENT' } }, { notificationId: id });
+    return { pushed };
+  }
+
   /** A wordless hint to the open apps that something changed; nothing is pushed to closed ones. */
   nudge(userId: string, data: Record<string, string>) {
     return this.realtime.send(userId, { data });

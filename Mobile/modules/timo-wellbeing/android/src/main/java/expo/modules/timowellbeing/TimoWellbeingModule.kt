@@ -40,6 +40,7 @@ class TimoWellbeingModule : Module() {
         "deviceAdmin" to Permissions.deviceAdmin(context),
         "guard" to Store(context).guardEnabled,
         "monitoring" to Store(context).enabled,
+        "monitoringConfigured" to Store(context).monitoringConfigured,
       )
     }
 
@@ -55,6 +56,16 @@ class TimoWellbeingModule : Module() {
     }
 
     AsyncFunction("setMonitoring") { enabled: Boolean ->
+      Store(context).let { store ->
+        store.enabled = enabled
+        store.monitoringConfigured = true
+      }
+      MonitorService.reconcile(context)
+    }
+
+    // Used for sign-out cleanup; it must not count as the user's choice for
+    // the default-on protection switch.
+    AsyncFunction("setMonitoringSilently") { enabled: Boolean ->
       Store(context).enabled = enabled
       MonitorService.reconcile(context)
     }

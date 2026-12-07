@@ -55,7 +55,9 @@ export function AppsScreen() {
                   leading={icon(a.packageName)}
                   title={a.label}
                   subtitle={sub}
-                  onPress={() => (existing ? model.open({ kind: 'app', app: existing, isNew: false }) : model.openInstalled(a.packageName, a.label, a.category))}
+                  onPress={() => {
+                    existing ? model.open({ kind: 'app', app: existing, isNew: false }) : model.openInstalled(a.packageName, a.label, a.category);
+                  }}
                 />
               );
             })}
@@ -76,9 +78,17 @@ export function AppsScreen() {
         {model.controlled.length === 0 ? <AppText tone="muted">{t('none')}</AppText> : null}
         {model.controlled.map((app) => {
           const target: Target = { kind: 'app', app, isNew: false };
-          return <ListItem key={app.id} testID={`app-${app.displayName}`} leading={icon(app.appIdentifier)} title={app.displayName} subtitle={summary(target)} onPress={() => model.open(target)} />;
+          const protectedByParent = model.isParentManaged(app.appIdentifier);
+          return <ListItem key={app.id} testID={`app-${app.displayName}`} leading={icon(app.appIdentifier)} title={app.displayName} subtitle={protectedByParent ? t('parentManaged') : summary(target)} onPress={() => !protectedByParent && model.open(target)} />;
         })}
       </Section>
+
+      {model.parentRules.length ? (
+        <Section title={t('parentControls')}>
+          {model.parentRules
+            .map((rule) => <ListItem key={rule.id} title={rule.appName} subtitle={t('parentManaged')} />)}
+        </Section>
+      ) : null}
 
       <Section title={t('groups')} action={<Button kind="plain" label={t('newGroup')} onPress={() => model.newGroup()} testID="new-group" />}>
         {model.groups.map((group) => {

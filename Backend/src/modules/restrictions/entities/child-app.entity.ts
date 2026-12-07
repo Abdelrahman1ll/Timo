@@ -11,6 +11,8 @@ export class ChildApp {
   @Column(varchar(255)) appIdentifier!: string;
   @Column({ type: 'text' }) displayName!: string;
   @Column({ type: 'text', nullable: true }) category!: string | null;
+  /** Reported by Android from ApplicationInfo flags, never inferred from a name. */
+  @Column({ default: false }) isSystem!: boolean;
   @Updated() updatedAt!: Date;
 
   @ManyToOne(() => FamilyMember, { onDelete: 'CASCADE', nullable: false })

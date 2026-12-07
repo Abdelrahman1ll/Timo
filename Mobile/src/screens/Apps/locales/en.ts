@@ -1,5 +1,7 @@
 export default {
   title: 'Apps and limits',
+  parentControls: 'Set by your parent',
+  parentManaged: 'Set by your parent — you can view it in Screen time but cannot change it.',
   search: 'Search apps',
   controlled: 'Controlled apps',
   installed: 'Installed on this phone',

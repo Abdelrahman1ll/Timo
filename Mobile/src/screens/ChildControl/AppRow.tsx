@@ -11,6 +11,7 @@ export function AppRow({ app, today, onOpen, onToggle }: { app: ControlledApp; t
   const { rule } = app;
   const used = Math.round(app.usedSec / 60);
   const parts = [t('used', { time: time(used) })];
+  parts.unshift(t(app.isSystem ? 'systemApp' : 'downloadedApp'));
   if (rule?.blocked) parts.unshift(t('blocked'));
   else if (rule) {
     const allowance = allowanceFor(rule, today);

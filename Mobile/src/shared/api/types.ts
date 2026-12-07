@@ -193,6 +193,8 @@ export interface ControlledApp {
   appIdentifier: string;
   displayName: string;
   category: string | null;
+  /** Older servers do not return it; those apps are shown as downloaded until their next device report. */
+  isSystem?: boolean;
   usedSec: number;
   launches: number;
   rule: ParentRule | null;

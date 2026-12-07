@@ -20,26 +20,19 @@ object Guard {
   /** Shown to the user instead of the system screen: how long the parent has once the password is right. */
   const val UNLOCK_MINUTES = 5
 
-  private val INSTALLERS = setOf(
-    "com.google.android.packageinstaller",
-    "com.android.packageinstaller",
-    "com.samsung.android.packageinstaller",
-    "com.miui.packageinstaller",
-  )
-
   fun component(context: Context) = ComponentName(context, GuardAdminReceiver::class.java)
 
   fun adminActive(context: Context): Boolean =
     (context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).isAdminActive(component(context))
 
-  /** The screens where this app could be removed: an uninstall dialog, or the list of device administrators. */
+  /**
+   * Only device-administrator settings can remove Timo's protection. Android
+   * does not reveal the target package on installer screens, so monitoring them
+   * would also block removal of unrelated apps.
+   */
   fun isRemovalScreen(packageName: String?, className: String?): Boolean {
     if (packageName == null || className == null) return false
-    return when {
-      packageName in INSTALLERS -> className.contains("Uninstall", ignoreCase = true)
-      packageName.contains("settings", ignoreCase = true) -> className.contains("DeviceAdmin", ignoreCase = true)
-      else -> false
-    }
+    return packageName.contains("settings", ignoreCase = true) && className.contains("DeviceAdmin", ignoreCase = true)
   }
 
   /** Brings this app forward on the screen where the parent types the password. */

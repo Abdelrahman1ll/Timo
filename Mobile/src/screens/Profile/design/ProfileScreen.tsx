@@ -71,7 +71,7 @@ export function ProfileScreen() {
         </Section>
       ) : null}
       <Section title={t('plan')}>
-        {[...FAMILY_LINKS[model.user?.role ?? 'PARENT'], ...LINKS].map(([key, route, Icon]) => (
+        {[...FAMILY_LINKS[model.user?.role ?? 'PARENT'], ...LINKS.filter(([key]) => model.user?.role !== 'CHILD' || key !== 'aiConnect')].map(([key, route, Icon]) => (
           <ListItem key={key} testID={`link-${key}`} title={t(key)} leading={<Icon size={22} color={colors.primary} />} onPress={() => router.push(route)} />
         ))}
       </Section>

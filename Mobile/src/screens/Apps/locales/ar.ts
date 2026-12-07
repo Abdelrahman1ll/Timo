@@ -2,6 +2,8 @@ import type en from './en';
 
 const ar: typeof en = {
   title: 'التطبيقات والحدود',
+  parentControls: 'حدده ولي أمرك',
+  parentManaged: 'حدده ولي أمرك — يمكنك رؤيته في وقت الشاشة، لكن لا يمكنك تعديله أو إلغاؤه.',
   search: 'ابحث في التطبيقات',
   controlled: 'التطبيقات المُدارة',
   installed: 'المثبتة على هذا الهاتف',

@@ -13,6 +13,8 @@ export interface Capabilities {
   exactAlarms: boolean;
   batteryUnrestricted: boolean;
   monitoring: boolean;
+  /** Whether the person has explicitly changed the default protection switch. */
+  monitoringConfigured?: boolean;
   /** Android only: the app is a device administrator, which stops it being uninstalled. */
   deviceAdmin: boolean;
   /** Android only: removing the app asks for the parent's password. */
@@ -35,6 +37,7 @@ export interface InstalledApp {
   packageName: string;
   label: string;
   category: string | null;
+  isSystem: boolean;
   icon: string | null;
 }
 
@@ -65,6 +68,7 @@ interface TimoWellbeingNative {
   requestPermission(kind: PermissionKind): Promise<void>;
   setRules(json: string): Promise<void>;
   setMonitoring(enabled: boolean): Promise<void>;
+  setMonitoringSilently?(enabled: boolean): Promise<void>;
   drainExceptions(): Promise<GrantedException[]>;
   // Android only
   setGuard?(enabled: boolean, texts: string): Promise<void>;
@@ -102,6 +106,7 @@ export const wellbeing = {
   requestPermission: (kind: PermissionKind) => native?.requestPermission(kind) ?? Promise.resolve(),
   setRules: (rules: NativeRules) => native?.setRules(JSON.stringify(rules)) ?? Promise.resolve(),
   setMonitoring: (enabled: boolean) => native?.setMonitoring(enabled) ?? Promise.resolve(),
+  setMonitoringSilently: (enabled: boolean) => native?.setMonitoringSilently?.(enabled) ?? Promise.resolve(),
   /** The standing notification of a live viewing; its button raises `onLiveStop`. */
   startLiveNotice: (kind: string, title: string, body: string, stop: string) =>
     native?.startLiveNotice?.(kind, title, body, stop) ?? Promise.resolve(),

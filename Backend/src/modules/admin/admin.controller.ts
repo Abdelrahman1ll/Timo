@@ -1,6 +1,7 @@
-import { Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Role, Roles } from '../../common/auth';
+import { CurrentUser, Role, Roles, type AuthUser } from '../../common/auth';
+import { MessageUserDto } from './dto/message-user.dto';
 import { AdminService } from './admin.service';
 
 @ApiTags('admin')
@@ -23,6 +24,17 @@ export class AdminController {
   @Post('users/:id/impersonate')
   impersonate(@Param('id', ParseUUIDPipe) id: string) {
     return this.admin.impersonate(id);
+  }
+
+  @Post('users/:id/message')
+  message(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MessageUserDto) {
+    return this.admin.messageUser(id, dto);
+  }
+
+  @Delete('users/:id')
+  @HttpCode(204)
+  removeUser(@CurrentUser() current: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.removeUser(current.id, id);
   }
 
   @Delete('users/:id/devices/:deviceId')

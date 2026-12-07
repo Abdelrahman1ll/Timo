@@ -55,7 +55,10 @@ object Permissions {
       }
       else -> throw IllegalArgumentException("Unknown permission: $kind")
     }
-    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    // This is invoked while Timo is in the foreground. Huawei's settings app
+    // immediately closes DeviceAdminAdd when it is launched as a separate new
+    // task, so keep it in the caller's task. (The React context is an Activity.)
+    context.startActivity(intent)
   }
 }
 
@@ -73,6 +76,7 @@ object InstalledApps {
           "packageName" to info.activityInfo.packageName,
           "label" to info.loadLabel(manager).toString(),
           "category" to category(info.activityInfo.applicationInfo),
+          "isSystem" to isSystem(info.activityInfo.applicationInfo),
           "icon" to runCatching { encode(info.loadIcon(manager)) }.getOrNull(),
         )
       }
@@ -88,6 +92,10 @@ object InstalledApps {
       else -> null
     }
   }
+
+  /** Built into the device image (including a system app updated from a store). */
+  private fun isSystem(info: ApplicationInfo): Boolean =
+    info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
 
   private fun encode(drawable: Drawable): String {
     val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)

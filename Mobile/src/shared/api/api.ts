@@ -153,6 +153,13 @@ export const api = createApi({
       query: ({ userId, deviceId }) => ({ url: `/admin/users/${userId}/devices/${deviceId}`, method: 'DELETE' }),
       invalidatesTags: ['Server'],
     }),
+    adminMessageUser: build.mutation<{ pushed: number }, { userId: string; title: string; body: string }>({
+      query: ({ userId, ...body }) => ({ url: `/admin/users/${userId}/message`, method: 'POST', body }),
+    }),
+    adminRemoveUser: build.mutation<{ ok: boolean }, string>({
+      query: (userId) => ({ url: `/admin/users/${userId}`, method: 'DELETE' }),
+      invalidatesTags: ['Server'],
+    }),
 
     notifications: build.query<{ items: NotificationItem[]; unread: number }, void>({
       query: () => '/notifications?limit=50',

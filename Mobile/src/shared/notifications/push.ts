@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { api } from '../api/api';
 import { liveNudge } from '../live/watch';
+import { checkRequest } from '../live/childShare';
 import { applyLocally, runSync } from '../services/sync';
 import { dataActions, selectView } from '../store/data';
 import { restoreStore, store } from '../store/store';
@@ -20,6 +21,9 @@ TaskManager.defineTask(PUSH_TASK, async () => {
   await runSync();
   // No screen is mounted to react to the new data, so alarms and rules are applied here.
   await applyLocally();
+  // A live request is not part of the normal sync snapshot. Check it here as
+  // well, so a child who has backgrounded Timo still receives the request.
+  await checkRequest();
 });
 
 /**

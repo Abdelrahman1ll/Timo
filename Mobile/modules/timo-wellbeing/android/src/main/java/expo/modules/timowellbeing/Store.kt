@@ -17,6 +17,11 @@ class Store(context: Context) {
     get() = prefs.getBoolean("enabled", false)
     set(value) = prefs.edit().putBoolean("enabled", value).apply()
 
+  /** False only before the user has made a choice; new installs start protected. */
+  var monitoringConfigured: Boolean
+    get() = prefs.getBoolean("monitoringConfigured", false)
+    set(value) = prefs.edit().putBoolean("monitoringConfigured", value).apply()
+
   var rulesJson: String?
     get() = prefs.getString("rules", null)
     set(value) = prefs.edit().putString("rules", value).apply()

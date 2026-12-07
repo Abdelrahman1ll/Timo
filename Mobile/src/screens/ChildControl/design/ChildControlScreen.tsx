@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { formatDate, splitMinutes, toLocalDate, toLocalTime } from '../../../shared/domain/dates';
-import { AppText, Button, Input } from '../../../shared/ui/controls';
+import { AppText, Button, Input, Segmented } from '../../../shared/ui/controls';
 import { Notice, Sheet } from '../../../shared/ui/feedback';
 import { Card, Screen, Section } from '../../../shared/ui/layout';
 import { AppRow } from '../AppRow';
@@ -44,6 +44,24 @@ export function ChildControlScreen() {
           </Card>
           <Section title={t('apps')}>
             {data.apps.length ? <Input testID="app-search" label={t('search')} value={model.search} onChangeText={model.setSearch} /> : <AppText tone="muted">{t('noApps')}</AppText>}
+            {data.apps.length ? (
+              <>
+                <AppText variant="label" tone="muted">{t('sourceFilter')}</AppText>
+                <Segmented
+                  testID="source-filter"
+                  value={model.sourceFilter}
+                  onChange={(value) => model.setSourceFilter(value as typeof model.sourceFilter)}
+                  options={(['all', 'system', 'downloaded'] as const).map((value) => ({ value, label: t(`source.${value}`) }))}
+                />
+                <AppText variant="label" tone="muted">{t('ruleFilter')}</AppText>
+                <Segmented
+                  testID="rule-filter"
+                  value={model.ruleFilter}
+                  onChange={(value) => model.setRuleFilter(value as typeof model.ruleFilter)}
+                  options={(['all', 'blocked', 'limited', 'unmanaged'] as const).map((value) => ({ value, label: t(`rule.${value}`) }))}
+                />
+              </>
+            ) : null}
             {model.apps.map((app) => (
               <AppRow
                 key={app.appIdentifier}

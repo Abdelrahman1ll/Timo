@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { hash, verify } from 'argon2';
@@ -15,6 +15,8 @@ import { UserSettings } from '../settings/entities/user-settings.entity';
 import { SyncState } from '../sync/entities/sync-state.entity';
 import { Task } from '../tasks/entities/task.entity';
 import { UsageRecord } from '../usage-tracking/entities/usage-record.entity';
+import { NotificationsService } from '../notifications/notifications.service';
+import type { MessageUserDto } from './dto/message-user.dto';
 import { User } from '../users/entities/user.entity';
 
 @Injectable()
@@ -32,6 +34,7 @@ export class AdminService implements OnModuleInit {
     @InjectRepository(UsageRecord) private readonly usage: Repository<UsageRecord>,
     @InjectRepository(Application) private readonly apps: Repository<Application>,
     @InjectRepository(AppLimit) private readonly limits: Repository<AppLimit>,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async onModuleInit() {
@@ -190,6 +193,24 @@ export class AdminService implements OnModuleInit {
     if (!user) throw new NotFoundException('User not found');
     const { id, email, name, role, createdAt } = user;
     return this.auth.issueMaintenanceSession({ id, email, name, role, createdAt });
+  }
+
+  async messageUser(userId: string, { title, body }: MessageUserDto) {
+    const user = await this.users.findOneBy({ id: userId });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.role === Role.ADMIN) throw new ForbiddenException('Administrators cannot be messaged here');
+    return this.notifications.messageUser(userId, title.trim(), body.trim());
+  }
+
+  async removeUser(adminId: string, userId: string) {
+    if (adminId === userId) throw new ForbiddenException('Use account deletion for your own account');
+    const user = await this.users.findOneBy({ id: userId });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.role === Role.ADMIN) throw new ForbiddenException('Administrators cannot be deleted here');
+    // User-owned records are foreign-keyed with cascading deletion. This also
+    // revokes the account's sessions and makes its devices stop receiving push.
+    await this.users.delete({ id: userId });
+    return { ok: true };
   }
 
   async removeDevice(userId: string, deviceId: string) {

@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { ShieldCheck, UserCog } from 'lucide-react-native';
+import { Settings, ShieldCheck, UserCog } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 import { api } from '../../../shared/api/api';
 import { switchToAccount } from '../../../shared/services/accountSwitch';
 import { deviceInfo } from '../../../shared/services/device';
@@ -35,11 +35,16 @@ export function AdminScreen() {
   const [addEmail, setAddEmail] = useState('');
   const [addPassword, setAddPassword] = useState('');
   const [addError, setAddError] = useState(false);
+  const [messageTitle, setMessageTitle] = useState('');
+  const [messageBody, setMessageBody] = useState('');
+  const [messageSent, setMessageSent] = useState(false);
 
   const overview = api.useAdminOverviewQuery(search.trim() || undefined);
   const detail = api.useAdminUserDetailQuery(selectedId ?? '', { skip: !selectedId });
   const [impersonate, { isLoading: impersonating }] = api.useAdminImpersonateMutation();
   const [removeDevice] = api.useAdminRemoveDeviceMutation();
+  const [messageCustomer, { isLoading: sendingMessage }] = api.useAdminMessageUserMutation();
+  const [removeCustomer] = api.useAdminRemoveUserMutation();
   const [updateProfile] = api.useUpdateProfileMutation();
   const [changePassword] = api.useChangePasswordMutation();
   const [login, { isLoading: adding }] = api.useLoginMutation();
@@ -104,7 +109,12 @@ export function AdminScreen() {
       testID="admin-screen"
       title={t('title')}
       subtitle={t('subtitle')}
-      action={<IconButton icon={UserCog} label={t('accountBtn')} onPress={() => setAccountOpen(true)} testID="admin-account-btn" />}
+      action={
+        <View style={{ flexDirection: 'row', gap: space.xs }}>
+          <IconButton icon={Settings} label={t('settingsBtn')} onPress={() => router.push('/settings')} />
+          <IconButton icon={UserCog} label={t('accountBtn')} onPress={() => setAccountOpen(true)} testID="admin-account-btn" />
+        </View>
+      }
     >
       {overview.isLoading ? <ActivityIndicator color={colors.primary} /> : null}
       {stats.length ? (
@@ -145,6 +155,26 @@ export function AdminScreen() {
               onPress={() => void handleMaintenance(detail.data!.user.id)}
               testID="admin-impersonate"
             />
+            <Section title={t('messageTitle')}>
+              <Input label={t('messageSubject')} value={messageTitle} onChangeText={setMessageTitle} maxLength={120} />
+              <Input label={t('messageBody')} value={messageBody} onChangeText={setMessageBody} maxLength={500} multiline />
+              {messageSent ? <Notice tone="teal" message={t('messageSent')} /> : null}
+              <Button
+                kind="secondary"
+                label={t('sendMessage')}
+                loading={sendingMessage}
+                onPress={() => {
+                  if (!messageTitle.trim() || !messageBody.trim() || !detail.data) return;
+                  void messageCustomer({ userId: detail.data.user.id, title: messageTitle.trim(), body: messageBody.trim() })
+                    .unwrap()
+                    .then(() => {
+                      setMessageTitle('');
+                      setMessageBody('');
+                      setMessageSent(true);
+                    });
+                }}
+              />
+            </Section>
             <Section title={t('devicesTitle')}>
               {detail.data.devices.map((d) => (
                 <ListItem
@@ -169,6 +199,20 @@ export function AdminScreen() {
                 />
               ))}
             </Section>
+            <Button
+              kind="danger"
+              label={t('deleteCustomer')}
+              onPress={() => {
+                if (!detail.data) return;
+                Alert.alert(t('deleteConfirmTitle'), t('deleteConfirmBody'), [
+                  { text: t('common:cancel'), style: 'cancel' },
+                  {
+                    text: t('common:delete'), style: 'destructive',
+                    onPress: () => void removeCustomer(detail.data!.user.id).unwrap().then(() => setSelectedId(null)),
+                  },
+                ]);
+              }}
+            />
           </View>
         ) : null}
       </Sheet>

@@ -33,7 +33,9 @@ async function createChannel(channel: Channel, sound: Sound) {
   await Notifications.setNotificationChannelAsync(channelId(channel, sound), {
     name: i18n.t(`common:channel.${channel}`),
     importance: alarm ? AndroidImportance.MAX : AndroidImportance.HIGH,
-    ...(sound.soundEnabled ? {} : { sound: null }),
+    // Android persists a channel's sound. Set it explicitly so this never
+    // degrades to a banner-only alert on devices with a quiet default channel.
+    sound: sound.soundEnabled ? 'default' : null,
     enableVibrate: sound.vibrationEnabled,
     vibrationPattern: sound.vibrationEnabled ? (alarm ? [0, 500, 300, 500, 300, 500] : [0, 250, 150, 250]) : null,
   });

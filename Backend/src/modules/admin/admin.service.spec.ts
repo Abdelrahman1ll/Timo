@@ -11,6 +11,7 @@ import { Device } from '../devices/entities/device.entity';
 import { FocusSession } from '../focus/entities/focus-session.entity';
 import { Task } from '../tasks/entities/task.entity';
 import { UsageRecord } from '../usage-tracking/entities/usage-record.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 import { User } from '../users/entities/user.entity';
 import { AdminService } from './admin.service';
 
@@ -24,6 +25,7 @@ describe('AdminService', () => {
     const apps = { findBy: jest.fn().mockResolvedValue([]) };
     const limits = { findBy: jest.fn().mockResolvedValue([]) };
     const auth = { issueMaintenanceSession: jest.fn().mockResolvedValue({ accessToken: 'a', refreshToken: 'r' }) };
+    const notifications = { messageUser: jest.fn().mockResolvedValue({ pushed: 1 }) };
     const config = { get: jest.fn((k: string) => (k === 'ADMIN_EMAIL' ? 'admin@timo.app' : k === 'ADMIN_PASSWORD' ? 'Admin@123456' : 'Timo Admin')) };
     const database = {
       transaction: jest.fn(async (cb) =>
@@ -41,6 +43,7 @@ describe('AdminService', () => {
         AdminService,
         { provide: ConfigService, useValue: config },
         { provide: AuthService, useValue: auth },
+        { provide: NotificationsService, useValue: notifications },
         { provide: DataSource, useValue: database },
         { provide: getRepositoryToken(User), useValue: users },
         { provide: getRepositoryToken(Device), useValue: devices },

@@ -17,7 +17,7 @@ export function ScreenTimeScreen() {
   const time = (m: number) => (m >= 60 ? t('common:duration', splitMinutes(m)) : t('common:minutesShort', { count: m }));
   return (
     <Screen testID="screen-time-screen" title={t('title')}>
-      <Button label={t('manage')} onPress={() => router.push('/apps')} testID="screen-time-manage" />
+      {!model.child ? <Button label={t('manage')} onPress={() => router.push('/apps')} testID="screen-time-manage" /> : null}
       {!model.available ? <Notice message={t('unavailable')} testID="screen-time-unavailable" /> : null}
       {model.available && model.platform === 'ios' ? <Notice tone="primary" message={t('iosNote')} /> : null}
 
@@ -54,6 +54,7 @@ export function ScreenTimeScreen() {
 
       {model.available && model.capabilities ? (
         <>
+          {!model.child ? (
           <Card>
             <Toggle
               testID="protection"
@@ -63,6 +64,7 @@ export function ScreenTimeScreen() {
               onChange={(v) => void model.setProtection(v)}
             />
           </Card>
+          ) : null}
           {hasMissingPermissions(model.platform, model.capabilities, model.child) ? (
             <PermissionList platform={model.platform} capabilities={model.capabilities} child={model.child} onGrant={(kind) => void model.grant(kind)} />
           ) : null}

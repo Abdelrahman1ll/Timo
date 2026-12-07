@@ -59,6 +59,7 @@ export async function reportToParent(deviceId: string) {
   const apps = (await wellbeing.getInstalledApps()).slice(0, 500).map((app) => ({
     appIdentifier: app.packageName,
     displayName: (app.label || app.packageName).slice(0, 120),
+    isSystem: app.isSystem,
     ...(app.category ? { category: app.category } : {}),
   }));
   await store.dispatch(api.endpoints.reportChildApps.initiate({ apps })).unwrap();
@@ -122,10 +123,14 @@ export async function applyLocally() {
     await cancelAll();
     // Nothing of the previous account may keep blocking apps.
     await wellbeing.setRules(buildRules(emptySnapshot, null, nativeStrings()));
-    await wellbeing.setMonitoring(false);
+    await wellbeing.setMonitoringSilently(false);
     return;
   }
   const view = selectView(state);
+  // New Android installs begin with app protection on. After the person uses
+  // the switch, the native preference is respected instead of being reset.
+  const capabilities = await wellbeing.getCapabilities();
+  if (wellbeing.canReadUsage && !capabilities.monitoringConfigured) await wellbeing.setMonitoring(true);
   // Before the first pull the settings are only defaults, unless the user just chose a language.
   const chosen = state.data.outbox.some((e) => e.op.type === 'settings.update' && e.op.patch.language);
   // A closed app woken in the background must not try to reload itself.

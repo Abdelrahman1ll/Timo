@@ -43,7 +43,7 @@ describe('RestrictionsService', () => {
     const app = { appIdentifier: 'a.b', displayName: 'B' };
     await expect(subject.reportApps(user, { apps: [app, app] })).resolves.toEqual({ accepted: 1 });
     expect(repo(ChildApp).delete).toHaveBeenCalledWith({ memberId: 'm1' });
-    expect(repo(ChildApp).insert).toHaveBeenCalledWith([{ memberId: 'm1', ...app, category: null }]);
+    expect(repo(ChildApp).insert).toHaveBeenCalledWith([{ memberId: 'm1', ...app, category: null, isSystem: false }]);
   });
 
   it('reports usage, rules and whether the phone can enforce them', async () => {
@@ -51,12 +51,19 @@ describe('RestrictionsService', () => {
     repo(ChildApp).find.mockResolvedValue([{ appIdentifier: 'a', displayName: 'A', category: null }]);
     repo(ParentalRule).findBy.mockResolvedValue([
       { appIdentifier: '*', dailyMinutes: 60 },
-      { appIdentifier: 'gone', appName: 'Gone', blocked: true },
     ]);
     repo(UsageRecord).findBy.mockResolvedValue([{ appIdentifier: 'a', durationSec: 90, launchCount: 2 }]);
     const overview = await subject.overview('p1', 'c1');
     expect(overview).toMatchObject({ childName: 'Omar', protectionActive: false, totalSec: 90, phoneRule: { dailyMinutes: 60 } });
-    expect(overview.apps.map((a) => [a.appIdentifier, a.usedSec, !!a.rule])).toEqual([['a', 90, false], ['gone', 0, true]]);
+    expect(overview.apps.map((a) => [a.appIdentifier, a.usedSec, !!a.rule])).toEqual([['a', 90, false]]);
+  });
+
+  it('removes rules for apps no longer installed and syncs the child', async () => {
+    const { subject, repo } = await setup();
+    repo(ParentalRule).delete.mockResolvedValue({ affected: 1 });
+    await subject.reportApps(user, { apps: [{ appIdentifier: 'kept', displayName: 'Kept' }] });
+    expect(repo(ParentalRule).delete).toHaveBeenCalledWith(expect.objectContaining({ memberId: 'm1' }));
+    expect(sync.bump).toHaveBeenCalledWith(user.id, user.deviceId);
   });
 
   it('refuses a rule that restricts nothing', async () => {
