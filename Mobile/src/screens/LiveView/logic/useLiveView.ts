@@ -24,6 +24,26 @@ export interface Viewing {
 
 const IDLE: Viewing = { phase: 'idle', kind: null, facing: 'front', streamUrl: null, childOnline: true, audioOn: true, ended: null, failure: null };
 
+const KNOWN_ERRORS: Record<string, string> = {
+  'A live viewing of this child is already open': 'errors.alreadyOpen',
+  'Live viewing needs an Android child phone': 'errors.androidOnly',
+  'Sign in from a phone to view live': 'errors.phoneRequired',
+};
+
+function describeError(error: unknown, fallback: string, translate?: (key: string) => string): string {
+  const apiMessage = errorMessage(error);
+  if (apiMessage) {
+    const key = KNOWN_ERRORS[apiMessage];
+    return key && translate ? translate(key) : apiMessage;
+  }
+  if (error instanceof Error && error.message) return error.message;
+  const rtk = error as { status?: number | string; error?: string } | undefined;
+  if (rtk?.status !== undefined) {
+    return rtk.error ? `${rtk.status}: ${rtk.error}` : `HTTP ${rtk.status}`;
+  }
+  return fallback;
+}
+
 export function useLiveView() {
   const { t } = useTranslation('liveView');
   const { id: childId = '' } = useLocalSearchParams<{ id?: string }>();
@@ -50,9 +70,9 @@ export function useLiveView() {
   );
 
   const finish = useCallback(
-    (ended: ViewEnd, tellServer = false) => {
+    (ended: ViewEnd, tellServer = false, failure: string | null = null) => {
       release(tellServer);
-      setViewing((v) => ({ ...v, phase: 'ended', ended, streamUrl: null }));
+      setViewing((v) => ({ ...v, phase: 'ended', ended, failure, streamUrl: null }));
     },
     [release],
   );
@@ -74,7 +94,11 @@ export function useLiveView() {
     try {
       const session = await startLive({ childId, kind }).unwrap();
       if (stale()) return void endLive(session.id);
-      const failed = () => !stale() && finish('connection', true);
+      const failed = (reason?: unknown) => {
+        if (stale()) return;
+        const detail = reason ? describeError(reason, '') : '';
+        finish('connection', true, detail || null);
+      };
       const link = createLink({
         iceServers: session.iceServers,
         send: (signal) => sendSignal({ id: session.id, signal }).unwrap(),
@@ -101,7 +125,7 @@ export function useLiveView() {
       Object.assign(open.current, { id: session.id, link, stop: watch.stop });
       setViewing((v) => ({ ...v, phase: 'waiting', childOnline: session.childOnline }));
     } catch (error) {
-      if (!stale()) setViewing({ ...IDLE, failure: errorMessage(error) ?? t('failed') });
+      if (!stale()) setViewing({ ...IDLE, failure: describeError(error, t('failed'), t) });
     }
   };
 
@@ -113,7 +137,7 @@ export function useLiveView() {
       await switchCamera({ id, facing }).unwrap();
       setViewing((v) => ({ ...v, facing, failure: null }));
     } catch (error) {
-      setViewing((v) => ({ ...v, failure: errorMessage(error) ?? t('failed') }));
+      setViewing((v) => ({ ...v, failure: describeError(error, t('failed'), t) }));
     }
   };
 

@@ -1,7 +1,11 @@
 export default {
   title: 'Live view',
   intro: 'The request starts automatically on your child’s phone and a notice stays visible while you watch. Nothing is recorded, and nothing is sent from your phone to theirs.',
-  kinds: { SCREEN: 'View screen', CAMERA: 'View camera', MICROPHONE: 'Listen' },
+  kinds: {
+    SCREEN: 'View screen (with phone audio)',
+    CAMERA: 'View camera (with mic audio)',
+    MICROPHONE: 'Listen',
+  },
   waiting: 'Waiting for your child to allow it…',
   childOffline: 'Their phone does not look connected right now. They need to open Timo within two minutes.',
   connecting: 'Allowed. Connecting…',
@@ -13,6 +17,11 @@ export default {
   audioOff: 'Turn sound off',
   stop: 'Stop',
   failed: 'That didn’t work. Check the connection and try again.',
+  errors: {
+    alreadyOpen: 'A live viewing of this child is already open.',
+    androidOnly: 'Live viewing needs an Android child phone.',
+    phoneRequired: 'Sign in from a phone to view live.',
+  },
   ended: {
     parent: 'You ended the viewing.',
     child: 'Your child stopped sharing.',

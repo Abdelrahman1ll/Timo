@@ -3,11 +3,12 @@ import { renderWithApp } from '../../../shared/testing/app';
 import { KindPicker } from '../KindPicker';
 
 describe('KindPicker', () => {
-  it('offers the three viewings', async () => {
+  it('offers screen and camera viewings without standalone microphone', async () => {
     const pick = jest.fn();
     await renderWithApp(<KindPicker onPick={pick} />);
-    await fireEvent.press(screen.getByTestId('live-MICROPHONE'));
-    expect(pick).toHaveBeenCalledWith('MICROPHONE');
+    expect(screen.queryByTestId('live-MICROPHONE')).toBeNull();
+    await fireEvent.press(screen.getByTestId('live-CAMERA'));
+    expect(pick).toHaveBeenCalledWith('CAMERA');
     expect(screen.getByTestId('live-SCREEN')).toBeTruthy();
   });
 

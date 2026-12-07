@@ -34,7 +34,7 @@ export function Viewer({ model }: { model: LiveViewModel }) {
       {kind === 'CAMERA' && phase !== 'waiting' ? (
         <Button testID="live-turn" kind="secondary" label={t(facing === 'front' ? 'back' : 'front')} onPress={() => void model.turn()} />
       ) : null}
-      {kind !== 'MICROPHONE' && phase === 'live' ? (
+      {kind !== 'MICROPHONE' && (phase === 'live' || !!streamUrl) ? (
         <Button
           testID="live-audio"
           kind="secondary"

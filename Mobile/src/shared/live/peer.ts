@@ -10,7 +10,7 @@ interface Options {
   send: (signal: LiveSignal) => Promise<unknown>;
   onState?: (state: string) => void;
   onStream?: (stream: MediaStream) => void;
-  onError: () => void;
+  onError: (reason?: unknown) => void;
 }
 
 /**
@@ -30,7 +30,7 @@ export function createLink({ iceServers, send, onState, onStream, onError }: Opt
   const early: NonNullable<LiveSignal['candidate']>[] = [];
 
   const post = (signal: LiveSignal) => {
-    outgoing = outgoing.then(() => (closed ? undefined : send(signal))).catch(() => !closed && onError());
+    outgoing = outgoing.then(() => (closed ? undefined : send(signal))).catch((error) => !closed && onError(error));
     return outgoing;
   };
   events.addEventListener('icecandidate', ({ candidate }) => {
@@ -69,7 +69,7 @@ export function createLink({ iceServers, send, onState, onStream, onError }: Opt
       await describe((await peer.createOffer({})) as never);
     },
     receive(signals: LiveSignal[]) {
-      for (const signal of signals) incoming = incoming.then(() => (closed ? undefined : apply(signal))).catch(() => !closed && onError());
+      for (const signal of signals) incoming = incoming.then(() => (closed ? undefined : apply(signal))).catch((error) => !closed && onError(error));
       return incoming;
     },
     close() {

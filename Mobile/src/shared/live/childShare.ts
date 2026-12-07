@@ -88,10 +88,19 @@ export async function checkRequest() {
 
 async function permitted({ kind }: LiveSession) {
   // Screen capture itself is granted in Android's system dialog. Audio is
-  // requested up front for camera, microphone, and screen sessions.
+  // requested up front for camera (mic), microphone, and screen (device audio) sessions.
   if (Platform.OS !== 'android') return true;
-  const permission = kind === 'CAMERA' ? PermissionsAndroid.PERMISSIONS.CAMERA : PermissionsAndroid.PERMISSIONS.RECORD_AUDIO;
-  return (await PermissionsAndroid.request(permission)) === PermissionsAndroid.RESULTS.GRANTED;
+  if (kind === 'CAMERA') {
+    const results = await PermissionsAndroid.requestMultiple([
+      PermissionsAndroid.PERMISSIONS.CAMERA,
+      PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+    ]);
+    return (
+      results[PermissionsAndroid.PERMISSIONS.CAMERA] === PermissionsAndroid.RESULTS.GRANTED &&
+      results[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] === PermissionsAndroid.RESULTS.GRANTED
+    );
+  }
+  return (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)) === PermissionsAndroid.RESULTS.GRANTED;
 }
 
 function capture({ kind, facing: side }: LiveSession): Promise<MediaStream> {
