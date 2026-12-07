@@ -45,7 +45,7 @@ class TimoWellbeingModule : Module() {
     }
 
     AsyncFunction("requestPermission") { kind: String ->
-      Permissions.request(context, kind)
+      Permissions.request(appContext.currentActivity ?: context, kind)
     }
 
     AsyncFunction("setRules") { json: String ->

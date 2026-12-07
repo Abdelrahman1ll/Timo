@@ -13,11 +13,11 @@ describe('HomeScreen', () => {
     expect(router.push).toHaveBeenCalledWith('/notifications');
   });
 
-  it('gives a child their own dashboard', async () => {
+  it('gives a child the same home dashboard layout', async () => {
     const store = signedInStore();
     store.dispatch(sessionActions.signedIn({ user: { ...USER, role: 'CHILD' }, deviceId: 'device-1' }));
     await renderWithApp(<HomeScreen />, store);
-    expect(screen.getByTestId('child-connection')).toBeTruthy();
-    expect(screen.queryByTestId('home-score')).toBeNull();
+    expect(screen.getByTestId('home-score')).toBeTruthy();
+    expect(screen.queryByTestId('child-connection')).toBeNull();
   });
 });
