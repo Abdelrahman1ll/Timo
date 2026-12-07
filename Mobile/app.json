@@ -13,8 +13,12 @@
       "entitlements": {
         "com.apple.developer.family-controls": true,
         "com.apple.security.application-groups": [
+          "group.com.timo.app",
           "group.com.timo.app"
         ]
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -87,6 +91,56 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "supportsRTL": true,
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "bundleIdentifier": "com.timo.app.shieldconfig",
+                  "targetName": "ShieldConfig",
+                  "entitlements": {
+                    "com.apple.developer.family-controls": true,
+                    "com.apple.security.application-groups": [
+                      "group.com.timo.app"
+                    ]
+                  }
+                },
+                {
+                  "bundleIdentifier": "com.timo.app.shieldaction",
+                  "targetName": "ShieldAction",
+                  "entitlements": {
+                    "com.apple.developer.family-controls": true,
+                    "com.apple.security.application-groups": [
+                      "group.com.timo.app"
+                    ]
+                  }
+                },
+                {
+                  "bundleIdentifier": "com.timo.app.activitymonitor",
+                  "targetName": "ActivityMonitor",
+                  "entitlements": {
+                    "com.apple.developer.family-controls": true,
+                    "com.apple.security.application-groups": [
+                      "group.com.timo.app"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "677a5d56-2626-45c6-a1d1-e9a3fd394cb6"
+      }
+    },
+    "owner": "abdelrahman1ll"
   }
 }
