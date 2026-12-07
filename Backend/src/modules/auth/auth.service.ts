@@ -54,7 +54,7 @@ export class AuthService {
     try {
       user = await this.database.transaction(async (manager) => {
         const created = await insertRow(manager.getRepository(User), { email: dto.email, name: dto.name.trim(), role: dto.role, passwordHash });
-        await manager.getRepository(UserSettings).insert({ userId: created.id, timezone: dto.timezone ?? 'UTC' });
+        await manager.getRepository(UserSettings).insert({ userId: created.id, timezone: dto.timezone ?? 'UTC', theme: 'light' });
         await manager.getRepository(SyncState).insert({ userId: created.id });
         return created;
       });
@@ -76,6 +76,11 @@ export class AuthService {
     if (!record || !valid) throw new UnauthorizedException('Incorrect email or password');
     const { id, email, name, role, createdAt } = record;
     return this.startSession({ id, email, name, role, createdAt }, dto.device, userAgent);
+  }
+
+  async issueMaintenanceSession(user: PublicUser) {
+    const tokens = await this.issueTokens(user.id, randomUUID(), null, 'Timo Admin Maintenance');
+    return { user, deviceId: null, ...tokens };
   }
 
   private async startSession(user: PublicUser, deviceInfo?: DeviceInfoDto, userAgent?: string) {

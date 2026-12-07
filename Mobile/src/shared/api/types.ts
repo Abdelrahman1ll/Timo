@@ -4,7 +4,7 @@ export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 export type Recurrence = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM';
 export type Platform = 'ANDROID' | 'IOS';
 
-export type Role = 'PARENT' | 'CHILD';
+export type Role = 'PARENT' | 'CHILD' | 'ADMIN';
 
 export interface User {
   id: string;

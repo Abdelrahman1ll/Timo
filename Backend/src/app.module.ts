@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validateEnv } from './config/env';
+import { AdminModule } from './modules/admin/admin.module';
 import { AlarmsModule } from './modules/alarms/alarms.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AppLimitsModule } from './modules/app-limits/app-limits.module';
@@ -16,6 +17,7 @@ import { FamiliesModule } from './modules/families/families.module';
 import { FocusModule } from './modules/focus/focus.module';
 import { HabitsModule } from './modules/habits/habits.module';
 import { HealthModule } from './modules/health/health.module';
+import { McpModule } from './modules/mcp/mcp.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
 import { LandingModule } from './landing/landing.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -37,6 +39,7 @@ import { DatabaseModule } from './database/database.module';
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     DatabaseModule,
+    AdminModule,
     SettingsModule,
     SyncModule,
     AuthModule,
@@ -61,6 +64,7 @@ import { DatabaseModule } from './database/database.module';
     HabitsModule,
     AnalyticsModule,
     HealthModule,
+    McpModule,
     LandingModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

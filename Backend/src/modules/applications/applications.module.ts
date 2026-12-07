@@ -10,5 +10,6 @@ import { ApplicationsService } from './applications.service';
   imports: [TypeOrmModule.forFeature([Application, AppGroup, Device])],
   controllers: [ApplicationsController, AppGroupsController],
   providers: [ApplicationsService],
+  exports: [ApplicationsService],
 })
 export class ApplicationsModule {}

@@ -13,6 +13,7 @@ const ar: typeof en = {
   statistics: 'الإحصائيات',
   notifications: 'الإشعارات',
   settings: 'الإعدادات',
+  aiConnect: 'ربط الذكاء الاصطناعي',
   account: 'الحساب',
   name: 'الاسم',
   saveName: 'حفظ الاسم',

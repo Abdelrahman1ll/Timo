@@ -5,7 +5,8 @@ import { palettes } from './tokens';
 
 export function useTheme() {
   const system = useColorScheme();
+  const status = useAppSelector((state) => state.session.status);
   const preference = useAppSelector((state) => selectView(state).settings.theme);
-  const scheme = preference === 'system' ? (system === 'dark' ? 'dark' : 'light') : preference;
+  const scheme = status !== 'signedIn' ? 'light' : preference === 'system' ? (system === 'dark' ? 'dark' : 'light') : preference;
   return { scheme, colors: palettes[scheme] };
 }

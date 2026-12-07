@@ -9,7 +9,7 @@ export class RegisterDto {
   @NormalizeEmail() @IsEmail() @MaxLength(254) email!: string;
   @IsString() @MinLength(8) @MaxLength(128) password!: string;
   @IsString() @IsNotEmpty() @MaxLength(80) name!: string;
-  @IsOptional() @IsIn(Object.values(Role)) role?: Role;
+  @IsOptional() @IsIn(['PARENT', 'CHILD']) role?: Role;
   @IsOptional() @IsTimezone() timezone?: string;
   @IsOptional() @ValidateNested() @Type(() => DeviceInfoDto) device?: DeviceInfoDto;
 }

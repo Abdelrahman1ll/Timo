@@ -40,4 +40,9 @@ describe('validateEnv', () => {
     expect([env.SMTP_HOST, env.SMTP_PORT]).toEqual(['', 587]);
     expect(validateEnv({ DB_DATABASE: 'timo', SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465' }).SMTP_PORT).toBe(465);
   });
+
+  it('strips quotes and spaces a hosting panel keeps around the admin credentials', () => {
+    const env = validateEnv({ DB_DATABASE: 'timo', ADMIN_EMAIL: ' "admin@timo.app" ', ADMIN_PASSWORD: "'Admin@123456' " });
+    expect([env.ADMIN_EMAIL, env.ADMIN_PASSWORD, env.ADMIN_NAME]).toEqual(['admin@timo.app', 'Admin@123456', 'Timo Admin']);
+  });
 });

@@ -9,7 +9,7 @@ import { Card, ListItem, Screen, Section } from '../../../shared/ui/layout';
 import { LimitList } from '../LimitList';
 import { useScreenTime } from '../logic/useScreenTime';
 import { ParentRules } from '../ParentRules';
-import { PermissionList } from '../PermissionList';
+import { hasMissingPermissions, PermissionList } from '../PermissionList';
 
 export function ScreenTimeScreen() {
   const { t, i18n } = useTranslation('screenTime');
@@ -63,7 +63,9 @@ export function ScreenTimeScreen() {
               onChange={(v) => void model.setProtection(v)}
             />
           </Card>
-          <PermissionList platform={model.platform} capabilities={model.capabilities} child={model.child} onGrant={(kind) => void model.grant(kind)} />
+          {hasMissingPermissions(model.platform, model.capabilities, model.child) ? (
+            <PermissionList platform={model.platform} capabilities={model.capabilities} child={model.child} onGrant={(kind) => void model.grant(kind)} />
+          ) : null}
         </>
       ) : null}
 

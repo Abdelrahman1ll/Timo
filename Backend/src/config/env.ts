@@ -20,6 +20,9 @@ export interface Env extends DatabaseEnv {
   CORS_ORIGINS: string;
   SWAGGER_ENABLED: string;
   ADMIN_API_KEY: string;
+  ADMIN_EMAIL: string;
+  ADMIN_PASSWORD: string;
+  ADMIN_NAME: string;
   FIREBASE_SERVICE_ACCOUNT_FILE: string;
   APNS_KEY_FILE: string;
   APNS_KEY_ID: string;
@@ -85,6 +88,16 @@ function accessSecret(raw: Record<string, unknown>): string {
   return secret;
 }
 
+/**
+ * Hosting panels store a value exactly as typed, so `"Admin@123456"` would keep its quotes
+ * and a pasted value its trailing spaces. Both are removed from the admin credentials.
+ */
+function credential(raw: Record<string, unknown>, key: string): string {
+  const value = String(raw[key] ?? '').trim();
+  const quoted = value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.endsWith(value[0]);
+  return (quoted ? value.slice(1, -1) : value).trim();
+}
+
 /** Fails fast at boot instead of at the first request that needs a missing value. */
 export function validateEnv(raw: Record<string, unknown>): Env {
   const text = (key: string, fallback = '') => String(raw[key] ?? fallback);
@@ -98,6 +111,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     CORS_ORIGINS: text('CORS_ORIGINS'),
     SWAGGER_ENABLED: text('SWAGGER_ENABLED', 'false'),
     ADMIN_API_KEY: text('ADMIN_API_KEY'),
+    ADMIN_EMAIL: credential(raw, 'ADMIN_EMAIL'),
+    ADMIN_PASSWORD: credential(raw, 'ADMIN_PASSWORD'),
+    ADMIN_NAME: credential(raw, 'ADMIN_NAME') || 'Timo Admin',
     FIREBASE_SERVICE_ACCOUNT_FILE: text('FIREBASE_SERVICE_ACCOUNT_FILE'),
     APNS_KEY_FILE: text('APNS_KEY_FILE'),
     APNS_KEY_ID: text('APNS_KEY_ID'),

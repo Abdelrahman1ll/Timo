@@ -11,6 +11,20 @@ describe('useAuth', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it('requires matching password confirmation when signing up', async () => {
+    const { result } = await renderLogic(useAuth, signedOutStore());
+    await act(async () => {
+      result.current.setMode('signUp');
+      result.current.set('name')('Sara');
+      result.current.set('email')('sara@example.com');
+      result.current.set('password')('long-enough');
+      result.current.set('confirmPassword')('different');
+    });
+    await act(async () => result.current.submit());
+    expect(result.current.errors).toEqual({ confirmPassword: true });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('says so when the server cannot be reached', async () => {
     const store = signedOutStore();
     const { result } = await renderLogic(useAuth, store);

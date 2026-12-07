@@ -52,8 +52,24 @@ export function toRequest(op: Op): ApiRequest {
       return { method: 'DELETE', url: `/habits/${op.id}` };
     case 'habit.record':
       return { method: 'PUT', url: `/habits/${op.id}/records/${op.date}`, body: { count: op.count } };
-    case 'app.save':
-      return { method: 'PUT', url: '/applications', body: op.app };
+    case 'app.save': {
+      const { id, platform, appIdentifier, displayName, category, isControlled, blockInFocus, groupId, deviceId } = op.app;
+      return {
+        method: 'PUT',
+        url: '/applications',
+        body: {
+          id,
+          platform,
+          appIdentifier,
+          displayName,
+          ...(category ? { category } : {}),
+          isControlled,
+          blockInFocus,
+          groupId,
+          deviceId,
+        },
+      };
+    }
     case 'app.delete':
       return { method: 'DELETE', url: `/applications/${op.id}` };
     case 'group.save': {
