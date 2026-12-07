@@ -67,6 +67,7 @@
   },
   "scripts": {
     "build": "node scripts/build-apk.js",
+    "build:debug": "node scripts/build-apk.js --debug",
     "build:install": "node scripts/build-apk.js --install",
     "typecheck": "tsc --noEmit",
     "test": "jest",

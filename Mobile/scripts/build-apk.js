@@ -5,6 +5,7 @@ const { dirname, join, resolve } = require('node:path');
 const mobileDir = resolve(__dirname, '..');
 const androidDir = join(mobileDir, 'android');
 const isWindows = process.platform === 'win32';
+const buildType = process.argv.includes('--debug') ? 'debug' : 'release';
 
 const env = { ...process.env };
 const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
@@ -27,8 +28,22 @@ if (isWindows) {
 
 env[pathKey] = `${extraPaths.join(isWindows ? ';' : ':')}${isWindows ? ';' : ':'}${env[pathKey] || ''}`;
 
+if (!existsSync(androidDir)) {
+  const prebuild = spawnSync('npx', ['expo', 'prebuild', '--platform', 'android'], {
+    cwd: mobileDir,
+    env,
+    stdio: 'inherit',
+    shell: isWindows,
+  });
+
+  if (prebuild.status !== 0) {
+    process.exit(prebuild.status ?? 1);
+  }
+}
+
 const gradleCmd = isWindows ? 'gradlew.bat' : './gradlew';
-const result = spawnSync(gradleCmd, ['assembleRelease'], {
+const gradleTask = `assemble${buildType[0].toUpperCase()}${buildType.slice(1)}`;
+const result = spawnSync(gradleCmd, [gradleTask], {
   cwd: androidDir,
   env,
   stdio: 'inherit',
@@ -39,7 +54,7 @@ if (result.status !== 0) {
   process.exit(result.status ?? 1);
 }
 
-const apkPath = join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
+const apkPath = join(androidDir, 'app', 'build', 'outputs', 'apk', buildType, `app-${buildType}.apk`);
 console.log(`\nAPK ready at: ${apkPath}`);
 
 if (process.argv.includes('--install')) {
