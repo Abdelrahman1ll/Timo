@@ -40,12 +40,14 @@ class LiveService : Service() {
     )
     runCatching { ServiceCompat.startForeground(this, Notices.LIVE_ID, notification, typeFor(intent.getStringExtra("kind"))) }
       .onSuccess {
+        completeStart(null)
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, TICK_MS)
       }
-      .onFailure {
+      .onFailure { error ->
+        completeStart(error)
         // Without a visible notice nothing may be shared.
-        Log.w(TAG, "Could not show the sharing notice", it)
+        Log.w(TAG, "Could not show the sharing notice", error)
         end()
       }
     return START_NOT_STICKY
@@ -69,7 +71,8 @@ class LiveService : Service() {
   }
 
   private fun typeFor(kind: String?): Int = when {
-    kind == "CAMERA" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+    kind == "CAMERA" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+      ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
     kind == "MICROPHONE" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
     // Screen capture has its own media projection service; this one only holds the notice.
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -86,13 +89,36 @@ class LiveService : Service() {
     @Volatile
     var listener: ((String) -> Unit)? = null
 
-    fun start(context: Context, kind: String, title: String, body: String, stop: String) {
+    @Volatile
+    private var startResult: ((Throwable?) -> Unit)? = null
+
+    private fun completeStart(error: Throwable?) {
+      val result = startResult
+      startResult = null
+      result?.invoke(error)
+    }
+
+    fun start(
+      context: Context,
+      kind: String,
+      title: String,
+      body: String,
+      stop: String,
+      onStarted: () -> Unit,
+      onFailure: (Throwable) -> Unit,
+    ) {
+      startResult = { error -> if (error == null) onStarted() else onFailure(error) }
       val intent = Intent(context, LiveService::class.java)
         .putExtra("kind", kind)
         .putExtra("title", title)
         .putExtra("body", body)
         .putExtra("stop", stop)
-      ContextCompat.startForegroundService(context, intent)
+      try {
+        ContextCompat.startForegroundService(context, intent)
+      } catch (error: RuntimeException) {
+        startResult = null
+        onFailure(error)
+      }
     }
 
     fun stop(context: Context) {

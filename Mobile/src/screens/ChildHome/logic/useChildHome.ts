@@ -71,7 +71,7 @@ export function useChildHome() {
     topApps,
     schedule: daySchedule(view, today),
     work: parentWork(view.tasks, today),
-    overdue: overdueTasks(view.tasks, today),
+    overdue: overdueTasks(view.tasks, today, now),
     alarms: alarms.slice(0, SHOWN_ALARMS),
     recent: (inbox.data?.items ?? []).filter((n) => n.type === 'ALARM').slice(0, SHOWN_ALARMS),
     toggle: (task: Occurrence) =>

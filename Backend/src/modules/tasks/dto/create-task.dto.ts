@@ -15,6 +15,7 @@ export class CreateTaskDto {
   @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
   @IsOptional() @IsString() @MaxLength(5000) notes?: string | null;
   @IsOptional() @IsLocalDate() date?: string | null;
+  @IsOptional() @IsLocalDate() dueDate?: string | null;
   @IsOptional() @IsLocalTime() startTime?: string | null;
   @IsOptional() @IsLocalTime() dueTime?: string | null;
   @IsOptional() @IsEnum(TaskPriority) priority?: TaskPriority;

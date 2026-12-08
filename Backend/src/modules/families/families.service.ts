@@ -95,6 +95,17 @@ export class FamiliesService {
     return member ? { parentId: member.family!.parentId, childId: member.childId, childName: member.child!.name } : null;
   }
 
+  /** Reattaches the existing account relationship to the child's current installation. */
+  async reconnectDevice(childId: string, deviceId: string) {
+    const member = found(await this.memberships.findOne({ where: { childId }, relations: { family: true } }), 'Child');
+    if (member.deviceId !== deviceId) {
+      const { affected } = await this.memberships.update({ id: member.id }, { deviceId });
+      found(affected || null, 'Child');
+      await this.notifications.pushToUser(member.family!.parentId, { data: { type: 'FAMILY' } });
+    }
+    return { connected: true };
+  }
+
   /** Part of the caller's transaction, so an approval and the connection happen together. */
   async addMember(manager: EntityManager, member: { familyId: string; childId: string; deviceId: string }) {
     try {

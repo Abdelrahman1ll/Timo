@@ -7,6 +7,7 @@ import { TaskCategory } from './entities/task-category.entity';
 import { TaskCompletion } from './entities/task-completion.entity';
 import { Task } from './entities/task.entity';
 import { occurrencesOn, TasksService, type TaskRow } from './tasks.service';
+import { SettingsService } from '../settings/settings.service';
 
 const daily = { id: 't1', date: '2026-12-01', recurrence: 'DAILY', recurrenceDays: [], recurrenceEnd: null, completions: [], reminders: [] };
 
@@ -16,6 +17,7 @@ describe('TasksService', () => {
     build(TasksService, [Task, TaskCategory, TaskCompletion, TaskReminder], [
       stub(SyncService, { bump: jest.fn() }),
       stub(CompletionNotifier, notifier),
+      stub(SettingsService, { get: jest.fn(async () => ({ timezone: 'UTC' })) }),
     ]);
   const assigned = { id: 't1', date: '2026-12-01', recurrence: 'NONE', completedAt: null, assignedMemberId: 'm1', completions: [], reminders: [] };
 
@@ -37,6 +39,33 @@ describe('TasksService', () => {
     await expect(subject.remove(user, 't1', 'other')).rejects.toThrow(NotFoundException);
     await subject.remove(user, 't1', 'm1');
     expect(repo(Task).delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps legacy same-day due-time patches working when dueDate is omitted', async () => {
+    const { subject, repo } = await setup();
+    const current = {
+      ...assigned,
+      userId: user.id,
+      assignedMemberId: null,
+      date: '2026-12-01',
+      dueDate: null,
+      startTime: null,
+      dueTime: null,
+      recurrence: 'NONE',
+      recurrenceDays: [],
+      recurrenceEnd: null,
+      completedAt: null,
+      reminders: [],
+      completions: [],
+      category: null,
+    };
+    repo(Task).findOne.mockResolvedValue(current);
+    repo(Task).findOneBy.mockResolvedValue(current);
+    await subject.update(user, 't1', { dueTime: '18:00' });
+    expect(repo(Task).update).toHaveBeenCalledWith(
+      { id: 't1', userId: user.id },
+      expect.objectContaining({ dueDate: current.date, dueTime: '18:00' }),
+    );
   });
 
   it('tells the parent when an assigned task is first completed', async () => {
@@ -81,7 +110,24 @@ describe('TasksService', () => {
     const { subject, repo } = await setup();
     await subject.list('u1', {});
     const { orderBy, addOrderBy } = repo(Task).builder;
-    expect(orderBy).toHaveBeenCalledWith('task.date IS NULL');
-    expect(addOrderBy.mock.calls).toEqual([['task.date'], ['task.startTime IS NULL'], ['task.startTime']]);
+    expect(orderBy).toHaveBeenCalledWith('COALESCE(task.date, task.dueDate) IS NULL');
+    expect(addOrderBy.mock.calls).toEqual([['COALESCE(task.date, task.dueDate)'], ['task.startTime IS NULL'], ['task.startTime']]);
+  });
+
+  it('marks a task overdue on its due date only after the due time', async () => {
+    const check = async (now: string) => {
+      jest.useFakeTimers().setSystemTime(new Date(now));
+      try {
+        const { subject, repo } = await setup();
+        const due = { date: '2026-12-08', dueDate: '2026-12-09', dueTime: '04:00', recurrence: 'NONE', completedAt: null };
+        repo(Task).find.mockResolvedValueOnce([]).mockResolvedValueOnce([due]).mockResolvedValueOnce([]);
+        return (await subject.agenda('u1', '2026-12-09')).overdue;
+      } finally {
+        jest.useRealTimers();
+      }
+    };
+
+    await expect(check('2026-12-09T03:59:00Z')).resolves.toHaveLength(0);
+    await expect(check('2026-12-09T04:01:00Z')).resolves.toHaveLength(1);
   });
 });

@@ -44,7 +44,7 @@ export const renderLogic = <T,>(hook: () => T, store = signedInStore()) => rende
 export const queued = (store: AppStore) => store.getState().data.outbox.map((entry) => entry.op);
 
 export const makeTask = (patch: Partial<Task> = {}): Task => ({
-  id: 'task-1', title: 'Write report', description: null, notes: null, date: null, startTime: null, dueTime: null,
+  id: 'task-1', title: 'Write report', description: null, notes: null, date: null, dueDate: null, startTime: null, dueTime: null,
   priority: 'MEDIUM', categoryId: null, category: null, recurrence: 'NONE', recurrenceDays: [], recurrenceEnd: null,
   completedAt: null, reminders: [], completions: [], ...patch,
 });

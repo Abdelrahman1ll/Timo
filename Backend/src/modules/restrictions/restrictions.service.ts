@@ -26,6 +26,11 @@ export class RestrictionsService {
     private readonly sync: SyncService,
   ) {}
 
+  async reconnectDevice(child: AuthUser) {
+    if (!child.deviceId) throw new ForbiddenException('Sign in from a registered device');
+    return this.families.reconnectDevice(child.id, child.deviceId);
+  }
+
   /** Replaces the app list. Accepted only from the device the child connected with. */
   async reportApps(child: AuthUser, { apps }: ReportAppsDto) {
     const member = await this.families.memberByChild(child.id);

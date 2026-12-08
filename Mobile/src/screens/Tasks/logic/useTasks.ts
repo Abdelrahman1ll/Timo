@@ -19,7 +19,7 @@ export interface Editing {
 export function useTasks() {
   const view = useView();
   const commit = useCommit();
-  const { today } = useNow();
+  const { today, now } = useNow();
   const params = useLocalSearchParams<{ edit?: string; create?: string; date?: string }>();
   const [mode, setMode] = useState<Mode>('list');
   const [status, setStatus] = useState<Status>('open');
@@ -49,7 +49,7 @@ export function useTasks() {
   const source = editing && !editing.isNew ? view.tasks.find((t) => t.id === editing.task.id) : undefined;
   let assigned: Occurrence | null = null;
   if (source?.assignedMemberId) {
-    const occurrenceDate = source.recurrence === 'NONE' ? (source.date ?? today) : mode === 'agenda' ? day : today;
+    const occurrenceDate = source.recurrence === 'NONE' ? (source.date ?? source.dueDate ?? today) : mode === 'agenda' ? day : today;
     const completed = source.recurrence === 'NONE' ? !!source.completedAt : source.completions.some((c) => c.localDate === occurrenceDate && !c.skipped);
     assigned = { ...source, occurrenceDate, completed };
   }
@@ -60,10 +60,10 @@ export function useTasks() {
       const done = t.recurrence === 'NONE' ? !!t.completedAt : t.completions.some((c) => c.localDate === today && !c.skipped);
       return done === (status === 'completed');
     })
-    .sort((a, b) => `${a.date ?? '9'}${a.startTime ?? ''}`.localeCompare(`${b.date ?? '9'}${b.startTime ?? ''}`))
+    .sort((a, b) => `${a.date ?? a.dueDate ?? '9'}${a.startTime ?? a.dueTime ?? ''}`.localeCompare(`${b.date ?? b.dueDate ?? '9'}${b.startTime ?? b.dueTime ?? ''}`))
     .map((t): Occurrence => {
       // A repeating task is listed once, acting on today's occurrence.
-      const occurrenceDate = t.recurrence === 'NONE' ? (t.date ?? today) : today;
+      const occurrenceDate = t.recurrence === 'NONE' ? (t.date ?? t.dueDate ?? today) : today;
       return { ...t, occurrenceDate, completed: status === 'completed' };
     });
 
@@ -79,8 +79,8 @@ export function useTasks() {
     shiftDay: (by: number) => setDay((d) => addDays(d, by)),
     list,
     agenda: occurrencesOn(view.tasks, day).filter(matches),
-    overdue: day === today ? overdueTasks(view.tasks, today).filter(matches) : [],
-    unscheduled: view.tasks.filter((t) => !t.date && !t.completedAt && matches(t)).map((t): Occurrence => ({ ...t, occurrenceDate: today, completed: false })),
+    overdue: day === today ? overdueTasks(view.tasks, today, now).filter(matches) : [],
+    unscheduled: view.tasks.filter((t) => !t.date && !t.dueDate && !t.completedAt && matches(t)).map((t): Occurrence => ({ ...t, occurrenceDate: today, completed: false })),
     categories: view.categories,
     editing,
     assigned,
@@ -101,7 +101,7 @@ export function useTasks() {
     postpone: (id: string) => {
       const task = view.tasks.find((t) => t.id === id);
       if (!task) return;
-      const occurrenceDate = task.recurrence === 'NONE' ? (task.date ?? today) : mode === 'agenda' ? day : today;
+      const occurrenceDate = task.recurrence === 'NONE' ? (task.date ?? task.dueDate ?? today) : mode === 'agenda' ? day : today;
       commit({ type: 'task.postpone', id, occurrenceDate, date: addDays(occurrenceDate > today ? occurrenceDate : today, 1), copyId: newId() });
       setEditing(null);
     },

@@ -5,12 +5,12 @@ const now = new Date(2026, 11, 5, 12, 0);
 describe('child task drafts', () => {
   it('sends only what a parent may set', () => {
     const task = fromAssigned({
-      id: 't', title: ' Homework ', description: null, date: '2026-12-05', dueTime: '18:00', priority: 'HIGH', recurrence: 'NONE',
+      id: 't', title: ' Homework ', description: null, date: '2026-12-05', dueDate: '2026-12-06', startTime: null, dueTime: '18:00', priority: 'HIGH', recurrence: 'NONE',
       recurrenceDays: [], recurrenceEnd: null, completedAt: null, reminders: [{ id: 'r', offsetMinutes: 5, isAlarm: true }], status: 'pending',
     });
     const body = toAssigned({ ...task, date: '2026-12-05' });
-    expect(body).toMatchObject({ title: 'Homework', reminders: [{ offsetMinutes: 5, isAlarm: true }] });
-    for (const key of ['id', 'categoryId', 'notes', 'startTime']) expect(body).not.toHaveProperty(key);
+    expect(body).toMatchObject({ title: 'Homework', dueDate: '2026-12-06', reminders: [{ offsetMinutes: 5, isAlarm: true }] });
+    for (const key of ['id', 'categoryId', 'notes']) expect(body).not.toHaveProperty(key);
   });
 
   it('rings now without a time', () => {

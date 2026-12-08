@@ -13,7 +13,7 @@ import type { StartSessionDto } from './dto/start-session.dto';
 import { iceServers } from './helpers/ice-servers';
 import { view, type Facing, type LiveSession, type Party } from './helpers/live-session';
 import { requestText } from './helpers/request-text';
-import { receivesOnly } from './helpers/sdp';
+import { cameraAnswer, childOffer, receivesOnly } from './helpers/sdp';
 import { SessionStore } from './helpers/session-store';
 
 const MOST_SIGNALS = 200;
@@ -99,8 +99,14 @@ export class MonitoringService {
     const { session, party } = this.mine(user, id);
     if (session.status !== 'ACTIVE') throw new ConflictException('This viewing is not active');
     if (type === 'offer' && party !== 'CHILD') throw new BadRequestException('Only the child’s phone offers media');
+    if (type === 'offer' && !childOffer(session.kind, sdp!)) throw new BadRequestException('The child’s offer has unexpected media');
     if (type === 'answer' && party !== 'PARENT') throw new BadRequestException('Only the parent’s phone answers');
-    if (type === 'answer' && !receivesOnly(sdp!)) throw new BadRequestException('A parent can only watch and listen');
+    if (
+      type === 'answer' &&
+      !(session.kind === 'CAMERA' ? cameraAnswer(sdp!) : receivesOnly(sdp!))
+    ) {
+      throw new BadRequestException('A parent can only receive the child’s media and send microphone audio during camera viewing');
+    }
     if (session.signals.length >= MOST_SIGNALS) throw new ConflictException('Too many connection messages');
     const body = type === 'candidate' ? { candidate: { candidate: candidate!.candidate, sdpMid: candidate!.sdpMid, sdpMLineIndex: candidate!.sdpMLineIndex } } : { sdp };
     session.signals.push({ seq: session.signals.length + 1, from: party, type, ...body });

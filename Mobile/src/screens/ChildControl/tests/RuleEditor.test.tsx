@@ -11,4 +11,15 @@ describe('RuleEditor', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ blocked: false }));
     expect(screen.queryByTestId('rule-clear')).toBeNull();
   });
+
+  it('passes a manually entered app budget through the parent rule save', async () => {
+    const onSave = jest.fn();
+    await renderWithApp(<RuleEditor rule={null} busy={false} failure={null} onSave={onSave} onClear={jest.fn()} />);
+    await fireEvent.press(screen.getByTestId('limit-minutes'));
+    const input = screen.getByTestId('limit-minutes-input');
+    await fireEvent.changeText(input, '240');
+    await fireEvent(input, 'submitEditing');
+    await fireEvent.press(screen.getByTestId('rule-save'));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ form: expect.objectContaining({ minutes: 240 }) }));
+  });
 });

@@ -97,6 +97,9 @@ compares case- and accent-sensitively, and ids case-insensitively.
 
 All routes are under `/api/v1` and need `Authorization: Bearer <access token>` unless marked public.
 Dates are local `YYYY-MM-DD`, times `HH:mm` (in the user's timezone), weekdays 1 = Monday … 7 = Sunday.
+For tasks, `date` is the start/recurrence date and `dueDate` is the independent completion date;
+`startTime` and `dueTime` are interpreted on their respective dates. Existing rows are migrated with
+their due date set to their former task date. Older clients that omit `dueDate` retain same-day behavior.
 Errors are `{ statusCode, message, error }`; validation messages come as an array. Unknown fields are
 rejected. Another user's record answers 404.
 
@@ -166,10 +169,11 @@ exceeded that day's allowance (zero for a blocked app); blocked hours cannot be 
 
 ## Live viewing
 
-A parent asks to view a connected Android child's screen or camera, or to listen to the microphone.
-Nothing starts until the child accepts on their phone, every time. The server only introduces the two
-phones: it carries the WebRTC offer, answer and candidates, and never receives picture or sound. It
-refuses a parent's answer that would send anything back, so this cannot become a call.
+A parent asks to view a connected Android child's screen or camera. Nothing starts until the child
+explicitly accepts on their phone, every time, and Android grants the requested permissions. Screen
+sharing sends video only. During camera viewing, both phones may send microphone audio; the parent can
+never send video. The server only introduces the phones: it carries WebRTC offers, answers and
+candidates, and never receives picture or sound.
 
 Sessions are held in memory only; there is no table and no history. A request lapses after 2 minutes, a
 viewing after 30. Either side ends it, as does disconnecting the child, or either phone not asking about

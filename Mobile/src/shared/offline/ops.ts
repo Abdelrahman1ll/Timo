@@ -1,4 +1,5 @@
 import type { AppConfig, AppGroup, Category, Habit, Limit, Reminder, Routine, RoutineItem, Settings, SnapshotData, Task } from '../api/types';
+import { addDays, diffDays } from '../domain/dates';
 import { occursOn } from '../domain/recurrence';
 
 /**
@@ -89,7 +90,9 @@ export function applyOp(data: SnapshotData, op: Op): SnapshotData {
     case 'task.postpone': {
       const task = data.tasks.find((t) => t.id === op.id);
       if (!task) return data;
-      if (task.recurrence === 'NONE') return tasks(patch(data.tasks, op.id, (t) => ({ ...t, date: op.date })));
+      const dueDateOffset = task.date && task.dueDate ? diffDays(task.date, task.dueDate) : 0;
+      const dueDate = task.dueDate || task.dueTime ? addDays(op.date, dueDateOffset) : null;
+      if (task.recurrence === 'NONE') return tasks(patch(data.tasks, op.id, (t) => ({ ...t, date: op.date, dueDate })));
       if (!occursOn(task, op.occurrenceDate)) return data;
       return tasks([
         ...patch(data.tasks, op.id, (t) => ({
@@ -97,7 +100,7 @@ export function applyOp(data: SnapshotData, op: Op): SnapshotData {
           completions: [...t.completions, { localDate: op.occurrenceDate, skipped: true }],
         })),
         // Placeholder until the next sync brings the server's copy.
-        { ...task, id: op.copyId, date: op.date, recurrence: 'NONE', recurrenceDays: [], completions: [], completedAt: null },
+        { ...task, id: op.copyId, date: op.date, dueDate, recurrence: 'NONE', recurrenceDays: [], completions: [], completedAt: null },
       ]);
     }
     case 'reminder.snooze':

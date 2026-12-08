@@ -94,12 +94,13 @@ from the phone's own copy, so it works offline.
 
 ### Live viewing (Android children)
 
-From a child's app page, **Live view** starts sharing their screen or camera (front or back), or the
-microphone, as soon as the request reaches their phone, with no question put to the child; for the
-camera and microphone, the OS itself still asks on iOS, and on Android the first request is granted
-through Android's own permission dialog. While it is on, the child sees a banner in Timo and a standing
-notification, both with a stop button, besides the OS's own camera, microphone and casting indicators,
-which Timo cannot hide or suppress. Media goes child to parent over WebRTC and is not recorded by Timo.
+From a child's app page, **Live view** asks to view the child's screen or camera. The child must
+explicitly allow every request in Timo before capture begins. Android then shows its screen-capture
+consent dialog, or requests camera and microphone permission as needed. Screen sharing currently sends
+video only; camera viewing has microphone audio in both directions, with a mute control on the parent's
+phone. While capture is on, the child sees a banner in Timo and a standing notification with a stop
+button, besides Android's own capture indicators, which Timo cannot hide or suppress. Media is sent
+directly between phones over WebRTC and is not recorded by Timo.
 
 - The child needs Timo open (or must open it from the request) within two minutes. A request reaches a
   closed app only when Firebase push is configured.

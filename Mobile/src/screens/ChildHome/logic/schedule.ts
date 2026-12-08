@@ -1,5 +1,5 @@
 import type { SnapshotData, Task } from '../../../shared/api/types';
-import { weekdayOf } from '../../../shared/domain/dates';
+import { addDays, diffDays, weekdayOf } from '../../../shared/domain/dates';
 import { occurrencesOn, type Occurrence } from '../../../shared/domain/recurrence';
 
 export type Entry =
@@ -11,7 +11,12 @@ const COMING_LIMIT = 5;
 /** The child's day in clock order: tasks and routine steps, untimed tasks last. */
 export function daySchedule(data: SnapshotData, today: string): Entry[] {
   const tasks = occurrencesOn(data.tasks, today).map(
-    (task): Entry => ({ kind: 'task', key: task.id, time: task.startTime ?? task.dueTime, task }),
+    (task): Entry => {
+      const dueDate = task.date && task.dueDate
+        ? addDays(task.occurrenceDate, diffDays(task.date, task.dueDate))
+        : task.dueDate ?? task.date ?? task.occurrenceDate;
+      return { kind: 'task', key: task.id, time: task.startTime ?? (dueDate === today ? task.dueTime : null), task };
+    },
   );
   const routines = data.routines
     .filter((r) => r.isActive)
@@ -26,9 +31,9 @@ export function parentWork(tasks: Task[], today: string) {
   const mine = assigned(tasks);
   const todays = occurrencesOn(mine, today);
   const coming = mine
-    .filter((t) => t.recurrence === 'NONE' && !t.completedAt && t.date !== null && t.date > today)
-    .sort((a, b) => a.date!.localeCompare(b.date!))
+    .filter((t) => t.recurrence === 'NONE' && !t.completedAt && (t.date ?? t.dueDate) !== null && (t.date ?? t.dueDate)! > today)
+    .sort((a, b) => (a.date ?? a.dueDate!).localeCompare(b.date ?? b.dueDate!))
     .slice(0, COMING_LIMIT)
-    .map((t): Occurrence => ({ ...t, occurrenceDate: t.date!, completed: false }));
+    .map((t): Occurrence => ({ ...t, occurrenceDate: t.date ?? t.dueDate!, completed: false }));
   return { done: todays.filter((t) => t.completed).length, count: todays.length, coming };
 }

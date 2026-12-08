@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { formatDate } from '../../shared/domain/dates';
+import { addDays, diffDays, formatDate } from '../../shared/domain/dates';
 import type { Occurrence } from '../../shared/domain/recurrence';
 import { AppText, Button } from '../../shared/ui/controls';
 import { Notice } from '../../shared/ui/feedback';
@@ -7,7 +7,10 @@ import { Notice } from '../../shared/ui/feedback';
 /** A parent's task as the child sees it: everything to read, nothing to change but done. */
 export function AssignedTask({ task, onToggle }: { task: Occurrence; onToggle: () => void }) {
   const { t, i18n } = useTranslation('tasks');
-  const due = [task.date ? formatDate(task.occurrenceDate, i18n.language, { weekday: 'long', day: 'numeric', month: 'short' }) : null, task.dueTime]
+  const dueDate = task.date && task.dueDate
+    ? addDays(task.occurrenceDate, diffDays(task.date, task.dueDate))
+    : task.dueDate ?? task.date;
+  const due = [dueDate ? formatDate(dueDate, i18n.language, { weekday: 'long', day: 'numeric', month: 'short' }) : null, task.dueTime]
     .filter(Boolean)
     .join(' ');
   return (

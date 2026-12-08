@@ -11,7 +11,8 @@ export function AssignedTaskRow({ task, onPress, onRemind }: { task: AssignedTas
   const { colors } = useTheme();
   const Icon = task.status === 'completed' ? CheckCircle2 : task.status === 'overdue' ? CircleAlert : Circle;
   const color = task.status === 'completed' ? colors.teal : task.status === 'overdue' ? colors.coral : colors.muted;
-  const due = [task.date ? formatDate(task.date, i18n.language, { day: 'numeric', month: 'short' }) : null, task.dueTime].filter(Boolean).join(' ');
+  const dueDate = task.dueDate ?? task.date;
+  const due = [dueDate ? formatDate(dueDate, i18n.language, { day: 'numeric', month: 'short' }) : null, task.dueTime].filter(Boolean).join(' ');
   return (
     <ListItem
       testID={`child-task-${task.title}`}

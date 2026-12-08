@@ -1,7 +1,7 @@
 import { buildReminders } from './schedule';
 
 const task = {
-  id: 't1', title: 'Report', date: '2026-06-10', startTime: '09:00', dueTime: null, completedAt: null,
+  id: 't1', title: 'Report', date: '2026-06-10', dueDate: '2026-06-10', startTime: '09:00', dueTime: null, completedAt: null,
   recurrence: 'NONE' as const, recurrenceDays: [], recurrenceEnd: null, completions: [],
   reminders: [{ id: 'r1', offsetMinutes: 1440, isAlarm: false, snoozedUntil: null }],
 };
@@ -11,6 +11,19 @@ describe('buildReminders', () => {
   it('finds reminders that fire days before the task', () => {
     const [reminder] = buildReminders({ ...none, tasks: [task] }, 'Africa/Cairo', '2026-06-09', '2026-06-09');
     expect(reminder).toMatchObject({ key: 'task:r1:2026-06-10', fireAt: '2026-06-09T06:00:00.000Z' });
+  });
+
+  it('schedules due-time reminders on the independent due date', () => {
+    const overnight = {
+      ...task,
+      date: '2026-06-10',
+      dueDate: '2026-06-11',
+      startTime: null,
+      dueTime: '04:00',
+      reminders: [{ ...task.reminders[0], offsetMinutes: 0 }],
+    };
+    const [reminder] = buildReminders({ ...none, tasks: [overnight] }, 'UTC', '2026-06-11', '2026-06-11');
+    expect(reminder).toMatchObject({ key: 'task:r1:2026-06-10', fireAt: '2026-06-11T04:00:00.000Z' });
   });
 
   it('skips completed tasks', () => {

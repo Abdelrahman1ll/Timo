@@ -17,9 +17,10 @@ import type { AuthUser } from '../../common/auth';
 import { found } from '../../common/ownership';
 import { assertRange } from '../../common/range.dto';
 import { occursOn } from '../../common/recurrence';
-import { dateRange } from '../../common/time';
+import { addDays, dateRange, diffDays, todayIn, zonedToUtc } from '../../common/time';
 import { defined, deleteRow, insertRow, updateRow, upsertRow } from '../../database/queries';
 import { TaskReminder } from '../reminders/entities/task-reminder.entity';
+import { SettingsService } from '../settings/settings.service';
 import { SyncService } from '../sync/sync.service';
 import type { CategoryDto } from './dto/category.dto';
 import type { CreateTaskDto, ReminderInputDto } from './dto/create-task.dto';
@@ -44,10 +45,15 @@ export function occurrenceOf(task: TaskRow, date: string) {
 }
 
 export function occurrencesOn(tasks: TaskRow[], date: string) {
+  const timeFor = (task: TaskRow) => {
+    const scheduledDate = task.date ?? task.dueDate;
+    const dueDate = task.dueDate ?? task.date;
+    return task.startTime ?? (dueDate === scheduledDate ? task.dueTime : null) ?? '99';
+  };
   return tasks
     .filter((task) => occursOn(task, date) && !task.completions.some((c) => c.localDate === date && c.skipped))
     .map((task) => occurrenceOf(task, date))
-    .sort((a, b) => (a.startTime ?? a.dueTime ?? '99').localeCompare(b.startTime ?? b.dueTime ?? '99'));
+    .sort((a, b) => timeFor(a).localeCompare(timeFor(b)));
 }
 
 const dateFilter = (from?: string, to?: string) =>
@@ -67,6 +73,7 @@ export class TasksService {
     @InjectDataSource() private readonly database: DataSource,
     private readonly sync: SyncService,
     private readonly completionNotifier: CompletionNotifier,
+    private readonly settings: SettingsService,
   ) {}
 
   private async find(options: Parameters<Repository<Task>['find']>[0]) {
@@ -79,17 +86,17 @@ export class TasksService {
       userId,
       ...(priority ? { priority } : {}),
       ...(categoryId ? { categoryId } : {}),
-      ...(date ? { date } : {}),
       ...(status === 'open' ? { completedAt: IsNull() } : status === 'done' ? { completedAt: Not(IsNull()) } : {}),
       // The search text is matched literally, wildcards included.
       ...(search ? { title: ILike(`%${search.replace(/[\\%_]/g, '\\$&')}%`) } : {}),
     };
+    const whereByDate = date ? [{ ...where, date }, { ...where, date: IsNull(), dueDate: date }] : where;
     // MySQL has no NULLS LAST: ordering by "is null" first puts unscheduled values at the end.
     return this.tasks
       .createQueryBuilder('task')
-      .setFindOptions({ ...include, where, take: 500 })
-      .orderBy('task.date IS NULL')
-      .addOrderBy('task.date')
+      .setFindOptions({ ...include, where: whereByDate, take: 500 })
+      .orderBy('COALESCE(task.date, task.dueDate) IS NULL')
+      .addOrderBy('COALESCE(task.date, task.dueDate)')
       .addOrderBy('task.startTime IS NULL')
       .addOrderBy('task.startTime')
       .getMany() as Promise<TaskRow[]>;
@@ -101,6 +108,7 @@ export class TasksService {
     return this.find({
       where: [
         { userId, recurrence: 'NONE', date: Between(from, to) },
+        { userId, recurrence: 'NONE', date: IsNull(), dueDate: Between(from, to) },
         { ...repeating, recurrenceEnd: IsNull() },
         { ...repeating, recurrenceEnd: MoreThanOrEqual(from) },
       ],
@@ -108,15 +116,25 @@ export class TasksService {
   }
 
   async agenda(userId: string, date: string) {
-    const [candidates, overdue, unscheduled] = await Promise.all([
+    const [{ timezone }, candidates, overdueRows, unscheduled] = await Promise.all([
+      this.settings.get(userId),
       this.candidates(userId, date, date),
       this.find({
-        where: { userId, recurrence: 'NONE', completedAt: IsNull(), date: LessThan(date) },
-        order: { date: 'ASC' },
+        where: [
+          { userId, recurrence: 'NONE', completedAt: IsNull(), dueDate: LessThanOrEqual(date) },
+          { userId, recurrence: 'NONE', completedAt: IsNull(), dueDate: IsNull(), date: LessThanOrEqual(date) },
+        ],
+        order: { dueDate: 'ASC', date: 'ASC' },
         take: 100,
       }),
-      this.find({ where: { userId, date: IsNull(), completedAt: IsNull() }, take: 100 }),
+      this.find({ where: { userId, date: IsNull(), dueDate: IsNull(), completedAt: IsNull() }, take: 100 }),
     ]);
+    const now = new Date();
+    const overdue = overdueRows.filter((task) => {
+      const dueDate = task.dueDate ?? task.date;
+      if (!dueDate || dueDate < date) return !!dueDate;
+      return dueDate === date && todayIn(timezone, now) === date && now > zonedToUtc(dueDate, task.dueTime ?? '23:59', timezone);
+    });
     return { date, items: occurrencesOn(candidates, date), overdue, unscheduled };
   }
 
@@ -166,19 +184,22 @@ export class TasksService {
       }
     }
     await this.assertCategory(user.id, dto.categoryId);
+    const dueDate = dto.dueDate === undefined && dto.dueTime ? (dto.date ?? null) : (dto.dueDate ?? null);
+    const values = { ...dto, dueDate };
     assertSchedule(
       {
-        date: dto.date ?? null,
-        startTime: dto.startTime ?? null,
-        dueTime: dto.dueTime ?? null,
-        recurrence: dto.recurrence ?? 'NONE',
-        recurrenceDays: dto.recurrenceDays ?? [],
-        recurrenceEnd: dto.recurrenceEnd ?? null,
+        date: values.date ?? null,
+        dueDate,
+        startTime: values.startTime ?? null,
+        dueTime: values.dueTime ?? null,
+        recurrence: values.recurrence ?? 'NONE',
+        recurrenceDays: values.recurrenceDays ?? [],
+        recurrenceEnd: values.recurrenceEnd ?? null,
       },
       reminders.length,
     );
     const id = await this.database.transaction(async (manager) => {
-      const task = await insertRow(manager.getRepository(Task), { ...dto, userId: user.id, assignedMemberId: assignedBy ?? null });
+      const task = await insertRow(manager.getRepository(Task), { ...values, userId: user.id, assignedMemberId: assignedBy ?? null });
       await addReminders(manager, task.id, reminders);
       return task.id;
     });
@@ -190,10 +211,15 @@ export class TasksService {
     const current = await this.editable(user.id, id, assignedBy);
     await this.assertCategory(user.id, dto.categoryId);
     const changes = defined(dto);
-    assertSchedule({ ...current, ...changes }, reminders?.length ?? current.reminders.length);
-    const rescheduled = ['date', 'startTime', 'dueTime'].some((key) => key in changes);
+    const legacyDueDate = changes.date !== undefined ? changes.date : current.date;
+    const normalizedChanges =
+      !('dueDate' in changes) && (changes.date !== undefined || (changes.dueTime && current.date))
+        ? { ...changes, dueDate: legacyDueDate }
+        : changes;
+    assertSchedule({ ...current, ...normalizedChanges }, reminders?.length ?? current.reminders.length);
+    const rescheduled = ['date', 'dueDate', 'startTime', 'dueTime'].some((key) => key in normalizedChanges);
     await this.database.transaction(async (manager) => {
-      await updateRow(manager.getRepository(Task), { id, userId: user.id }, changes, 'Task');
+      await updateRow(manager.getRepository(Task), { id, userId: user.id }, normalizedChanges, 'Task');
       const repo = manager.getRepository(TaskReminder);
       if (reminders) {
         await repo.delete({ taskId: id });
@@ -242,10 +268,12 @@ export class TasksService {
   async postpone(user: AuthUser, id: string, dto: PostponeDto) {
     const task = await this.editable(user.id, id);
     const times = { startTime: dto.startTime ?? task.startTime, dueTime: dto.dueTime ?? task.dueTime };
-    assertSchedule({ ...task, ...times, date: dto.date, recurrence: 'NONE', recurrenceEnd: null }, task.reminders.length);
+    const dueDateOffset = task.date && task.dueDate ? diffDays(task.date, task.dueDate) : 0;
+    const dueDate = task.dueDate || task.dueTime ? addDays(dto.date, dueDateOffset) : null;
+    assertSchedule({ ...task, ...times, date: dto.date, dueDate, recurrence: 'NONE', recurrenceEnd: null }, task.reminders.length);
 
     if (task.recurrence === 'NONE') {
-      return this.update(user, id, { date: dto.date, ...times } as UpdateTaskDto);
+      return this.update(user, id, { date: dto.date, dueDate, ...times } as UpdateTaskDto);
     }
     const localDate = this.occurrenceDate(task, dto.occurrenceDate);
     const movedId = await this.database.transaction(async (manager) => {
@@ -258,6 +286,7 @@ export class TasksService {
         priority: task.priority,
         categoryId: task.categoryId,
         date: dto.date,
+        dueDate,
         ...times,
       });
       await addReminders(manager, moved.id, task.reminders);

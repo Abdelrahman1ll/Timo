@@ -1,5 +1,5 @@
 import { buildRules, type NativeStrings } from '../../../modules/timo-wellbeing';
-import { addDays, toLocalDate } from '../domain/dates';
+import { addDays, diffDays, localInstant, toLocalDate } from '../domain/dates';
 import { allowanceFor, limitStatuses } from '../domain/limits';
 import { occursOn, overdueTasks } from '../domain/recurrence';
 import { MAX_PENDING, planNotifications } from '../notifications/planner';
@@ -20,6 +20,13 @@ describe('recurrence', () => {
 
   it('lists unfinished one-off tasks as overdue', () => {
     expect(overdueTasks([makeTask({ date: '2026-01-01' }), monthly], '2026-02-01')).toHaveLength(1);
+  });
+
+  it('uses the due date and time to detect overdue tasks', () => {
+    const task = makeTask({ date: '2026-12-08', dueDate: '2026-12-09', startTime: '22:00', dueTime: '04:00' });
+    expect(overdueTasks([task], '2026-12-09', localInstant('2026-12-09', '03:59'))).toHaveLength(0);
+    expect(overdueTasks([task], '2026-12-09', localInstant('2026-12-09', '04:01'))).toHaveLength(1);
+    expect(diffDays('2026-12-08', '2026-12-09')).toBe(1);
   });
 });
 
@@ -77,6 +84,19 @@ describe('notification planner', () => {
     const keys = planNotifications({ ...emptySnapshot, tasks: [done] }, {}, texts, now).map((n) => n.key);
     expect(keys).toContain(`task:r:${addDays(tomorrow, 1)}`);
     expect(keys).not.toContain(`task:r:${tomorrow}`);
+  });
+
+  it('plans a due-time reminder on the later due date', () => {
+    const start = toLocalDate(now);
+    const due = addDays(start, 1);
+    const overnight = makeTask({
+      date: start,
+      dueDate: due,
+      startTime: null,
+      dueTime: '23:59',
+      reminders: [{ id: 'due', offsetMinutes: 0, isAlarm: false, snoozedUntil: null }],
+    });
+    expect(planNotifications({ ...emptySnapshot, tasks: [overnight] }, {}, texts, now).map((n) => n.key)).toContain(`task:due:${start}`);
   });
 
   it('stays under the pending limit of iOS', () => {

@@ -1,7 +1,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { Eye, EyeOff, Minus, Plus, type LucideIcon } from 'lucide-react-native';
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   I18nManager,
@@ -304,6 +304,8 @@ export function Stepper({
   max = 1440,
   format = String,
   testID,
+  editable = false,
+  invalidMessage,
 }: {
   label: string;
   value: number;
@@ -313,16 +315,82 @@ export function Stepper({
   max?: number;
   format?: (v: number) => string;
   testID?: string;
+  editable?: boolean;
+  invalidMessage?: string;
 }) {
+  const { colors } = useTheme();
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(value));
+  const [invalid, setInvalid] = useState(false);
+  const editingRef = useRef(false);
+  useEffect(() => {
+    if (!editingRef.current) setDraft(String(value));
+  }, [value]);
+  const beginEditing = () => {
+    editingRef.current = true;
+    setDraft(String(value));
+    setInvalid(false);
+    setEditing(true);
+  };
+  const finishEditing = (next: string) => {
+    if (!editingRef.current) return;
+    editingRef.current = false;
+    const parsed = Number(next);
+    if (!/^\d+$/.test(next) || !Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+      setDraft(String(value));
+      setInvalid(true);
+    } else {
+      setDraft(String(parsed));
+      setInvalid(false);
+      onChange(clamp(parsed));
+    }
+    setEditing(false);
+  };
   return (
-    <View style={styles.toggle}>
-      <AppText style={{ flex: 1 }}>{label}</AppText>
-      <IconButton icon={Minus} label={`${label} −`} onPress={() => onChange(clamp(value - step))} testID={testID && `${testID}-down`} />
-      <AppText variant="heading" style={styles.stepValue} testID={testID}>
-        {format(value)}
-      </AppText>
-      <IconButton icon={Plus} label={`${label} +`} onPress={() => onChange(clamp(value + step))} testID={testID && `${testID}-up`} />
+    <View>
+      <View style={styles.toggle}>
+        <AppText style={{ flex: 1 }}>{label}</AppText>
+        <IconButton icon={Minus} label={`${label} −`} onPress={() => onChange(clamp(value - step))} testID={testID && `${testID}-down`} />
+        {editable && editing ? (
+          <TextInput
+            testID={testID && `${testID}-input`}
+            accessibilityLabel={label}
+            autoFocus
+            keyboardType="number-pad"
+            returnKeyType="done"
+            selectTextOnFocus
+            value={draft}
+            onChangeText={setDraft}
+            onSubmitEditing={() => finishEditing(draft)}
+            onBlur={() => finishEditing(draft)}
+            style={[
+              styles.stepValueInput,
+              { color: colors.ink, backgroundColor: colors.raised, borderColor: invalid ? colors.coral : colors.line },
+            ]}
+          />
+        ) : editable ? (
+          <Pressable
+            testID={testID}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${format(value)}`}
+            onPress={beginEditing}
+            style={styles.stepValue}
+          >
+            <AppText variant="heading">{format(value)}</AppText>
+          </Pressable>
+        ) : (
+          <AppText variant="heading" style={styles.stepValue} testID={testID}>
+            {format(value)}
+          </AppText>
+        )}
+        <IconButton icon={Plus} label={`${label} +`} onPress={() => onChange(clamp(value + step))} testID={testID && `${testID}-up`} />
+      </View>
+      {editable && invalid && invalidMessage ? (
+        <AppText variant="caption" tone="coral" accessibilityLiveRegion="polite">
+          {invalidMessage}
+        </AppText>
+      ) : null}
     </View>
   );
 }
@@ -414,4 +482,5 @@ const styles = StyleSheet.create({
   stepValue: { minWidth: 72, textAlign: 'center' },
   pickerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   week: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  stepValueInput: { minWidth: 72, minHeight: 40, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space.xs, fontFamily: fonts.medium, fontSize: 15, textAlign: 'center' },
 });

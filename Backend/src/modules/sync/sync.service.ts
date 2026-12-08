@@ -90,7 +90,7 @@ export class SyncService {
         .leftJoinAndSelect('task.reminders', 'reminder')
         .leftJoinAndSelect('task.category', 'category')
         .leftJoinAndSelect('task.completions', 'completion', 'completion.localDate >= :from', { from })
-        .where('task.userId = :userId AND (task.completedAt IS NULL OR task.date >= :from)', { userId })
+        .where('task.userId = :userId AND (task.completedAt IS NULL OR task.date >= :from OR task.dueDate >= :from)', { userId })
         .getMany(),
       this.routines
         .createQueryBuilder('routine')

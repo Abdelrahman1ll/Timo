@@ -32,6 +32,8 @@ export class ChildTasksService {
       title: task.title,
       description: task.description,
       date: task.date,
+      dueDate: task.dueDate,
+      startTime: task.startTime,
       dueTime: task.dueTime,
       priority: task.priority,
       recurrence: task.recurrence,

@@ -53,6 +53,7 @@ export async function reportToParent(deviceId: string) {
   const request = store.dispatch(api.endpoints.pairingStatus.initiate(undefined, { forceRefetch: true }));
   const pairing = await request.unwrap().finally(() => request.unsubscribe());
   if (pairing.status !== 'CONNECTED') return;
+  await store.dispatch(api.endpoints.reconnectChildDevice.initiate()).unwrap();
   const capabilities = await wellbeing.getCapabilities();
   await store.dispatch(api.endpoints.updateDevice.initiate({ id: deviceId, capabilities: { ...capabilities } })).unwrap();
   if (!wellbeing.canReadUsage) return;

@@ -16,4 +16,12 @@ describe('TaskEditor', () => {
     await fireEvent.press(screen.getByTestId('task-save'));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: 'Call mum', priority: 'URGENT' }));
   });
+
+  it('shows independent start and due date/time pickers', async () => {
+    await renderWithApp(<TaskEditor {...props} initial={emptyTask('t', '2026-12-08')} onSave={jest.fn()} />);
+    expect(screen.getByTestId('task-start-date')).toBeTruthy();
+    expect(screen.getByTestId('task-start')).toBeTruthy();
+    expect(screen.getByTestId('task-due-date')).toBeTruthy();
+    expect(screen.getByTestId('task-due-time')).toBeTruthy();
+  });
 });

@@ -26,11 +26,23 @@ export function LimitFields({
                 label={t(`common:weekday.${day}`)}
                 step={5}
                 value={form.dayMinutes[String(day)]}
+                editable
+                invalidMessage={t('minutesRange', { min: 0, max: 1440 })}
                 onChange={(v) => onChange({ dayMinutes: { ...form.dayMinutes, [String(day)]: v } })}
               />
             ))
           ) : (
-            <Stepper testID="limit-minutes" label={t('minutes')} step={5} min={5} value={form.minutes} onChange={(minutes) => onChange({ minutes })} />
+            <Stepper
+              testID="limit-minutes"
+              label={t('minutes')}
+              step={5}
+              min={5}
+              max={1440}
+              editable
+              invalidMessage={t('minutesRange', { min: 5, max: 1440 })}
+              value={form.minutes}
+              onChange={(minutes) => onChange({ minutes })}
+            />
           )}
         </>
       ) : null}

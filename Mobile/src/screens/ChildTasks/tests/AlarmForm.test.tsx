@@ -7,7 +7,7 @@ describe('AlarmForm', () => {
   it('offers repeating only for an alarm about a task', async () => {
     const onSend = jest.fn();
     const task = {
-      id: 't', title: 'Homework', description: null, date: '2026-12-05', dueTime: null, priority: 'LOW' as const, recurrence: 'NONE' as const,
+      id: 't', title: 'Homework', description: null, date: '2026-12-05', dueDate: null, startTime: null, dueTime: null, priority: 'LOW' as const, recurrence: 'NONE' as const,
       recurrenceDays: [], recurrenceEnd: null, completedAt: null, reminders: [], status: 'pending' as const,
     };
     await renderWithApp(<AlarmForm initial={emptyAlarm('2026-12-05')} tasks={[task]} busy={false} failure={null} onSend={onSend} />);

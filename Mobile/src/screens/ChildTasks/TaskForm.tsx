@@ -35,7 +35,9 @@ export function TaskForm({ initial, isNew, busy, failure, onSave, onDelete }: {
     <>
       <Input testID="assign-title" label={t('name')} value={task.title} onChangeText={(title) => set({ title })} maxLength={200} />
       <Input testID="assign-description" label={t('description')} value={task.description ?? ''} onChangeText={(v) => set({ description: v || null })} multiline maxLength={2000} />
-      <PickerField testID="assign-date" mode="date" label={t('date')} value={task.date} onChange={(date) => set({ date })} />
+      <PickerField testID="assign-start-date" mode="date" label={t('date')} value={task.date} onChange={(date) => set({ date })} />
+      <PickerField testID="assign-start-time" mode="time" label={t('start')} value={task.startTime} onChange={(startTime) => set({ startTime })} />
+      <PickerField testID="assign-due-date" mode="date" label={t('dueDate')} value={task.dueDate} onChange={(dueDate) => set({ dueDate })} />
       <PickerField testID="assign-due" mode="time" label={t('due')} value={task.dueTime} onChange={(dueTime) => set({ dueTime })} />
       <Field label={t('priority')}>
         <View style={wrap}>

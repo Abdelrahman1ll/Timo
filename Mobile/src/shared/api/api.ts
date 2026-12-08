@@ -223,6 +223,10 @@ export const api = createApi({
       query: (childId) => `/restrictions/children/${childId}`,
       providesTags: ['Family', 'Server'],
     }),
+    reconnectChildDevice: build.mutation<{ connected: boolean }, void>({
+      query: () => ({ url: '/restrictions/device', method: 'POST' }),
+      invalidatesTags: ['Family'],
+    }),
     setParentRule: build.mutation<ParentRule, { childId: string; rule: Partial<ParentRule> & { appIdentifier: string } }>({
       query: ({ childId, rule }) => ({ url: `/restrictions/children/${childId}/rules`, method: 'PUT', body: rule }),
       invalidatesTags: ['Family'],

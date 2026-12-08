@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../../shared/api/api';
-import { addDays, localInstant, minutesOfDay, weekdayOf } from '../../../shared/domain/dates';
+import { addDays, diffDays, localInstant, minutesOfDay, weekdayOf } from '../../../shared/domain/dates';
 import { limitStatuses } from '../../../shared/domain/limits';
 import { habitProgress } from '../../../shared/domain/progress';
 import { occurrencesOn, overdueTasks } from '../../../shared/domain/recurrence';
@@ -42,12 +42,17 @@ export function useHome() {
         label: `${i.title} ${i.startTime}`,
       })),
     ...tasks
-      .filter((task) => task.startTime || task.dueTime)
       .map((task) => {
-        const start = minutesOfDay((task.startTime ?? task.dueTime)!);
-        const end = task.startTime && task.dueTime ? minutesOfDay(task.dueTime) : start + 30;
-        return { key: task.id, start, end, color: task.completed ? '#3FD0BA' : '#FFFFFF', label: `${task.title} ${task.startTime ?? task.dueTime}` };
-      }),
+        const dueDate = task.date && task.dueDate
+          ? addDays(task.occurrenceDate, diffDays(task.date, task.dueDate))
+          : task.dueDate ?? task.date ?? task.occurrenceDate;
+        const time = task.startTime ?? (dueDate === today ? task.dueTime : null);
+        if (!time) return null;
+        const start = minutesOfDay(time);
+        const end = task.startTime && task.dueTime && dueDate === today ? minutesOfDay(task.dueTime) : start + 30;
+        return { key: task.id, start, end, color: task.completed ? '#3FD0BA' : '#FFFFFF', label: `${task.title} ${time}` };
+      })
+      .filter((block): block is NonNullable<typeof block> => block !== null),
   ];
 
   const upcoming = planNotifications(
@@ -73,7 +78,7 @@ export function useHome() {
     nowMinutes: now.getHours() * 60 + now.getMinutes(),
     blocks,
     tasks,
-    overdue: overdueTasks(view.tasks, today).length,
+    overdue: overdueTasks(view.tasks, today, now).length,
     habitsDone: habits.filter((h) => h.progress.done).length,
     habitsTotal: habits.length,
     score: dashboard.data?.today.score ?? null,

@@ -10,6 +10,10 @@ export function addDays(date: string, days: number): string {
   return new Date(noon(date).getTime() + days * 86_400_000).toISOString().slice(0, 10);
 }
 
+export function diffDays(from: string, to: string): number {
+  return Math.round((noon(to).getTime() - noon(from).getTime()) / 86_400_000);
+}
+
 export const weekdayOf = (date: string) => noon(date).getUTCDay() || 7;
 
 export const startOfWeek = (date: string, weekStartsOn = 1) =>

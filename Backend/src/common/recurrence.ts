@@ -2,6 +2,7 @@ import { dateRange, weekdayOf } from './time';
 
 export interface Recurring {
   date: string | null;
+  dueDate?: string | null;
   recurrence: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM';
   recurrenceDays: number[];
   recurrenceEnd: string | null;
@@ -13,8 +14,8 @@ function lastDayOfMonth(date: string): number {
 }
 
 export function occursOn(item: Recurring, day: string): boolean {
+  if (item.recurrence === 'NONE') return (item.date ?? item.dueDate ?? null) === day;
   if (!item.date) return false;
-  if (item.recurrence === 'NONE') return item.date === day;
   if (day < item.date) return false;
   if (item.recurrenceEnd && day > item.recurrenceEnd) return false;
   switch (item.recurrence) {

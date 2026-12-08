@@ -1,5 +1,5 @@
 import type { SnapshotData } from '../api/types';
-import { addDays, dateRange, localInstant, toLocalDate, weekdayOf } from '../domain/dates';
+import { addDays, dateRange, diffDays, localInstant, toLocalDate, weekdayOf } from '../domain/dates';
 import { habitProgress } from '../domain/progress';
 import { occursOn } from '../domain/recurrence';
 
@@ -77,7 +77,9 @@ export function planNotifications(
   if (settings.taskReminders) {
     for (const task of data.tasks) {
       const time = task.startTime ?? task.dueTime;
-      if (!time || !task.date || task.completedAt) continue;
+      const startDate = task.date ?? task.dueDate;
+      if (!time || !startDate || task.completedAt) continue;
+      const dueDateOffset = !task.startTime && task.date && task.dueDate ? diffDays(task.date, task.dueDate) : 0;
       for (const reminder of task.reminders) {
         const base = {
           type: 'TASK' as const,
@@ -88,9 +90,12 @@ export function planNotifications(
         };
         const body = reminder.offsetMinutes ? texts.task.replace('{time}', time) : texts.taskNow;
         const ahead = Math.ceil(reminder.offsetMinutes / 1440);
-        for (const day of dateRange(today, addDays(today, HORIZON_DAYS + ahead))) {
+        const occurrenceFrom = addDays(today, -dueDateOffset);
+        const occurrenceTo = addDays(today, HORIZON_DAYS + ahead - dueDateOffset);
+        for (const day of dateRange(occurrenceFrom, occurrenceTo)) {
           if (!occursOn(task, day) || task.completions.some((c) => c.localDate === day)) continue;
-          const fireAt = localInstant(day, time).getTime() - reminder.offsetMinutes * 60_000;
+          const reminderDate = !task.startTime && task.date ? addDays(day, dueDateOffset) : day;
+          const fireAt = localInstant(reminderDate, time).getTime() - reminder.offsetMinutes * 60_000;
           plan.push({ ...base, key: `task:${reminder.id}:${day}`, body, fireAt });
         }
         if (reminder.snoozedUntil) {

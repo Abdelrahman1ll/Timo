@@ -18,7 +18,8 @@ export default {
   name: 'Title',
   description: 'Description',
   notes: 'Notes',
-  date: 'Date',
+  date: 'Start date',
+  dueDate: 'Due date',
   start: 'Start time',
   due: 'Due time',
   priority: 'Priority',
@@ -41,10 +42,10 @@ export default {
   remove: 'Delete task',
   errors: {
     title: 'Give the task a title.',
-    date: 'Times and repeats need a date.',
+    date: 'Choose a start date for the start time and repeats, and a due date for the due time.',
     days: 'Pick at least one day to repeat on.',
-    order: 'The due time is before the start time.',
-    reminder: 'Reminders need a date and a start or due time.',
+    order: 'The due date and time must be after the start date and time.',
+    reminder: 'Reminders need a start or due date and time.',
     end: 'The repeat ends before it starts.',
   },
 };

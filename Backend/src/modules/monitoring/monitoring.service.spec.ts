@@ -9,7 +9,8 @@ import { MonitoringService } from './monitoring.service';
 
 const parent = { id: 'p1', sessionId: 'a', deviceId: 'pd' };
 const child = { id: 'c1', sessionId: 'b', deviceId: 'cd' };
-const answer = (direction: string) => `v=0\r\nm=video 9 RTP 96\r\na=${direction}\r\n`;
+const cameraOfferSdp = 'v=0\r\nm=audio 9 RTP 111\r\na=sendrecv\r\nm=video 9 RTP 96\r\na=sendonly\r\n';
+const cameraAnswerSdp = 'v=0\r\nm=audio 9 RTP 111\r\na=sendrecv\r\nm=video 9 RTP 96\r\na=recvonly\r\n';
 
 describe('MonitoringService', () => {
   const families = { childOf: jest.fn(), membership: jest.fn(), memberByChild: jest.fn() };
@@ -55,15 +56,20 @@ describe('MonitoringService', () => {
     await expect(service.start({ ...parent, deviceId: null }, 'c1', { kind: 'SCREEN' })).rejects.toThrow(BadRequestException);
   });
 
-  it('carries an offer to the parent and only a receiving answer back', async () => {
+  it('carries child media to the parent and only allows parent audio during camera viewing', async () => {
     const { service, id } = await open();
     await service.accept(child, id);
     await expect(service.signal(parent, id, { type: 'offer', sdp: 'x' })).rejects.toThrow(BadRequestException);
-    await service.signal(child, id, { type: 'offer', sdp: 'o' });
-    await expect(service.read(parent, id, 0)).resolves.toMatchObject({ signals: [{ seq: 1, type: 'offer', sdp: 'o' }] });
+    await service.signal(child, id, { type: 'offer', sdp: cameraOfferSdp });
+    await expect(service.read(parent, id, 0)).resolves.toMatchObject({ signals: [{ seq: 1, type: 'offer', sdp: cameraOfferSdp }] });
     await expect(service.read(child, id, 0)).resolves.toMatchObject({ signals: [] });
-    await expect(service.signal(parent, id, { type: 'answer', sdp: answer('sendrecv') })).rejects.toThrow(BadRequestException);
-    await service.signal(parent, id, { type: 'answer', sdp: answer('recvonly') });
+    await expect(
+      service.signal(parent, id, {
+        type: 'answer',
+        sdp: 'v=0\r\nm=audio 9 RTP 111\r\na=sendrecv\r\nm=video 9 RTP 96\r\na=sendrecv\r\n',
+      }),
+    ).rejects.toThrow(BadRequestException);
+    await service.signal(parent, id, { type: 'answer', sdp: cameraAnswerSdp });
     await expect(service.read(child, id, 0)).resolves.toMatchObject({ signals: [{ type: 'answer' }] });
   });
 

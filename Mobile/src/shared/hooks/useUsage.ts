@@ -5,7 +5,10 @@ import { wellbeing, type AppUsage, type Capabilities, type InstalledApp } from '
 /** Re-read on every return to the app: permissions are granted in system settings. */
 export function useCapabilities() {
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
-  const refresh = useCallback(() => void wellbeing.getCapabilities().then(setCapabilities), []);
+  const refresh = useCallback(
+    () => void wellbeing.getCapabilities().then(setCapabilities).catch((error: Error) => console.warn('Could not read device capabilities:', error.message)),
+    [],
+  );
   useEffect(() => {
     refresh();
     const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
@@ -18,8 +21,10 @@ export function useCapabilities() {
 export function useDeviceUsage(startMs: number, endMs: number) {
   const [usage, setUsage] = useState<AppUsage[]>([]);
   const [apps, setApps] = useState<InstalledApp[]>([]);
+  const [revision, setRevision] = useState(0);
   const { capabilities } = useCapabilities();
   const granted = wellbeing.canReadUsage && !!capabilities?.usageAccess;
+  const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
     if (!granted) return;
     let alive = true;
@@ -28,11 +33,11 @@ export function useDeviceUsage(startMs: number, endMs: number) {
       const known = new Set(a.map((app) => app.packageName));
       setApps(a);
       setUsage(u.filter((x) => known.has(x.packageName)).sort((x, y) => y.totalMs - x.totalMs));
-    });
+    }).catch((error: Error) => console.warn('Could not read app usage:', error.message));
     return () => {
       alive = false;
     };
-  }, [granted, startMs, endMs, capabilities]);
+  }, [granted, startMs, endMs, capabilities, revision]);
   const byPackage = Object.fromEntries(usage.map((u) => [u.packageName, u.totalMs]));
-  return { granted, usage, apps, byPackage, totalMs: usage.reduce((n, u) => n + u.totalMs, 0) };
+  return { granted, usage, apps, byPackage, totalMs: usage.reduce((n, u) => n + u.totalMs, 0), refresh };
 }

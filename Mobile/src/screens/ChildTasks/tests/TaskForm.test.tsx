@@ -14,4 +14,12 @@ describe('TaskForm', () => {
     await fireEvent.press(screen.getByTestId('assign-save'));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: 'Homework' }));
   });
+
+  it('shows separate start and due date/time controls', async () => {
+    await renderWithApp(<TaskForm initial={emptyTask('t', '2026-12-08')} isNew busy={false} failure={null} onSave={jest.fn()} onDelete={jest.fn()} />);
+    expect(screen.getByTestId('assign-start-date')).toBeTruthy();
+    expect(screen.getByTestId('assign-start-time')).toBeTruthy();
+    expect(screen.getByTestId('assign-due-date')).toBeTruthy();
+    expect(screen.getByTestId('assign-due')).toBeTruthy();
+  });
 });

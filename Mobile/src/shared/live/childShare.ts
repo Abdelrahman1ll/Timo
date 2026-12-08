@@ -13,7 +13,7 @@ import { onLiveNudge, watchSession } from './watch';
 export type ShareProblem = 'notifications' | 'permission' | 'failed';
 
 export interface Share {
-  phase: 'idle' | 'starting' | 'sharing';
+  phase: 'idle' | 'requested' | 'starting' | 'sharing';
   session: LiveSession | null;
   problem: ShareProblem | null;
 }
@@ -69,7 +69,7 @@ export async function stopSharing(problem: ShareProblem | null = null) {
 
 export const dismissProblem = () => set({ ...share, problem: null });
 
-/** A parent's request starts sharing at once; the standing notice from `begin` is the child's only word of it. */
+/** A parent's request is only shown to the child; it never begins capture by itself. */
 export async function checkRequest() {
   const { user, status } = store.getState().session;
   if (status !== 'signedIn' || user?.role !== 'CHILD' || sharing()) return;
@@ -81,14 +81,19 @@ export async function checkRequest() {
     return;
   }
   if (sharing()) return;
-  if (session?.status === 'REQUESTED') return begin(session);
-  // Left open by an app that was closed mid-way: nothing is being shared, so close it.
-  if (session) await call(store.dispatch(api.endpoints.endLive.initiate(session.id))).catch(() => undefined);
+  if (session?.status === 'REQUESTED') {
+    if (share.phase !== 'requested' || share.session?.id !== session.id) set({ phase: 'requested', session, problem: null });
+    return;
+  }
+  if (session) {
+    // Never resume capture after an app restart; require the child to approve again.
+    await call(store.dispatch(api.endpoints.endLive.initiate(session.id))).catch(() => undefined);
+  } else if (share.phase === 'requested') {
+    set(IDLE);
+  }
 }
 
 async function permitted({ kind }: LiveSession) {
-  // Screen capture itself is granted in Android's system dialog. Audio is
-  // requested up front for camera (mic), microphone, and screen (device audio) sessions.
   if (Platform.OS !== 'android') return true;
   if (kind === 'CAMERA') {
     const results = await PermissionsAndroid.requestMultiple([
@@ -100,16 +105,17 @@ async function permitted({ kind }: LiveSession) {
       results[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] === PermissionsAndroid.RESULTS.GRANTED
     );
   }
-  return (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)) === PermissionsAndroid.RESULTS.GRANTED;
+  if (kind === 'MICROPHONE') {
+    return (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)) === PermissionsAndroid.RESULTS.GRANTED;
+  }
+  return true;
 }
 
 function capture({ kind, facing: side }: LiveSession): Promise<MediaStream> {
   const { mediaDevices } = webrtc();
-  // react-native-webrtc accepts audio here on Android although its current
-  // Constraints declaration has not caught up with the native implementation.
-  if (kind === 'SCREEN') return mediaDevices.getDisplayMedia({ audio: true } as never) as Promise<MediaStream>;
+  if (kind === 'SCREEN') return mediaDevices.getDisplayMedia({});
   const video = kind === 'CAMERA' ? { facingMode: facingMode(side), width: 640, height: 480, frameRate: 24 } : false;
-  return mediaDevices.getUserMedia({ audio: true, video }) as Promise<MediaStream>;
+  return mediaDevices.getUserMedia({ audio: true, video });
 }
 
 function follow(update: LiveUpdate) {
@@ -119,14 +125,17 @@ function follow(update: LiveUpdate) {
   }
   if (update.kind === 'CAMERA' && update.facing !== facing) {
     facing = update.facing;
-    void stream?.getVideoTracks()[0]?.applyConstraints({ facingMode: facingMode(facing) } as never);
+    const videoTrack = stream?.getVideoTracks()[0];
+    if (videoTrack) {
+      void videoTrack.applyConstraints({ facingMode: facingMode(facing) }).catch(() => void stopSharing('failed'));
+    }
   }
   void link?.receive(update.signals);
 }
 
 /**
- * Starts sharing for a requested session as soon as it is found, with no question put to the child.
- * Nothing is captured before the standing notice is shown, and the child can stop it at any time.
+ * Capture starts only after the child taps Allow. The standing notice is shown before
+ * capture starts, and the child can stop it at any time.
  */
 async function begin(session: LiveSession) {
   set({ phase: 'starting', session, problem: null });
@@ -140,26 +149,39 @@ async function begin(session: LiveSession) {
   };
   try {
     if (!(await notificationsAllowed(true))) return await refuse('notifications');
+    if (cancelled()) return;
     if (!(await permitted(session))) return await refuse('permission');
     if (cancelled()) return;
-    const accepted = await call(store.dispatch(api.endpoints.acceptLive.initiate(session.id)));
-    if (cancelled()) return;
-    const kind = i18n.t(`liveShare:kinds.${accepted.kind}`);
+    const kind = i18n.t(`liveShare:kinds.${session.kind}`);
     await wellbeing.startLiveNotice(
-      accepted.kind,
-      i18n.t('liveShare:noticeTitle', { name: accepted.parentName }),
+      session.kind,
+      i18n.t('liveShare:noticeTitle', { name: session.parentName }),
       i18n.t('liveShare:noticeBody', { what: kind }),
       i18n.t('liveShare:stop'),
     );
+    if (cancelled()) {
+      await wellbeing.stopLiveNotice();
+      return;
+    }
     let captured: MediaStream;
     try {
-      captured = await capture(accepted);
+      captured = await capture(session);
     } catch {
-      return cancelled() ? undefined : await stopSharing('permission');
+      if (cancelled()) {
+        await wellbeing.stopLiveNotice();
+        return;
+      }
+      return await stopSharing('permission');
     }
-    if (cancelled()) return captured.getTracks().forEach((track) => track.stop());
+    if (cancelled()) {
+      captured.getTracks().forEach((track) => track.stop());
+      await wellbeing.stopLiveNotice();
+      return;
+    }
     stream = captured;
-    facing = accepted.facing;
+    facing = session.facing;
+    const accepted = await call(store.dispatch(api.endpoints.acceptLive.initiate(session.id)));
+    if (cancelled()) return;
     // Android's own "stop sharing" control ends the track.
     for (const track of captured.getTracks()) {
       (track as unknown as { addEventListener?(type: string, fn: () => void): void }).addEventListener?.('ended', () => void stopSharing());
@@ -167,6 +189,7 @@ async function begin(session: LiveSession) {
     const failed = () => void stopSharing('failed');
     link = createLink({
       iceServers: accepted.iceServers,
+      audioDirection: accepted.kind === 'CAMERA' ? 'sendrecv' : 'sendonly',
       send: (signal) => call(store.dispatch(api.endpoints.sendLiveSignal.initiate({ id: accepted.id, signal }))),
       onState: (state) => state === 'failed' && failed(),
       onError: failed,
@@ -176,6 +199,23 @@ async function begin(session: LiveSession) {
     await link.offer(captured);
   } catch {
     if (!cancelled()) await stopSharing('failed');
+  }
+}
+
+export async function allowSharing() {
+  const { session, phase } = share;
+  if (phase !== 'requested' || !session) return;
+  await begin(session);
+}
+
+export async function declineSharing() {
+  const { session, phase } = share;
+  if (phase !== 'requested' || !session) return;
+  try {
+    await call(store.dispatch(api.endpoints.declineLive.initiate(session.id)));
+    if (share.session?.id === session.id) set(IDLE);
+  } catch {
+    set({ ...share, problem: 'failed' });
   }
 }
 

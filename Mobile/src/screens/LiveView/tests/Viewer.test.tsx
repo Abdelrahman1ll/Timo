@@ -19,4 +19,19 @@ describe('Viewer', () => {
     await fireEvent.press(screen.getByTestId('live-turn'));
     expect(model.turn).toHaveBeenCalled();
   });
+
+  it('shows connecting until a video frame is rendered', async () => {
+    const onVideoFrame = jest.fn();
+    await renderWithApp(<Viewer model={{ ...model, phase: 'connecting', streamUrl: 'stream://1', onVideoFrame } as LiveViewModel} />);
+    expect(screen.getByTestId('live-status')).toHaveTextContent(/Approved\. Connecting and waiting for media/);
+    await fireEvent(screen.getByTestId('live-video'), 'dimensionsChange', { nativeEvent: { width: 640, height: 480 } });
+    expect(onVideoFrame).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the parent mute their microphone during a camera viewing', async () => {
+    const toggleMic = jest.fn();
+    await renderWithApp(<Viewer model={{ ...model, phase: 'connecting', micReady: true, micOn: true, toggleMic } as LiveViewModel} />);
+    await fireEvent.press(screen.getByTestId('live-mic'));
+    expect(toggleMic).toHaveBeenCalledTimes(1);
+  });
 });

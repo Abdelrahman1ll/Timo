@@ -21,6 +21,7 @@ const ar: typeof en = {
   fromParent: 'حدّده ولي أمرك',
   parentBlocked: 'محظور',
   parentBudget: '{{total}} يوميًا',
+  appUsageProgress: 'استُخدم {{used}} من {{allowed}} · المتبقي {{remaining}}',
   parentHours: 'متوقف من {{start}} إلى {{end}}',
   protectionManaged: 'ولي أمرك وضع قواعد حظر، لذلك يفضل التفعيل شغال إجباريًا.',
   permissions: 'الأذونات',

@@ -92,6 +92,7 @@ export interface Task {
   description: string | null;
   notes: string | null;
   date: string | null;
+  dueDate: string | null;
   startTime: string | null;
   dueTime: string | null;
   priority: Priority;
@@ -246,12 +247,12 @@ export type TaskStatus = 'completed' | 'pending' | 'overdue' | 'scheduled';
 
 export type AssignedTask = Pick<
   Task,
-  'id' | 'title' | 'description' | 'date' | 'dueTime' | 'priority' | 'recurrence' | 'recurrenceDays' | 'recurrenceEnd' | 'completedAt'
+  'id' | 'title' | 'description' | 'date' | 'dueDate' | 'startTime' | 'dueTime' | 'priority' | 'recurrence' | 'recurrenceDays' | 'recurrenceEnd' | 'completedAt'
 > & { reminders: Pick<Reminder, 'id' | 'offsetMinutes' | 'isAlarm'>[]; status: TaskStatus };
 
 export type AssignedTaskInput = Pick<
   Task,
-  'title' | 'description' | 'dueTime' | 'priority' | 'recurrence' | 'recurrenceDays' | 'recurrenceEnd'
+  'title' | 'description' | 'dueDate' | 'startTime' | 'dueTime' | 'priority' | 'recurrence' | 'recurrenceDays' | 'recurrenceEnd'
 > & { date: string; reminders: Pick<Reminder, 'offsetMinutes' | 'isAlarm'>[] };
 
 export interface ChildProgress {

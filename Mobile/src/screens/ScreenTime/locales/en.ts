@@ -19,6 +19,7 @@ export default {
   fromParent: 'Set by your parent',
   parentBlocked: 'Blocked',
   parentBudget: '{{total}} a day',
+  appUsageProgress: '{{used}} used of {{allowed}} · {{remaining}} left',
   parentHours: 'Off from {{start}} to {{end}}',
   protectionManaged: 'Your parent set blocking rules, so this stays active.',
   permissions: 'Permissions',

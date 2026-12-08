@@ -2,6 +2,7 @@ package expo.modules.timowellbeing
 
 import android.content.Context
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -23,8 +24,16 @@ class TimoWellbeingModule : Module() {
       appContext.reactContext?.let { LiveService.stop(it) }
     }
 
-    AsyncFunction("startLiveNotice") { kind: String, title: String, body: String, stop: String ->
-      LiveService.start(context, kind, title, body, stop)
+    AsyncFunction("startLiveNotice") { kind: String, title: String, body: String, stop: String, promise: Promise ->
+      LiveService.start(
+        context,
+        kind,
+        title,
+        body,
+        stop,
+        onStarted = { promise.resolve() },
+        onFailure = { error -> promise.reject("LIVE_NOTICE_FAILED", error.message, error) },
+      )
     }
 
     AsyncFunction("stopLiveNotice") {

@@ -14,6 +14,15 @@ describe('a child\u2019s day', () => {
     expect(daySchedule(data, today).map((e) => e.key)).toEqual(['item-1', 'late', 'loose']);
   });
 
+  it('does not place a later due time into the start day timeline', () => {
+    const data = {
+      ...emptySnapshot,
+      tasks: [makeTask({ date: today, dueDate: '2026-12-06', dueTime: '04:00' })],
+    };
+    expect(daySchedule(data, today)[0]).toMatchObject({ time: null });
+    expect(daySchedule(data, '2026-12-06')).toHaveLength(0);
+  });
+
   it('counts only the parent\u2019s tasks and lists those still to come', () => {
     const work = parentWork(
       [

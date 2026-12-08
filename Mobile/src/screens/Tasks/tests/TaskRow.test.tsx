@@ -11,4 +11,14 @@ describe('TaskRow', () => {
     await fireEvent.press(screen.getByTestId('check-Write report'));
     expect(onToggle).toHaveBeenCalled();
   });
+
+  it('shows both dates for a task that crosses midnight', async () => {
+    const task = {
+      ...makeTask({ date: '2026-12-08', dueDate: '2026-12-09', startTime: '22:00', dueTime: '04:00' }),
+      occurrenceDate: '2026-12-08',
+      completed: false,
+    };
+    await renderWithApp(<TaskRow task={task} showDate onToggle={jest.fn()} onPress={jest.fn()} />);
+    expect(screen.getByText(/22:00 → 9 Dec 04:00/)).toBeTruthy();
+  });
 });

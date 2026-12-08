@@ -24,6 +24,7 @@ export default {
   limit: 'Daily limit',
   limitOn: 'Limit daily time',
   minutes: 'Minutes per day',
+  minutesRange: 'Enter a whole number from {{min}} to {{max}} minutes.',
   perDay: 'Different limits per day',
   schedule: 'Block on a schedule',
   from: 'From',

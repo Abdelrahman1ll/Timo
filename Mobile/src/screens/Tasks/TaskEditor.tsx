@@ -54,9 +54,10 @@ export function TaskEditor({
     <>
       <Input testID="task-title" label={t('name')} value={task.title} onChangeText={(title) => set({ title })} maxLength={200} />
       <Input label={t('description')} value={task.description ?? ''} onChangeText={(v) => set({ description: v || null })} multiline />
-      <PickerField testID="task-date" mode="date" label={t('date')} value={task.date} onChange={(date) => set({ date })} />
+      <PickerField testID="task-start-date" mode="date" label={t('date')} value={task.date} onChange={(date) => set({ date })} />
       <PickerField testID="task-start" mode="time" label={t('start')} value={task.startTime} onChange={(startTime) => set({ startTime })} />
-      <PickerField mode="time" label={t('due')} value={task.dueTime} onChange={(dueTime) => set({ dueTime })} />
+      <PickerField testID="task-due-date" mode="date" label={t('dueDate')} value={task.dueDate} onChange={(dueDate) => set({ dueDate })} />
+      <PickerField testID="task-due-time" mode="time" label={t('due')} value={task.dueTime} onChange={(dueTime) => set({ dueTime })} />
       <Field label={t('priority')}>
         <View style={wrap}>
           {PRIORITIES.map((p) => (

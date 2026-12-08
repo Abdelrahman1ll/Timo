@@ -13,11 +13,22 @@ describe('taskForm', () => {
     [{ title: 'A', date: null, startTime: '09:00' }, 'date'],
     [{ title: 'A', recurrence: 'CUSTOM' as const }, 'days'],
     [{ title: 'A', recurrenceEnd: '2026-01-01' }, 'end'],
-    [{ title: 'A', startTime: '10:00', dueTime: '09:00' }, 'order'],
+    [{ title: 'A', dueDate: '2026-12-05', startTime: '10:00', dueTime: '09:00' }, 'order'],
     [{ title: 'A', reminders: [{ id: 'r', offsetMinutes: 0, isAlarm: false, snoozedUntil: null }] }, 'reminder'],
     [{ title: 'A' }, null],
   ])('validates %j', (patch, expected) => {
     expect(validateTask({ ...base, ...patch })).toBe(expected);
+  });
+
+  it('accepts a due time on the following day', () => {
+    expect(
+      validateTask({ ...base, title: 'A', startTime: '22:00', dueDate: '2026-12-06', dueTime: '04:00' }),
+    ).toBeNull();
+  });
+
+  it('rejects due date-times earlier than the start date-time', () => {
+    expect(validateTask({ ...base, title: 'A', dueDate: '2026-12-04', dueTime: '23:00' })).toBe('order');
+    expect(validateTask({ ...base, title: 'A', dueDate: '2026-12-05', startTime: '09:00', dueTime: '08:59' })).toBe('order');
   });
 
   it('adds and removes a reminder', () => {

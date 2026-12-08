@@ -42,7 +42,15 @@ export function ScreenTimeScreen() {
         ) : null}
       </Card>
 
-      <ParentRules rules={model.parentRules} usageMs={model.usageByPackage} phoneMs={model.phoneMs} measured={model.measured} today={model.today} />
+      <ParentRules
+        rules={model.parentRules}
+        usageMs={model.usageByPackage}
+        phoneMs={model.phoneMs}
+        measured={model.measured}
+        today={model.today}
+        icons={model.usageIcons}
+        warningPercent={model.warningPercent}
+      />
 
       <Section title={t('remaining')}>
         {model.limits.length ? (

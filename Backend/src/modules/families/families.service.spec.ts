@@ -75,6 +75,15 @@ describe('FamiliesService', () => {
     await expect(subject.parentOf('m1')).resolves.toEqual({ parentId: 'p1', childId: 'c1', childName: 'Omar' });
   });
 
+  it('reattaches a paired child to a replacement installation and informs the parent', async () => {
+    const { subject, repo } = await setup();
+    repo(FamilyMember).findOne.mockResolvedValue({ id: 'm1', deviceId: 'old-device', family: { parentId: 'p1' } });
+    repo(FamilyMember).update.mockResolvedValue({ affected: 1 });
+    await expect(subject.reconnectDevice('c1', 'new-device')).resolves.toEqual({ connected: true });
+    expect(repo(FamilyMember).update).toHaveBeenCalledWith({ id: 'm1' }, { deviceId: 'new-device' });
+    expect(notifications.pushToUser).toHaveBeenCalledWith('p1', { data: { type: 'FAMILY' } });
+  });
+
   it('refuses to connect a child twice', async () => {
     const { subject, repo, dataSource } = await setup();
     repo(FamilyMember).insert.mockRejectedValue(new QueryFailedError('insert', [], Object.assign(new Error(), { code: 'ER_DUP_ENTRY' })));

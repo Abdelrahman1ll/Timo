@@ -4,6 +4,7 @@ import DeviceActivity
 import FamilyControls
 import Foundation
 import ManagedSettings
+import Security
 
 struct ShieldRules: Decodable {
   struct Window: Decodable { let days: [Int]; let start: Int; let end: Int }
@@ -85,12 +86,60 @@ enum ShieldEngine {
   // MARK: - Selections
 
   static func saveSelection(_ selection: FamilyActivitySelection, id: String) throws {
-    defaults.set(try JSONEncoder().encode(selection), forKey: "selection|\(id)")
+    let data = try JSONEncoder().encode(selection)
+    try saveSelectionBackup(data, id: id)
+    defaults.set(data, forKey: "selection|\(id)")
   }
 
   static func selection(id: String) -> FamilyActivitySelection? {
-    guard let data = defaults.data(forKey: "selection|\(id)") else { return nil }
+    let key = "selection|\(id)"
+    if let data = defaults.data(forKey: key), let selection = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) {
+      return selection
+    }
+    guard let data = selectionBackup(id: id) else { return nil }
+    defaults.set(data, forKey: key)
     return try? JSONDecoder().decode(FamilyActivitySelection.self, from: data)
+  }
+
+  private static func selectionBackupQuery(id: String) -> [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "com.timo.app.family-control-selection",
+      kSecAttrAccount as String: id,
+    ]
+  }
+
+  private static func selectionBackup(id: String) -> Data? {
+    var query = selectionBackupQuery(id: id)
+    query[kSecReturnData as String] = true
+    query[kSecMatchLimit as String] = kSecMatchLimitOne
+    var result: CFTypeRef?
+    let status = SecItemCopyMatching(query as CFDictionary, &result)
+    guard status == errSecSuccess else {
+      if status != errSecItemNotFound {
+        NSLog("Timo: could not restore Screen Time selection (%d)", status)
+      }
+      return nil
+    }
+    return result as? Data
+  }
+
+  private static func saveSelectionBackup(_ data: Data, id: String) throws {
+    let query = selectionBackupQuery(id: id)
+    let attributes = [kSecValueData as String: data]
+    var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+    if status == errSecItemNotFound {
+      var item = query
+      item[kSecValueData as String] = data
+      item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+      status = SecItemAdd(item as CFDictionary, nil)
+      if status == errSecDuplicateItem {
+        status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+      }
+    }
+    guard status == errSecSuccess else {
+      throw NSError(domain: NSOSStatusErrorDomain, code: Int(status), userInfo: [NSLocalizedDescriptionKey: "Could not securely save the Screen Time selection."])
+    }
   }
 
   static func tokens(_ identifiers: [String]) -> ShieldTokens {

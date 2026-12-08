@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { formatDate } from '../../shared/domain/dates';
+import { addDays, diffDays, formatDate } from '../../shared/domain/dates';
 import type { Occurrence } from '../../shared/domain/recurrence';
 import { useTheme } from '../../shared/theme/useTheme';
 import { CheckCircle } from '../../shared/ui/feedback';
@@ -10,9 +10,27 @@ export function TaskRow({ task, showDate, onToggle, onPress }: { task: Occurrenc
   const { t, i18n } = useTranslation('tasks');
   const { colors } = useTheme();
   const flag = { LOW: colors.line, MEDIUM: colors.primary, HIGH: colors.sun, URGENT: colors.coral }[task.priority];
+  const startDate = task.date ?? task.dueDate;
+  const dueDate = task.date && task.dueDate
+    ? addDays(task.occurrenceDate, diffDays(task.date, task.dueDate))
+    : task.dueDate ?? task.occurrenceDate;
+  const startDateText = showDate && startDate ? formatDate(task.occurrenceDate, i18n.language, { day: 'numeric', month: 'short' }) : null;
+  const dueDateText = showDate && dueDate && dueDate !== task.occurrenceDate
+    ? formatDate(dueDate, i18n.language, { day: 'numeric', month: 'short' })
+    : null;
+  const schedule = dueDateText
+    ? [
+        startDateText ? `${startDateText}${task.startTime ? ` ${task.startTime}` : ''}` : task.startTime,
+        `${dueDateText}${task.dueTime ? ` ${task.dueTime}` : ''}`,
+      ]
+        .filter(Boolean)
+        .join(' → ')
+    : task.startTime && task.dueTime
+      ? `${task.startTime}–${task.dueTime}`
+      : task.startTime ?? task.dueTime;
   const when = [
-    showDate && task.date ? formatDate(task.occurrenceDate, i18n.language, { day: 'numeric', month: 'short' }) : null,
-    task.startTime && task.dueTime ? `${task.startTime}–${task.dueTime}` : (task.startTime ?? task.dueTime),
+    dueDateText ? null : startDateText,
+    schedule,
     task.recurrence !== 'NONE' ? t(`repeats.${task.recurrence}`) : null,
     task.category?.name,
     task.assignedMemberId ? t('fromParent') : null,

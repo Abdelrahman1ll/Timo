@@ -1,17 +1,28 @@
 import { assertSchedule } from './task-rules';
 
-const base = { date: '2026-12-05', startTime: '09:00', dueTime: null, recurrence: 'NONE', recurrenceDays: [], recurrenceEnd: null };
+const base = { date: '2026-12-05', dueDate: '2026-12-05', startTime: '09:00', dueTime: null, recurrence: 'NONE', recurrenceDays: [], recurrenceEnd: null };
 
 describe('assertSchedule', () => {
   it('accepts a consistent schedule', () => {
     expect(() => assertSchedule(base, 1)).not.toThrow();
   });
 
+  it('accepts a task that finishes after midnight', () => {
+    expect(() => assertSchedule({ ...base, dueDate: '2026-12-09', dueTime: '04:00' }, 0)).not.toThrow();
+  });
+
+  it('compares the complete date and time instead of comparing times alone', () => {
+    expect(() => assertSchedule({ ...base, dueDate: '2026-12-04', dueTime: '22:00' }, 0)).toThrow('Due date and time');
+    expect(() => assertSchedule({ ...base, dueDate: '2026-12-05', dueTime: '08:59' }, 0)).toThrow('Due date and time');
+    expect(() => assertSchedule({ ...base, dueDate: '2026-12-05', dueTime: '09:00' }, 0)).toThrow('Due date and time');
+  });
+
   it.each([
-    [{ ...base, date: null }, 0, 'A time needs a date'],
+    [{ ...base, date: null }, 0, 'A start time needs a start date'],
+    [{ ...base, dueDate: null, dueTime: '10:00' }, 0, 'A due time needs a due date'],
     [{ ...base, recurrence: 'CUSTOM' }, 0, 'Choose at least one day'],
-    [{ ...base, dueTime: '08:00' }, 0, 'Due time is before start time'],
-    [{ ...base, startTime: null }, 1, 'Reminders need a date'],
+    [{ ...base, dueDate: null, startTime: null }, 1, 'Reminders need a start or due date and time'],
+    [{ ...base, startTime: null }, 1, 'Reminders need a start or due date and time'],
   ])('refuses %o', (task, reminders, message) => {
     expect(() => assertSchedule(task, reminders)).toThrow(message);
   });

@@ -1,5 +1,5 @@
 import { occursOn, type Recurring } from '../../../common/recurrence';
-import { addDays, dateRange, weekdayOf, zonedToUtc } from '../../../common/time';
+import { addDays, dateRange, diffDays, weekdayOf, zonedToUtc } from '../../../common/time';
 import { habitProgress } from '../../habits/helpers/streaks';
 
 export interface UpcomingReminder {
@@ -20,6 +20,7 @@ export interface ReminderSources {
   tasks: (Recurring & {
     id: string;
     title: string;
+    dueDate: string | null;
     startTime: string | null;
     dueTime: string | null;
     completedAt: Date | null;
@@ -59,18 +60,23 @@ export function buildReminders(
 
   // Reminders can fire days before their occurrence, so look ahead by the largest offset.
   const maxOffset = Math.max(0, ...sources.tasks.flatMap((t) => t.reminders.map((r) => r.offsetMinutes)));
-  const taskDays = dateRange(from, addDays(to, Math.ceil(maxOffset / 1440)));
+  const reminderLookahead = Math.ceil(maxOffset / 1440);
   const inRange = (iso: string) =>
     iso >= zonedToUtc(from, '00:00', timezone).toISOString() &&
     iso < zonedToUtc(addDays(to, 1), '00:00', timezone).toISOString();
 
   for (const task of sources.tasks) {
     const time = task.startTime ?? task.dueTime;
-    if (!time || task.completedAt) continue;
-    for (const day of taskDays) {
+    const startDate = task.date ?? task.dueDate;
+    if (!time || !startDate || task.completedAt) continue;
+    const dueDateOffset = !task.startTime && task.date && task.dueDate ? diffDays(task.date, task.dueDate) : 0;
+    const occurrenceFrom = addDays(from, -dueDateOffset);
+    const occurrenceTo = addDays(to, reminderLookahead - dueDateOffset);
+    for (const day of dateRange(occurrenceFrom, occurrenceTo)) {
       if (!occursOn(task, day) || task.completions.some((c) => c.localDate === day)) continue;
+      const reminderDate = !task.startTime && task.date ? addDays(day, dueDateOffset) : day;
       for (const reminder of task.reminders) {
-        const fireAt = at(day, time, reminder.offsetMinutes);
+        const fireAt = at(reminderDate, time, reminder.offsetMinutes);
         if (!inRange(fireAt)) continue;
         result.push({
           key: `task:${reminder.id}:${day}`,

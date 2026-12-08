@@ -9,7 +9,7 @@ import { ParentalRule } from './entities/parental-rule.entity';
 import { RestrictionsService } from './restrictions.service';
 
 describe('RestrictionsService', () => {
-  const families = { memberByChild: jest.fn(), childOf: jest.fn() };
+  const families = { memberByChild: jest.fn(), childOf: jest.fn(), reconnectDevice: jest.fn() };
   const sync = { bump: jest.fn() };
   const setup = () =>
     build(RestrictionsService, [ChildApp, ParentalRule, UsageRecord], [
@@ -28,6 +28,13 @@ describe('RestrictionsService', () => {
     jest.clearAllMocks();
     families.memberByChild.mockResolvedValue(member);
     families.childOf.mockResolvedValue(member);
+    families.reconnectDevice.mockResolvedValue({ connected: true });
+  });
+
+  it('reattaches a child account to its current installation', async () => {
+    const { subject } = await setup();
+    await expect(subject.reconnectDevice({ ...user, role: 'CHILD', deviceId: 'new-device' })).resolves.toEqual({ connected: true });
+    expect(families.reconnectDevice).toHaveBeenCalledWith(user.id, 'new-device');
   });
 
   it('takes the app list only from the connected device', async () => {

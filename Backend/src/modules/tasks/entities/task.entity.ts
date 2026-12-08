@@ -16,6 +16,7 @@ export type RecurrenceType = (typeof RecurrenceType)[keyof typeof RecurrenceType
 // so a 07:00 task stays at 07:00 after travel or a clock change.
 @Entity('tasks')
 @Index(['userId', 'date'])
+@Index('IDX_tasks_user_dueDate', ['userId', 'dueDate'])
 @Index(['userId', 'completedAt'])
 export class Task {
   @UuidKey() id!: string;
@@ -27,6 +28,7 @@ export class Task {
   @Column({ type: 'text', nullable: true }) description!: string | null;
   @Column({ type: 'text', nullable: true }) notes!: string | null;
   @Column({ ...varchar(10), nullable: true }) date!: string | null;
+  @Column({ ...varchar(10), nullable: true }) dueDate!: string | null;
   @Column({ type: 'text', nullable: true }) startTime!: string | null;
   @Column({ type: 'text', nullable: true }) dueTime!: string | null;
   @Column({ type: 'enum', enum: Object.values(TaskPriority), default: 'MEDIUM' }) priority!: TaskPriority;

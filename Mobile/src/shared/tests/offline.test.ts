@@ -38,6 +38,18 @@ describe('offline changes', () => {
     expect(twice.limits[0].exceptions).toHaveLength(1);
   });
 
+  it('moves a postponed task while preserving its multi-day duration', () => {
+    const task = makeTask({ date: '2026-12-08', dueDate: '2026-12-10', startTime: '22:00', dueTime: '04:00' });
+    const moved = applyOp({ ...emptySnapshot, tasks: [task] }, {
+      type: 'task.postpone',
+      id: task.id,
+      occurrenceDate: '2026-12-08',
+      date: '2026-12-09',
+      copyId: 'copy',
+    });
+    expect(moved.tasks[0]).toMatchObject({ date: '2026-12-09', dueDate: '2026-12-11' });
+  });
+
   it('stay queued without a connection', async () => {
     const store = storeWithChange();
     await expect(store.dispatch(flushOutbox())).resolves.toBe(false);

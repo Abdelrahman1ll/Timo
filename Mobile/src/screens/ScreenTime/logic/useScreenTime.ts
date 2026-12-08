@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { wellbeing, type PermissionKind } from '../../../../modules/timo-wellbeing';
 import { api } from '../../../shared/api/api';
@@ -48,6 +48,11 @@ export function useScreenTime() {
   // Data saved before parental rules existed has none.
   const parentRules = view.restrictions ?? [];
   const managed = parentRules.length > 0;
+  useEffect(() => {
+    if (!device.granted) return;
+    const timer = setInterval(device.refresh, 30_000);
+    return () => clearInterval(timer);
+  }, [device.granted, device.refresh]);
 
   const setProtection = async (enabled: boolean) => {
     if (managed && !enabled) return;
@@ -71,6 +76,8 @@ export function useScreenTime() {
     managed,
     parentRules,
     usageByPackage: device.byPackage,
+    usageIcons: Object.fromEntries(device.apps.map((app) => [app.packageName, app.icon])),
+    warningPercent: view.settings.limitWarningPercent,
     phoneMs: device.totalMs,
     today,
     grant: async (kind: PermissionKind) => {

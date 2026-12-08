@@ -26,6 +26,7 @@ const ar: typeof en = {
   limit: 'الحد اليومي',
   limitOn: 'تحديد وقت يومي',
   minutes: 'دقائق في اليوم',
+  minutesRange: 'أدخل عددًا صحيحًا من {{min}} إلى {{max}} دقيقة.',
   perDay: 'حدود مختلفة لكل يوم',
   schedule: 'حجب وفق جدول',
   from: 'من',
