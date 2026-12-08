@@ -100,6 +100,47 @@ describe('TasksService', () => {
     );
   });
 
+  it('stores and returns local midnight and early-morning schedule values unchanged', async () => {
+    const { subject, repo } = await setup();
+    const stored = {
+      id: 'new',
+      userId: user.id,
+      assignedMemberId: null,
+      title: 'Early task',
+      date: '2026-12-09',
+      startTime: '00:20',
+      dueDate: '2026-12-09',
+      dueTime: '04:30',
+      recurrence: 'NONE',
+      recurrenceDays: [],
+      recurrenceEnd: null,
+      reminders: [],
+    };
+    repo(Task).findOneByOrFail.mockResolvedValue(stored);
+    repo(Task).findOne.mockResolvedValue(stored);
+
+    const result = await subject.create(user, {
+      title: stored.title,
+      date: stored.date,
+      startTime: stored.startTime,
+      dueDate: stored.dueDate,
+      dueTime: stored.dueTime,
+    });
+
+    expect(repo(Task).insert).toHaveBeenCalledWith(expect.objectContaining({
+      date: '2026-12-09',
+      startTime: '00:20',
+      dueDate: '2026-12-09',
+      dueTime: '04:30',
+    }));
+    expect(result).toMatchObject({
+      date: '2026-12-09',
+      startTime: '00:20',
+      dueDate: '2026-12-09',
+      dueTime: '04:30',
+    });
+  });
+
   it('tells the parent when an assigned task is first completed', async () => {
     const { subject, repo } = await setup();
     repo(Task).findOne.mockResolvedValue(assigned);

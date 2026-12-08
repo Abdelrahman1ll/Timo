@@ -55,9 +55,20 @@ child sees every rule on the Screen time tab.
 **What the child's phone needs:** *Usage access* and *Display over other apps*, granted in system
 settings. The parent is warned when the phone last reported it cannot enforce.
 
-**What a child can still do:** revoke those permissions, force stop or uninstall the app, or sign out,
-which removes the rules from the phone until they sign in again. Preventing that needs Android device
-owner management, which this app does not use. iOS children are not supported.
+**Uninstall protection:** a normal install and Android's basic Device Administrator permission do not
+prevent a child from disabling the permission and removing Timo. The app reports protection as active
+only when Android confirms that Timo is the fully managed Device Owner and the system's
+`setUninstallBlocked` policy is enabled. This requires Android Managed Provisioning through an
+organization or MDM, normally before the child's account is set up and often after a factory reset.
+Timo does not enroll or reset a phone by itself; an organization/MDM must provision Timo as Device
+Owner using the receiver `com.timo.app/expo.modules.timowellbeing.GuardAdminReceiver`. The ordinary
+`ACTION_ADD_DEVICE_ADMIN` prompt is not Device Owner enrollment. This build has no self-service QR
+provisioning flow. While protection is active, Android also restricts app management, safe boot,
+debugging and factory reset. Parent authentication releases those policies for five minutes. A
+recovery-level wipe can still remove device management; the app does not claim to prevent that.
+
+On iOS, Family Controls and Managed Settings can shield selected apps but cannot prevent Timo itself
+from being deleted. That requires supervised-device management and an MDM removal restriction.
 
 ### Tasks and alarms
 

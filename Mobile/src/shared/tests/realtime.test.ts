@@ -41,7 +41,6 @@ describe('realtime', () => {
   let stop: () => void;
 
   beforeEach(() => {
-    jest.useFakeTimers();
     jest.clearAllMocks();
     socket = fakeSocket();
     jest.mocked(io).mockReturnValue(socket as never);
@@ -81,7 +80,7 @@ describe('realtime', () => {
     const { auth } = jest.mocked(io).mock.calls[0][1 as never] as unknown as { auth: (send: Handler) => void };
     const send = jest.fn();
     auth(send);
-    await jest.advanceTimersByTimeAsync(0);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(send).toHaveBeenCalledWith({ token: 'fresh' });
   });
 
@@ -92,6 +91,7 @@ describe('realtime', () => {
   });
 
   it('retries a refused connection after refreshing, backing off', () => {
+    jest.useFakeTimers();
     signIn();
     socket.active = false;
     socket.handlers.connect_error();
@@ -106,6 +106,7 @@ describe('realtime', () => {
   });
 
   it('leaves network drops to Socket.IO', () => {
+    jest.useFakeTimers();
     signIn();
     socket.handlers.disconnect();
     jest.advanceTimersByTime(60_000);
@@ -237,6 +238,5 @@ describe('live viewing', () => {
     jest.setSystemTime(Date.now() + UNCONFIRMED_MS + 1);
     watch.poke();
     expect(gone).toHaveBeenCalled();
-    jest.useRealTimers();
   });
 });

@@ -53,10 +53,22 @@ Its development account is the one in `.env.example`. Never use that account on 
 | `ADMIN_API_KEY` | Enables `POST /notifications/announcements` (header `x-admin-key`) |
 | `FIREBASE_SERVICE_ACCOUNT_FILE` | FCM for Android push |
 | `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`, `APNS_PRODUCTION` | APNs for iOS push |
-| `LIVE_ICE_SERVERS` | JSON array of WebRTC STUN/TURN servers for live viewing (a public Google STUN server) |
+| `LIVE_ICE_SERVERS` | Optional JSON array of STUN servers only; defaults to Google's public STUN server |
+| `TURN_URLS` | Comma-separated TURN/TURNS URLs; required for reliable viewing across restrictive networks |
+| `TURN_SHARED_SECRET` | Coturn REST shared secret (32+ characters); server-only, never put in the mobile app |
+| `TURN_CREDENTIAL_TTL_SECONDS` | Lifetime of generated TURN credentials (default 3600; minimum 1800) |
 
 Without push credentials everything else works; push deliveries are recorded as `FAILED` and devices
-sync on launch, reconnect and periodically instead.
+sync on launch, reconnect and periodically instead. The backend does not relay live media: it only
+authorizes sessions and exchanges SDP/ICE signaling. Without TURN credentials and a reachable TURN
+server, live viewing falls back to STUN-only direct connections and may fail between different networks.
+
+For production, run Coturn on a public VPS with a stable public address, `use-auth-secret`,
+`static-auth-secret` set to the same value as `TURN_SHARED_SECRET`, and `realm` set to its DNS name.
+Open UDP/TCP 3478, TLS TCP 5349 if configured, and the UDP relay range configured in Coturn at both
+the host firewall and cloud firewall. Install a valid certificate for `turns:` endpoints. Hostinger
+shared web hosting does not provide the UDP relay ports a TURN server needs; use a VPS or managed TURN
+provider if those ports cannot be opened. Keep `TURN_SHARED_SECRET` only in the backend environment.
 
 ## Layout
 

@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { compareLocalDateTimes } from '../../../common/time';
 
 export interface TaskSchedule {
   date: string | null;
@@ -21,7 +22,13 @@ export function assertSchedule(task: TaskSchedule, reminderCount: number) {
   if (task.recurrence === 'CUSTOM' && !task.recurrenceDays.length) fail('Choose at least one day to repeat on');
   if (task.recurrenceEnd && task.date && task.recurrenceEnd < task.date) fail('Repeat end is before the start date');
   if (task.date && task.dueDate && task.dueDate < task.date) fail('Due date and time must be after the start date and time');
-  if (task.date && task.dueDate === task.date && task.startTime && task.dueTime && task.dueTime <= task.startTime) {
+  if (
+    task.date &&
+    task.dueDate &&
+    task.startTime &&
+    task.dueTime &&
+    compareLocalDateTimes(task.date, task.startTime, task.dueDate, task.dueTime) >= 0
+  ) {
     fail('Due date and time must be after the start date and time');
   }
   if (reminderCount > 0 && !((task.date && task.startTime) || (task.dueDate && task.dueTime))) {

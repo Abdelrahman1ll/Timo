@@ -26,9 +26,19 @@ describe('taskForm', () => {
     ).toBeNull();
   });
 
+  it.each([
+    ['00:20', '04:30', '2026-12-09'],
+    ['12:20', '16:30', '2026-12-09'],
+    ['22:00', '04:30', '2026-12-10'],
+  ])('accepts a valid 24-hour schedule from %s to %s', (startTime, dueTime, dueDate) => {
+    expect(validateTask({ ...base, title: 'A', date: '2026-12-09', startTime, dueDate, dueTime })).toBeNull();
+  });
+
   it('rejects due date-times earlier than the start date-time', () => {
     expect(validateTask({ ...base, title: 'A', dueDate: '2026-12-04', dueTime: '23:00' })).toBe('order');
     expect(validateTask({ ...base, title: 'A', dueDate: '2026-12-05', startTime: '09:00', dueTime: '08:59' })).toBe('order');
+    expect(validateTask({ ...base, title: 'A', dueDate: '2026-12-05', startTime: '16:30', dueTime: '12:20' })).toBe('order');
+    expect(validateTask({ ...base, title: 'A', dueDate: '2026-12-05', startTime: '04:30', dueTime: '04:30' })).toBe('order');
   });
 
   it('adds and removes a reminder', () => {

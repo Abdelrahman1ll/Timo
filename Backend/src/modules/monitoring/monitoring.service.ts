@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
@@ -8,6 +8,7 @@ import type { Env } from '../../config/env';
 import { FamiliesService } from '../families/families.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
+import type { DiagnosticsDto } from './dto/diagnostics.dto';
 import type { SignalDto } from './dto/signal.dto';
 import type { StartSessionDto } from './dto/start-session.dto';
 import { iceServers } from './helpers/ice-servers';
@@ -25,7 +26,11 @@ const MOST_SIGNALS = 200;
  */
 @Injectable()
 export class MonitoringService {
-  private readonly ice;
+  private readonly logger = new Logger(MonitoringService.name);
+  private readonly stunServers: string;
+  private readonly turnUrls: string;
+  private readonly turnSecret: string;
+  private readonly turnCredentialTtl: number;
 
   constructor(
     private readonly store: SessionStore,
@@ -34,7 +39,11 @@ export class MonitoringService {
     private readonly settings: SettingsService,
     config: ConfigService<Env, true>,
   ) {
-    this.ice = iceServers(config.get('LIVE_ICE_SERVERS', { infer: true }));
+    this.stunServers = config.get('LIVE_ICE_SERVERS', { infer: true });
+    this.turnUrls = config.get('TURN_URLS', { infer: true });
+    this.turnSecret = config.get('TURN_SHARED_SECRET', { infer: true });
+    this.turnCredentialTtl = config.get('TURN_CREDENTIAL_TTL_SECONDS', { infer: true });
+    if (!this.turnUrls) this.logger.warn('Live monitoring has STUN only; cross-network connections may fail without TURN');
   }
 
   async start(user: AuthUser, childId: string, { kind, facing = 'front' }: StartSessionDto) {
@@ -55,7 +64,7 @@ export class MonitoringService {
     this.store.add(session);
     const childOnline = await this.notifications.isOnline(childId, device.id);
     await this.notifications.pushToUser(childId, { ...requestText(language, parentName, kind), data: { type: 'LIVE' } });
-    return { ...view(session), childOnline, iceServers: this.ice };
+    return { ...view(session), childOnline, iceServers: this.iceFor(session.id) };
   }
 
   /** What this child's phone is being asked, or is sharing, right now. */
@@ -72,7 +81,7 @@ export class MonitoringService {
     const now = Date.now();
     Object.assign(session, { status: 'ACTIVE', acceptedAt: now, seen: { PARENT: session.seen.PARENT, CHILD: now } });
     await this.nudge(session.parentId);
-    return { ...view(session), iceServers: this.ice };
+    return { ...view(session), iceServers: this.iceFor(session.id) };
   }
 
   async decline(user: AuthUser, id: string) {
@@ -113,6 +122,27 @@ export class MonitoringService {
     await this.nudge(party === 'PARENT' ? session.childId : session.parentId);
   }
 
+  diagnostics(user: AuthUser, id: string, report: DiagnosticsDto) {
+    const { session, party } = this.mine(user, id);
+    this.logger.log(JSON.stringify({
+      type: 'live_diagnostics',
+      sessionId: session.id,
+      party,
+      parentDeviceId: session.parentDeviceId,
+      childDeviceId: session.childDeviceId,
+      event: report.event,
+      connectionState: report.connectionState,
+      iceConnectionState: report.iceConnectionState,
+      iceGatheringState: report.iceGatheringState,
+      selectedCandidateType: report.selectedCandidateType,
+      selectedProtocol: report.selectedProtocol,
+      dtlsState: report.dtlsState,
+      videoFramesReceived: report.videoFramesReceived,
+      audioPacketsReceived: report.audioPacketsReceived,
+      durationMs: report.durationMs,
+    }));
+  }
+
   async camera(user: AuthUser, id: string, facing: Facing) {
     const { session } = this.mine(user, id, 'PARENT');
     if (session.kind !== 'CAMERA' || session.status === 'ENDED') throw new ConflictException('No camera is being viewed');
@@ -149,6 +179,10 @@ export class MonitoringService {
 
   private nudge(userId: string) {
     return this.notifications.nudge(userId, { type: 'LIVE' });
+  }
+
+  private iceFor(sessionId: string) {
+    return iceServers(this.stunServers, this.turnUrls, this.turnSecret, sessionId, Date.now(), this.turnCredentialTtl);
   }
 
   private async nudgeBoth({ parentId, childId }: LiveSession) {

@@ -22,6 +22,11 @@ export function UninstallGuardScreen() {
           <AppText testID="guard-not-child">{t('notChild')}</AppText>
           <Button testID="guard-close" kind="secondary" label={t('close')} onPress={model.close} />
         </Card>
+      ) : !model.canAuthorizeRemoval ? (
+        <View style={{ gap: space.lg }}>
+          <Notice testID="guard-not-protected" tone="coral" message={t('notProtected')} />
+          <Button testID="guard-close" kind="secondary" label={t('close')} onPress={model.close} />
+        </View>
       ) : model.unlocked ? (
         <View style={{ gap: space.lg }}>
           <Notice testID="guard-unlocked" tone="teal" message={t('unlocked', { minutes: UNLOCK_MINUTES })} />

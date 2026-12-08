@@ -41,6 +41,21 @@ describe('validateEnv', () => {
     expect(validateEnv({ DB_DATABASE: 'timo', SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465' }).SMTP_PORT).toBe(465);
   });
 
+  it('requires a strong TURN REST secret and a session-length credential lifetime', () => {
+    expect(() => validateEnv({ DB_DATABASE: 'timo', TURN_URLS: 'turn:turn.example.com' })).toThrow('TURN_SHARED_SECRET');
+    expect(() =>
+      validateEnv({
+        DB_DATABASE: 'timo',
+        TURN_URLS: 'turn:turn.example.com',
+        TURN_SHARED_SECRET: 's'.repeat(32),
+        TURN_CREDENTIAL_TTL_SECONDS: '900',
+      }),
+    ).toThrow('TURN_CREDENTIAL_TTL_SECONDS');
+    expect(
+      validateEnv({ DB_DATABASE: 'timo', TURN_URLS: 'turn:turn.example.com', TURN_SHARED_SECRET: 's'.repeat(32) }),
+    ).toMatchObject({ TURN_CREDENTIAL_TTL_SECONDS: 3600 });
+  });
+
   it('strips quotes and spaces a hosting panel keeps around the admin credentials', () => {
     const env = validateEnv({ DB_DATABASE: 'timo', ADMIN_EMAIL: ' "admin@timo.app" ', ADMIN_PASSWORD: "'Admin@123456' " });
     expect([env.ADMIN_EMAIL, env.ADMIN_PASSWORD, env.ADMIN_NAME]).toEqual(['admin@timo.app', 'Admin@123456', 'Timo Admin']);

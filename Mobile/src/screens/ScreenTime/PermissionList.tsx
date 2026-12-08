@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import type { Capabilities, PermissionKind } from '../../../modules/timo-wellbeing';
 import { space } from '../../shared/theme/tokens';
 import { AppText, Button } from '../../shared/ui/controls';
+import { Notice } from '../../shared/ui/feedback';
 import { ListItem, Section } from '../../shared/ui/layout';
 
 const ANDROID: [PermissionKind, string][] = [
@@ -11,8 +12,8 @@ const ANDROID: [PermissionKind, string][] = [
   ['exactAlarms', 'exactAlarms'],
   ['batteryUnrestricted', 'battery'],
 ];
-/** Only a child's phone is protected from removal. */
-const ANDROID_CHILD: [PermissionKind, string][] = [...ANDROID, ['deviceAdmin', 'deviceAdmin']];
+/** Device Administrator is not a security boundary; real uninstall blocking requires Device Owner enrollment. */
+const ANDROID_CHILD = ANDROID;
 const IOS: [PermissionKind, string][] = [['usageAccess', 'familyControls']];
 
 export function permissionEntries(platform: string, child = false) {
@@ -64,6 +65,23 @@ export function PermissionList({
           }
         />
       ))}
+      {child ? (
+        <Notice
+          testID="uninstall-protection-status"
+          tone={
+            platform === 'android' && capabilities.deviceOwner && capabilities.uninstallBlocked && capabilities.servicesProtected
+              ? 'teal'
+              : 'coral'
+          }
+          message={t(
+            platform === 'ios'
+              ? 'iosRemovalLimit'
+              : platform === 'android' && capabilities.deviceOwner && capabilities.uninstallBlocked && capabilities.servicesProtected
+                ? 'deviceOwnerProtected'
+                : 'deviceOwnerRequired',
+          )}
+        />
+      ) : null}
     </Section>
   );
 }

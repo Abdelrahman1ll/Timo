@@ -2,6 +2,7 @@ import { Body, Controller, DefaultValuePipe, Get, HttpCode, Param, ParseIntPipe,
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Role, Roles, type AuthUser } from '../../common/auth';
 import { CameraDto } from './dto/camera.dto';
+import { DiagnosticsDto } from './dto/diagnostics.dto';
 import { SignalDto } from './dto/signal.dto';
 import { StartSessionDto } from './dto/start-session.dto';
 import { MonitoringService } from './monitoring.service';
@@ -58,6 +59,12 @@ export class MonitoringController {
   @HttpCode(204)
   signal(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SignalDto) {
     return this.monitoring.signal(user, id, dto);
+  }
+
+  @Post('sessions/:id/diagnostics')
+  @HttpCode(204)
+  diagnostics(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DiagnosticsDto) {
+    return this.monitoring.diagnostics(user, id, dto);
   }
 
   @Post('sessions/:id/end')

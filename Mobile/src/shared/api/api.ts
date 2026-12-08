@@ -17,6 +17,7 @@ import type {
   Facing,
   IceServer,
   LiveKind,
+  LiveDiagnostics,
   LiveSession,
   LiveSignal,
   LiveUpdate,
@@ -214,6 +215,9 @@ export const api = createApi({
     endLive: build.mutation<void, string>({ query: (id) => ({ url: `/monitoring/sessions/${id}/end`, method: 'POST' }) }),
     sendLiveSignal: build.mutation<void, { id: string; signal: LiveSignal }>({
       query: ({ id, signal }) => ({ url: `/monitoring/sessions/${id}/signals`, method: 'POST', body: signal }),
+    }),
+    reportLiveDiagnostics: build.mutation<void, { id: string; report: LiveDiagnostics }>({
+      query: ({ id, report }) => ({ url: `/monitoring/sessions/${id}/diagnostics`, method: 'POST', body: report }),
     }),
     switchLiveCamera: build.mutation<LiveSession, { id: string; facing: Facing }>({
       query: ({ id, facing }) => ({ url: `/monitoring/sessions/${id}/camera`, method: 'POST', body: { facing } }),

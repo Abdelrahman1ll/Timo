@@ -1,4 +1,5 @@
 import type { Task } from '../../../shared/api/types';
+import { compareLocalDateTimes } from '../../../shared/domain/dates';
 import type { TaskInput } from '../../../shared/offline/ops';
 
 export const OFFSETS = [0, 5, 15, 60, 1440] as const;
@@ -37,7 +38,13 @@ export function validateTask(task: TaskInput): TaskError | null {
   if (task.recurrence === 'CUSTOM' && !task.recurrenceDays.length) return 'days';
   if (task.recurrenceEnd && task.date && task.recurrenceEnd < task.date) return 'end';
   if (task.date && task.dueDate && task.dueDate < task.date) return 'order';
-  if (task.date && task.dueDate === task.date && task.startTime && task.dueTime && task.dueTime <= task.startTime) return 'order';
+  if (
+    task.date &&
+    task.dueDate &&
+    task.startTime &&
+    task.dueTime &&
+    compareLocalDateTimes(task.date, task.startTime, task.dueDate, task.dueTime) >= 0
+  ) return 'order';
   if (task.reminders.length && !((task.date && task.startTime) || (task.dueDate && task.dueTime))) return 'reminder';
   return null;
 }

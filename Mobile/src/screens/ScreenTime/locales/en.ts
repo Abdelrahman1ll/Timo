@@ -36,10 +36,11 @@ export default {
   exactAlarmsHint: 'Lets reminders fire at the exact minute.',
   battery: 'Unrestricted battery use',
   batteryHint: 'Stops the system from pausing monitoring.',
-  deviceAdmin: 'Protect Timo from removal',
-  deviceAdminHint: 'Needed so Timo can’t be removed without your parent’s password.',
+  deviceOwnerProtected: 'Protected by Android Device Owner: Android is blocking Timo from being uninstalled, and app-control, safe-boot, debugging and factory-reset restrictions are active.',
+  deviceOwnerRequired: 'Not protected from removal. Strong Android uninstall and service protection requires fully managed Device Owner enrollment before normal setup, usually through an organization or MDM. This also restricts app management, safe boot, debugging and factory reset. A normal app password or administrator prompt cannot provide this protection.',
   familyControls: 'Screen Time access',
   familyControlsHint: 'Needed to shield the apps you choose.',
   iosNote: 'iOS shields apps you pick, but never tells Timo how long you used them, so usage figures are not available on this device.',
+  iosRemovalLimit: 'Not protected from removal. Family Controls can shield selected apps but cannot prevent Timo from being deleted; supervised device management (MDM) is required.',
   unavailable: 'App monitoring needs a development or production build on Android or iOS. It is not available here.',
 };

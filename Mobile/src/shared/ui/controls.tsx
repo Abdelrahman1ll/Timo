@@ -433,9 +433,10 @@ export function PickerField({
       {open ? (
         <>
           <DateTimePicker
+            testID={testID ? `${testID}-native-picker` : undefined}
             value={date}
             mode={mode}
-            is24Hour
+            is24Hour={true}
             themeVariant={scheme}
             onChange={(event, selected) => {
               if (Platform.OS === 'android') setOpen(false);

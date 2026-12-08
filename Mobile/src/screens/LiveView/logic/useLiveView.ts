@@ -69,6 +69,7 @@ export function useLiveView() {
   const [endLive] = api.useEndLiveMutation();
   const [switchCamera] = api.useSwitchLiveCameraMutation();
   const [sendSignal] = api.useSendLiveSignalMutation();
+  const [reportLiveDiagnostics] = api.useReportLiveDiagnosticsMutation();
   const [viewing, setViewing] = useState(IDLE);
   const remoteStream = useRef<MediaStream | null>(null);
   const parentAudio = useRef<MediaStream | null>(null);
@@ -140,6 +141,11 @@ export function useLiveView() {
         if (open.current.mediaTimer) return;
         open.current.mediaTimer = setTimeout(() => failed(new Error(t('noMedia'))), MEDIA_TIMEOUT_MS);
       };
+      const reportDiagnostics = (report: Parameters<typeof reportLiveDiagnostics>[0]['report']) => {
+        void reportLiveDiagnostics({ id: session.id, report }).unwrap().catch((error) => {
+          console.warn('Unable to report live WebRTC diagnostics', error);
+        });
+      };
       const clearMediaTimer = () => {
         if (open.current.mediaTimer) clearTimeout(open.current.mediaTimer);
         open.current.mediaTimer = null;
@@ -147,6 +153,7 @@ export function useLiveView() {
       const link = createLink({
         iceServers: session.iceServers,
         send: (signal) => sendSignal({ id: session.id, signal }).unwrap(),
+        onDiagnostics: reportDiagnostics,
         answerAudio: kind === 'CAMERA'
           ? async () => {
               let stream: MediaStream;
@@ -193,8 +200,8 @@ export function useLiveView() {
           }
         },
         onState: (state) => {
-          if (state === 'failed') failed();
           if (stale()) return;
+          if (state === 'failed') waitForMedia();
           if (state === 'disconnected') {
             setViewing((v) => (v.phase === 'live' ? { ...v, phase: 'connecting' } : v));
             waitForMedia();
@@ -205,6 +212,10 @@ export function useLiveView() {
             else waitForMedia();
             setViewing((v) => (received ? { ...v, phase: 'live' } : v.phase === 'live' ? v : { ...v, phase: 'connecting' }));
           }
+        },
+        onIceState: (state) => {
+          if (stale()) return;
+          if (state === 'failed' || state === 'disconnected') waitForMedia();
         },
         onError: failed,
       });

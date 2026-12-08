@@ -15,9 +15,15 @@ export interface Capabilities {
   monitoring: boolean;
   /** Whether the person has explicitly changed the default protection switch. */
   monitoringConfigured?: boolean;
-  /** Android only: the app is a device administrator, which stops it being uninstalled. */
+  /** Android only: the app is an active device administrator; this alone does not prevent removal. */
   deviceAdmin: boolean;
-  /** Android only: removing the app asks for the parent's password. */
+  /** Android only: Android has provisioned this app as the fully managed Device Owner. */
+  deviceOwner: boolean;
+  /** Android only: Device Owner policy currently blocks this app's uninstall. */
+  uninstallBlocked: boolean;
+  /** Android only: system restrictions against app management, safe boot, debugging and factory reset are active. */
+  servicesProtected: boolean;
+  /** Android only: the non-owner removal reminder is enabled. */
   guard: boolean;
 }
 
@@ -90,6 +96,9 @@ const unsupported: Capabilities = {
   exactAlarms: false,
   batteryUnrestricted: false,
   monitoring: false,
+  deviceOwner: false,
+  uninstallBlocked: false,
+  servicesProtected: false,
   deviceAdmin: false,
   guard: false,
 };

@@ -1,10 +1,11 @@
 export default {
-  title: 'Parent password needed',
-  subtitle: 'To remove Timo from this phone, a parent has to type their Timo password.',
+  title: 'Removal protection',
+  subtitle: 'Parent authorization can release Android uninstall blocking only on a fully managed Device Owner phone.',
+  notProtected: 'This phone is not enrolled as a fully managed Android Device Owner. A parent password in this app cannot stop Timo from being removed. Use an organization or MDM enrollment before setting up the child’s phone.',
   password: 'Parent’s password',
   unlock: 'Unlock',
   forgot: 'Forgot the password?',
-  unlocked: 'Unlocked for {{minutes}} minutes. You can remove Timo now.',
+  unlocked: 'Android uninstall blocking is released for {{minutes}} minutes after parent authorization.',
   signedOut: 'Sign in with the child’s account first, then ask a parent for the password.',
   signIn: 'Sign in',
   notChild: 'This is for a child’s phone.',
@@ -15,14 +16,15 @@ export default {
     tooMany: 'Too many tries. Wait a minute and try again.',
     network: 'Can’t reach the server. Check your connection and try again.',
     generic: 'That didn’t work. Try again.',
+    notManaged: 'This phone does not have Android Device Owner uninstall protection enabled.',
   },
   // Shown by Android over the system screens that could remove the app.
   native: {
     title: 'Parent password needed',
-    body: 'Removing Timo needs your parent’s Timo password.',
+    body: 'This phone is not fully managed, so Timo may still be removed. Ask a parent to arrange Android Device Owner enrollment.',
     enter: 'Enter the password',
     home: 'Go home',
-    explain: 'Timo asks for this so the app can’t be removed without your parent’s password.',
-    warning: 'Switching this off lets Timo be removed. Your parent’s password is needed first.',
+    explain: 'Basic administrator access is not uninstall protection. Fully managed Device Owner enrollment is required to block removal.',
+    warning: 'This basic administrator access can be turned off and does not prevent app removal.',
   },
 };

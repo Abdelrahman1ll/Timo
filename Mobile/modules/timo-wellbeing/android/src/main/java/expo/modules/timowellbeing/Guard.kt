@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.UserManager
 
 /**
  * While this app is an active device administrator the system refuses to uninstall it. Switching that off
@@ -24,6 +25,52 @@ object Guard {
 
   fun adminActive(context: Context): Boolean =
     (context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).isAdminActive(component(context))
+
+  fun deviceOwner(context: Context): Boolean =
+    (context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).isDeviceOwnerApp(context.packageName)
+
+  fun uninstallBlocked(context: Context): Boolean {
+    val policy = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    return policy.isDeviceOwnerApp(context.packageName) &&
+      policy.isUninstallBlocked(component(context), context.packageName)
+  }
+
+  fun servicesProtected(context: Context): Boolean {
+    val policy = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    if (!policy.isDeviceOwnerApp(context.packageName)) return false
+    val restrictions = policy.getUserRestrictions(component(context))
+    return listOf(
+      UserManager.DISALLOW_APPS_CONTROL,
+      UserManager.DISALLOW_SAFE_BOOT,
+      UserManager.DISALLOW_DEBUGGING_FEATURES,
+      UserManager.DISALLOW_FACTORY_RESET,
+    ).all(restrictions::getBoolean)
+  }
+
+  /** Only a fully managed Device Owner can enforce this restriction in Android itself. */
+  fun enforceUninstallProtection(context: Context) {
+    val policy = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    if (!policy.isDeviceOwnerApp(context.packageName)) return
+    val store = Store(context)
+    val authorized = System.currentTimeMillis() < store.guardUnlockedUntil
+    val blocked = store.guardEnabled && !authorized
+    if (policy.isUninstallBlocked(component(context), context.packageName) != blocked) {
+      policy.setUninstallBlocked(component(context), context.packageName, blocked)
+    }
+    val restrictions = policy.getUserRestrictions(component(context))
+    listOf(
+      UserManager.DISALLOW_APPS_CONTROL,
+      UserManager.DISALLOW_SAFE_BOOT,
+      UserManager.DISALLOW_DEBUGGING_FEATURES,
+      UserManager.DISALLOW_FACTORY_RESET,
+    ).forEach { restriction ->
+      val active = restrictions.getBoolean(restriction)
+      if (active != blocked) {
+        if (blocked) policy.addUserRestriction(component(context), restriction)
+        else policy.clearUserRestriction(component(context), restriction)
+      }
+    }
+  }
 
   /**
    * Only device-administrator settings can remove Timo's protection. Android

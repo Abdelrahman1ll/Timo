@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { wellbeing } from '../../../../modules/timo-wellbeing';
 import { api } from '../../../shared/api/api';
+import { useCapabilities } from '../../../shared/hooks/useUsage';
 import { useAppSelector } from '../../../shared/store/hooks';
 
 /** How long the removal screens stay open after the parent's password was right. Keep in step with Guard.kt. */
@@ -11,6 +12,7 @@ export const UNLOCK_MINUTES = 5;
 export function useUninstallGuard() {
   const { t } = useTranslation('uninstallGuard');
   const { status, user } = useAppSelector((s) => s.session);
+  const { capabilities } = useCapabilities();
   const [verify, state] = api.useVerifyParentPasswordMutation();
   const [password, setPassword] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
@@ -19,6 +21,7 @@ export function useUninstallGuard() {
   const submit = async () => {
     setFailure(null);
     if (!password) return setFailure(t('errors.empty'));
+    if (!capabilities?.deviceOwner) return setFailure(t('errors.notManaged'));
     try {
       await verify({ password }).unwrap();
       await wellbeing.unlockGuard();
@@ -39,6 +42,7 @@ export function useUninstallGuard() {
     failure,
     unlocked,
     busy: state.isLoading,
+    canAuthorizeRemoval: capabilities?.deviceOwner === true,
     submit,
     forgot: () => router.push('/forgot-password'),
     signIn: () => router.replace('/auth'),

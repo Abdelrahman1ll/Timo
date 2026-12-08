@@ -24,6 +24,17 @@ export function diffDays(from: string, to: string): number {
   return Math.round((toUtcNoon(to).getTime() - toUtcNoon(from).getTime()) / DAY_MS);
 }
 
+/** Compares local wall-clock date-times without converting them to UTC instants. */
+export function compareLocalDateTimes(dateA: string, timeA: string, dateB: string, timeB: string): number {
+  const dateOrder = dateA.localeCompare(dateB);
+  if (dateOrder) return dateOrder;
+  const minuteOfDay = (time: string) => {
+    const [hour, minute] = time.split(':').map(Number);
+    return hour * 60 + minute;
+  };
+  return minuteOfDay(timeA) - minuteOfDay(timeB);
+}
+
 /** ISO weekday: 1 = Monday ... 7 = Sunday. */
 export function weekdayOf(date: string): number {
   return toUtcNoon(date).getUTCDay() || 7;

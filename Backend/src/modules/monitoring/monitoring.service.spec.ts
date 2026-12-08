@@ -15,14 +15,22 @@ const cameraAnswerSdp = 'v=0\r\nm=audio 9 RTP 111\r\na=sendrecv\r\nm=video 9 RTP
 describe('MonitoringService', () => {
   const families = { childOf: jest.fn(), membership: jest.fn(), memberByChild: jest.fn() };
   const notifications = { pushToUser: jest.fn(), isOnline: jest.fn(), nudge: jest.fn() };
-  const setup = async () =>
+  const setup = async (turnEnabled = false) =>
     (
       await build(MonitoringService, [], [
         SessionStore,
         stub(FamiliesService, families),
         stub(NotificationsService, notifications),
         stub(SettingsService, { get: jest.fn(async () => ({ language: 'en' })) }),
-        stub(ConfigService, { get: () => '' }),
+        stub(ConfigService, {
+          get: (key: string) =>
+            ({
+              LIVE_ICE_SERVERS: '',
+              TURN_URLS: turnEnabled ? 'turn:turn.example.com:3478?transport=udp' : '',
+              TURN_SHARED_SECRET: turnEnabled ? 's'.repeat(32) : '',
+              TURN_CREDENTIAL_TTL_SECONDS: 3600,
+            })[key],
+        }),
       ])
     ).subject;
 
@@ -46,6 +54,18 @@ describe('MonitoringService', () => {
     expect(service.pending(child).session).toMatchObject({ id, status: 'REQUESTED', parentName: 'Mona' });
     await expect(service.signal(child, id, { type: 'offer', sdp: 'x' })).rejects.toThrow(ConflictException);
     await expect(service.accept(parent, id)).rejects.toThrow(NotFoundException);
+  });
+
+  it('gives both devices matching temporary TURN credentials for the authorized session', async () => {
+    const service = await setup(true);
+    const started = await service.start(parent, 'c1', { kind: 'SCREEN' });
+    const accepted = await service.accept(child, started.id);
+    expect(started.iceServers).toEqual(accepted.iceServers);
+    expect(started.iceServers[1]).toMatchObject({
+      urls: ['turn:turn.example.com:3478?transport=udp'],
+      username: expect.stringMatching(/^\d+:.*$/),
+      credential: expect.any(String),
+    });
   });
 
   it('refuses a second request, a phone that is not Android and a parent without a phone', async () => {

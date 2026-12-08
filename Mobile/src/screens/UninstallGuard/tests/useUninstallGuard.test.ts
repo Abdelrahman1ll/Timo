@@ -12,6 +12,19 @@ const childStore = () => {
   return store;
 };
 const reply = (status: number) => jest.fn(async () => new Response(status === 204 ? null : JSON.stringify({ message: 'x' }), { status }));
+const deviceOwnerCapabilities = {
+  usageAccess: true,
+  overlay: true,
+  exactAlarms: true,
+  batteryUnrestricted: true,
+  monitoring: true,
+  monitoringConfigured: true,
+  deviceAdmin: true,
+  deviceOwner: true,
+  uninstallBlocked: true,
+  servicesProtected: true,
+  guard: true,
+};
 const original = global.fetch;
 afterEach(() => {
   global.fetch = original;
@@ -33,6 +46,7 @@ describe('useUninstallGuard', () => {
   });
 
   it('opens the removal screens when the parent password is right', async () => {
+    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue(deviceOwnerCapabilities);
     global.fetch = reply(204) as unknown as typeof fetch;
     const unlock = jest.spyOn(wellbeing, 'unlockGuard');
     const { result } = await renderLogic(useUninstallGuard, childStore());
@@ -44,6 +58,7 @@ describe('useUninstallGuard', () => {
   });
 
   it('stays locked on a wrong password', async () => {
+    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue(deviceOwnerCapabilities);
     global.fetch = reply(403) as unknown as typeof fetch;
     const unlock = jest.spyOn(wellbeing, 'unlockGuard');
     const { result } = await renderLogic(useUninstallGuard, childStore());
@@ -55,11 +70,23 @@ describe('useUninstallGuard', () => {
   });
 
   it('stays locked when the server cannot be reached', async () => {
+    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue(deviceOwnerCapabilities);
     const unlock = jest.spyOn(wellbeing, 'unlockGuard');
     const { result } = await renderLogic(useUninstallGuard, childStore());
     await act(async () => result.current.setPassword('parent-secret'));
     await act(async () => result.current.submit());
     await waitFor(() => expect(result.current.failure).toBe(en.errors.network));
+    expect(unlock).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for parent credentials or unlock removal on a regular install', async () => {
+    const unlock = jest.spyOn(wellbeing, 'unlockGuard');
+    const { result } = await renderLogic(useUninstallGuard, childStore());
+    const fetchCallsBeforeSubmit = (global.fetch as jest.Mock).mock.calls.length;
+    await act(async () => result.current.setPassword('parent-secret'));
+    await act(async () => result.current.submit());
+    expect(result.current.failure).toBe(en.errors.notManaged);
+    expect((global.fetch as jest.Mock).mock.calls).toHaveLength(fetchCallsBeforeSubmit);
     expect(unlock).not.toHaveBeenCalled();
   });
 

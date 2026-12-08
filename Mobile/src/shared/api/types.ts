@@ -416,6 +416,19 @@ export interface LiveSignal {
   candidate?: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null };
 }
 
+export interface LiveDiagnostics {
+  event: 'state' | 'media' | 'stats' | 'ended';
+  connectionState?: 'new' | 'connecting' | 'connected' | 'disconnected' | 'failed' | 'closed';
+  iceConnectionState?: 'new' | 'checking' | 'connected' | 'completed' | 'disconnected' | 'failed' | 'closed';
+  iceGatheringState?: 'new' | 'gathering' | 'complete';
+  selectedCandidateType?: 'host' | 'srflx' | 'prflx' | 'relay';
+  selectedProtocol?: 'udp' | 'tcp';
+  dtlsState?: 'new' | 'connecting' | 'connected' | 'closed' | 'failed';
+  videoFramesReceived?: number;
+  audioPacketsReceived?: number;
+  durationMs?: number;
+}
+
 export type LiveUpdate = LiveSession & { signals: (LiveSignal & { seq: number })[] };
 
 export interface NotificationItem {

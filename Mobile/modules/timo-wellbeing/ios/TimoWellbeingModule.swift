@@ -15,6 +15,11 @@ public class TimoWellbeingModule: Module {
         "exactAlarms": true,
         "batteryUnrestricted": true,
         "monitoring": ShieldEngine.enabled,
+        "deviceAdmin": false,
+        "deviceOwner": false,
+        "uninstallBlocked": false,
+        "servicesProtected": false,
+        "guard": false,
       ]
     }
 

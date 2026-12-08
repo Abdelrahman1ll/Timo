@@ -187,11 +187,23 @@ async function begin(session: LiveSession) {
       (track as unknown as { addEventListener?(type: string, fn: () => void): void }).addEventListener?.('ended', () => void stopSharing());
     }
     const failed = () => void stopSharing('failed');
+    let restartingIce = false;
+    const reportDiagnostics = (report: Parameters<typeof api.endpoints.reportLiveDiagnostics.initiate>[0]['report']) => {
+      void call(store.dispatch(api.endpoints.reportLiveDiagnostics.initiate({ id: accepted.id, report }))).catch((error) => {
+        console.warn('Unable to report live WebRTC diagnostics', error);
+      });
+    };
     link = createLink({
       iceServers: accepted.iceServers,
       audioDirection: accepted.kind === 'CAMERA' ? 'sendrecv' : 'sendonly',
       send: (signal) => call(store.dispatch(api.endpoints.sendLiveSignal.initiate({ id: accepted.id, signal }))),
-      onState: (state) => state === 'failed' && failed(),
+      onDiagnostics: reportDiagnostics,
+      onIceState: (state) => {
+        if (state === 'connected' || state === 'completed') restartingIce = false;
+        if (state !== 'failed' || restartingIce) return;
+        restartingIce = true;
+        void link?.restartIce().catch(failed);
+      },
       onError: failed,
     });
     set({ phase: 'sharing', session: accepted, problem: null });

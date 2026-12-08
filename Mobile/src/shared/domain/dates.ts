@@ -34,6 +34,12 @@ export function localInstant(date: string, time: string): Date {
 
 export const minutesOfDay = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
+/** Compares local wall-clock date-times without converting them to UTC instants. */
+export function compareLocalDateTimes(dateA: string, timeA: string, dateB: string, timeB: string): number {
+  const dateOrder = dateA.localeCompare(dateB);
+  return dateOrder || minutesOfDay(timeA) - minutesOfDay(timeB);
+}
+
 export function addMonths(month: string, count: number): string {
   const [y, m] = month.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + count, 1));

@@ -30,6 +30,9 @@ export interface Env extends DatabaseEnv {
   APNS_BUNDLE_ID: string;
   APNS_PRODUCTION: string;
   LIVE_ICE_SERVERS: string;
+  TURN_URLS: string;
+  TURN_SHARED_SECRET: string;
+  TURN_CREDENTIAL_TTL_SECONDS: number;
   SMTP_HOST: string;
   SMTP_PORT: number;
   SMTP_USER: string;
@@ -101,6 +104,15 @@ function credential(raw: Record<string, unknown>, key: string): string {
 /** Fails fast at boot instead of at the first request that needs a missing value. */
 export function validateEnv(raw: Record<string, unknown>): Env {
   const text = (key: string, fallback = '') => String(raw[key] ?? fallback);
+  const turnUrls = text('TURN_URLS').trim();
+  const turnSharedSecret = text('TURN_SHARED_SECRET').trim();
+  if (turnUrls && turnSharedSecret.length < 32) {
+    throw new Error('TURN_SHARED_SECRET must be at least 32 characters when TURN_URLS is set');
+  }
+  const turnCredentialTtl = positiveInt(raw, 'TURN_CREDENTIAL_TTL_SECONDS', 3600);
+  if (turnUrls && turnCredentialTtl < 1800) {
+    throw new Error('TURN_CREDENTIAL_TTL_SECONDS must be at least 1800 for live sessions');
+  }
   return {
     NODE_ENV: text('NODE_ENV', 'development'),
     PORT: positiveInt(raw, 'PORT', 3000),
@@ -121,6 +133,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     APNS_BUNDLE_ID: text('APNS_BUNDLE_ID', 'com.timo.app'),
     APNS_PRODUCTION: text('APNS_PRODUCTION', 'false'),
     LIVE_ICE_SERVERS: text('LIVE_ICE_SERVERS'),
+    TURN_URLS: turnUrls,
+    TURN_SHARED_SECRET: turnSharedSecret,
+    TURN_CREDENTIAL_TTL_SECONDS: turnCredentialTtl,
     SMTP_HOST: text('SMTP_HOST'),
     SMTP_PORT: positiveInt(raw, 'SMTP_PORT', 587),
     SMTP_USER: text('SMTP_USER'),

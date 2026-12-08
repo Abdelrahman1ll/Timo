@@ -86,6 +86,21 @@ describe('offline changes', () => {
     expect(toRequest({ type: 'habit.record', id: 'h', date: '2026-12-05', count: 2 })).toMatchObject({ method: 'PUT' });
   });
 
+  it('sends local task date and 24-hour times unchanged', () => {
+    const task = makeTask({
+      date: '2026-12-09',
+      startTime: '00:20',
+      dueDate: '2026-12-09',
+      dueTime: '04:30',
+    });
+    expect(toRequest({ type: 'task.save', task, isNew: true }).body).toMatchObject({
+      date: '2026-12-09',
+      startTime: '00:20',
+      dueDate: '2026-12-09',
+      dueTime: '04:30',
+    });
+  });
+
   it('apply an exception only once', () => {
     const op = { type: 'limit.exception' as const, limitId: 'l', exception: { clientId: 'c', grantedAt: '', expiresAt: '', localDate: '' } };
     const limit = { id: 'l', exceptions: [] } as never;

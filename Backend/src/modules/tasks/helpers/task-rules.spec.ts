@@ -11,10 +11,20 @@ describe('assertSchedule', () => {
     expect(() => assertSchedule({ ...base, dueDate: '2026-12-09', dueTime: '04:00' }, 0)).not.toThrow();
   });
 
+  it.each([
+    ['00:20', '04:30', '2026-12-09'],
+    ['12:20', '16:30', '2026-12-09'],
+    ['22:00', '04:30', '2026-12-10'],
+  ])('accepts start %s and due %s on %s', (startTime, dueTime, dueDate) => {
+    expect(() => assertSchedule({ ...base, date: '2026-12-09', startTime, dueDate, dueTime }, 0)).not.toThrow();
+  });
+
   it('compares the complete date and time instead of comparing times alone', () => {
     expect(() => assertSchedule({ ...base, dueDate: '2026-12-04', dueTime: '22:00' }, 0)).toThrow('Due date and time');
     expect(() => assertSchedule({ ...base, dueDate: '2026-12-05', dueTime: '08:59' }, 0)).toThrow('Due date and time');
     expect(() => assertSchedule({ ...base, dueDate: '2026-12-05', dueTime: '09:00' }, 0)).toThrow('Due date and time');
+    expect(() => assertSchedule({ ...base, startTime: '16:30', dueTime: '12:20' }, 0)).toThrow('Due date and time');
+    expect(() => assertSchedule({ ...base, startTime: '04:30', dueTime: '04:30' }, 0)).toThrow('Due date and time');
   });
 
   it.each([

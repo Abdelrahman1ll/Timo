@@ -47,6 +47,9 @@ class TimoWellbeingModule : Module() {
         "exactAlarms" to Permissions.exactAlarms(context),
         "batteryUnrestricted" to Permissions.batteryUnrestricted(context),
         "deviceAdmin" to Permissions.deviceAdmin(context),
+        "deviceOwner" to Guard.deviceOwner(context),
+        "uninstallBlocked" to Guard.uninstallBlocked(context),
+        "servicesProtected" to Guard.servicesProtected(context),
         "guard" to Store(context).guardEnabled,
         "monitoring" to Store(context).enabled,
         "monitoringConfigured" to Store(context).monitoringConfigured,
@@ -83,12 +86,14 @@ class TimoWellbeingModule : Module() {
       val store = Store(context)
       store.guardTexts = texts
       store.guardEnabled = enabled
+      Guard.enforceUninstallProtection(context)
       MonitorService.reconcile(context)
     }
 
     // The parent proved who they are: the removal screens stay open for a few minutes.
     AsyncFunction("unlockGuard") {
       Store(context).guardUnlockedUntil = System.currentTimeMillis() + Guard.UNLOCK_MINUTES * 60_000L
+      Guard.enforceUninstallProtection(context)
     }
 
     AsyncFunction("getInstalledApps") {

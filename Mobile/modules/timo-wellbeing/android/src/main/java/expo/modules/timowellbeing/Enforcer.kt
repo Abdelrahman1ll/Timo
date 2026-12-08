@@ -39,6 +39,7 @@ class Enforcer(private val context: Context) {
       overlay.hide()
       return false
     }
+    Guard.enforceUninstallProtection(context)
     check()
     return true
   }

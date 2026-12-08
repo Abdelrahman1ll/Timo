@@ -1,5 +1,5 @@
 import type { MediaStream, MediaStreamTrack } from 'react-native-webrtc';
-import type { IceServer, LiveSignal } from '../api/types';
+import type { IceServer, LiveDiagnostics, LiveSignal } from '../api/types';
 
 /** Loaded on first use, so builds without the native module still start. */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -11,6 +11,8 @@ interface Options {
   audioDirection?: 'sendonly' | 'sendrecv';
   answerAudio?: () => Promise<MediaStream>;
   onState?: (state: string) => void;
+  onIceState?: (state: string) => void;
+  onDiagnostics?: (report: LiveDiagnostics) => void;
   onTrack?: (stream: MediaStream, track: MediaStreamTrack, active: boolean) => void;
   onError: (reason?: unknown) => void;
 }
@@ -19,7 +21,7 @@ interface Options {
  * One WebRTC connection. The child sends video; camera sessions also allow microphone audio
  * in both directions. Screen sharing and microphone-only sessions remain child-to-parent.
  */
-export function createLink({ iceServers, send, audioDirection, answerAudio, onState, onTrack, onError }: Options) {
+export function createLink({ iceServers, send, audioDirection, answerAudio, onState, onIceState, onDiagnostics, onTrack, onError }: Options) {
   const { RTCPeerConnection, RTCIceCandidate, RTCSessionDescription } = webrtc();
   const peer = new RTCPeerConnection({ iceServers });
   // The library types its events through a shim TypeScript cannot follow.
@@ -28,8 +30,47 @@ export function createLink({ iceServers, send, audioDirection, answerAudio, onSt
   let incoming: Promise<unknown> = Promise.resolve();
   let described = false;
   let closed = false;
+  const startedAt = Date.now();
   const unsent: LiveSignal[] = [];
   const early: NonNullable<LiveSignal['candidate']>[] = [];
+
+  const diagnose = async (event: LiveDiagnostics['event']) => {
+    const report: LiveDiagnostics = {
+      event,
+      connectionState: peer.connectionState,
+      iceConnectionState: peer.iceConnectionState,
+      iceGatheringState: peer.iceGatheringState,
+      durationMs: Date.now() - startedAt,
+    };
+    try {
+      const rows: Record<string, unknown>[] = [];
+      (await peer.getStats()).forEach((value: unknown) => rows.push(value as Record<string, unknown>));
+      const byId = new Map(rows.filter((row) => typeof row.id === 'string').map((row) => [row.id as string, row]));
+      const transport = rows.find((row) => row.type === 'transport');
+      const pair = typeof transport?.selectedCandidatePairId === 'string'
+        ? byId.get(transport.selectedCandidatePairId)
+        : rows.find((row) => row.type === 'candidate-pair' && row.selected === true);
+      const local = pair && typeof pair.localCandidateId === 'string' ? byId.get(pair.localCandidateId) : undefined;
+      if (local?.candidateType === 'host' || local?.candidateType === 'srflx' || local?.candidateType === 'prflx' || local?.candidateType === 'relay') {
+        report.selectedCandidateType = local.candidateType;
+      }
+      if (local?.protocol === 'udp' || local?.protocol === 'tcp') report.selectedProtocol = local.protocol;
+      if (transport?.dtlsState === 'new' || transport?.dtlsState === 'connecting' || transport?.dtlsState === 'connected' ||
+          transport?.dtlsState === 'closed' || transport?.dtlsState === 'failed') {
+        report.dtlsState = transport.dtlsState;
+      }
+      const inbound = rows.filter((row) => row.type === 'inbound-rtp');
+      const frames = inbound.filter((row) => row.kind === 'video' || row.mediaType === 'video')
+        .reduce((sum, row) => sum + (typeof row.framesReceived === 'number' ? row.framesReceived : 0), 0);
+      const packets = inbound.filter((row) => row.kind === 'audio' || row.mediaType === 'audio')
+        .reduce((sum, row) => sum + (typeof row.packetsReceived === 'number' ? row.packetsReceived : 0), 0);
+      report.videoFramesReceived = Math.floor(frames);
+      report.audioPacketsReceived = Math.floor(packets);
+    } catch (error) {
+      console.warn('Unable to collect live WebRTC diagnostics', error);
+    }
+    if (!closed) onDiagnostics?.(report);
+  };
 
   const post = (signal: LiveSignal) => {
     outgoing = outgoing.then(() => (closed ? undefined : send(signal))).catch((error) => !closed && onError(error));
@@ -42,7 +83,15 @@ export function createLink({ iceServers, send, audioDirection, answerAudio, onSt
     if (described) void post(signal);
     else unsent.push(signal);
   });
-  events.addEventListener('connectionstatechange', () => onState?.(peer.connectionState));
+  events.addEventListener('connectionstatechange', () => {
+    onState?.(peer.connectionState);
+    void diagnose('state');
+  });
+  events.addEventListener('iceconnectionstatechange', () => {
+    onIceState?.(peer.iceConnectionState);
+    void diagnose('state');
+  });
+  events.addEventListener('icegatheringstatechange', () => void diagnose('state'));
   events.addEventListener('track', ({ streams, track }) => {
     const stream = streams[0];
     if (!stream) return;
@@ -50,6 +99,7 @@ export function createLink({ iceServers, send, audioDirection, answerAudio, onSt
     track.addEventListener('mute', changed);
     track.addEventListener('unmute', changed);
     changed();
+    void diagnose('media');
   });
 
   const describe = async (description: { type: string; sdp: string }) => {
@@ -94,7 +144,19 @@ export function createLink({ iceServers, send, audioDirection, answerAudio, onSt
       for (const signal of signals) incoming = incoming.then(() => (closed ? undefined : apply(signal))).catch((error) => !closed && onError(error));
       return incoming;
     },
+    async restartIce() {
+      if (closed) return;
+      peer.restartIce();
+      await describe((await peer.createOffer({ iceRestart: true })) as never);
+    },
     close() {
+      onDiagnostics?.({
+        event: 'ended',
+        connectionState: peer.connectionState,
+        iceConnectionState: peer.iceConnectionState,
+        iceGatheringState: peer.iceGatheringState,
+        durationMs: Date.now() - startedAt,
+      });
       closed = true;
       peer.close();
     },
