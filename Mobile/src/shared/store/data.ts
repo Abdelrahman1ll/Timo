@@ -57,9 +57,12 @@ export interface DataState {
   version: number;
   syncedAt: number | null;
   /** Changes not yet accepted by the server, oldest first. */
-  outbox: { key: string; op: Op }[];
+  outbox: { key: string; op: Op; failure?: string }[];
   /** Changes the server refused, shown to the user until dismissed. */
   rejected: string[];
+  rejectedOps: { key: string; message: string }[];
+  /** Recently accepted operations let an open form safely retry after a delayed sync. */
+  completed: { key: string; op: Op }[];
   focus: ActiveFocus | null;
   /** Local snoozes for reminders that have no server record (routines, habits). */
   snoozes: Record<string, { fireAt: string; title: string }>;
@@ -71,6 +74,8 @@ export const initialData: DataState = {
   syncedAt: null,
   outbox: [],
   rejected: [],
+  rejectedOps: [],
+  completed: [],
   focus: null,
   snoozes: {},
 };
@@ -79,9 +84,27 @@ const slice = createSlice({
   name: 'data',
   initialState: initialData,
   reducers: {
-    hydrated: (_, action: PayloadAction<DataState>) => action.payload,
+    hydrated: (_, action: PayloadAction<DataState>) => ({
+      ...initialData,
+      ...action.payload,
+      rejectedOps: action.payload.rejectedOps ?? [],
+      completed: action.payload.completed ?? [],
+    }),
     enqueued(state, action: PayloadAction<{ key: string; op: Op }>) {
-      state.outbox.push(action.payload);
+      const existing = state.outbox.find((entry) => entry.key === action.payload.key);
+      if (existing) {
+        existing.op = action.payload.op;
+        delete existing.failure;
+      } else {
+        state.outbox.push(action.payload);
+      }
+      const previousFailure = state.rejectedOps.find((entry) => entry.key === action.payload.key);
+      if (previousFailure) {
+        const index = state.rejected.lastIndexOf(previousFailure.message);
+        if (index >= 0) state.rejected.splice(index, 1);
+      }
+      state.rejectedOps = state.rejectedOps.filter((entry) => entry.key !== action.payload.key);
+      state.completed = state.completed.filter((entry) => entry.key !== action.payload.key);
     },
     /** The server accepted the op: fold it into the snapshot so nothing flickers before the next pull. */
     accepted(state, action: PayloadAction<string>) {
@@ -89,14 +112,32 @@ const slice = createSlice({
       if (!entry) return;
       state.snapshot = applyOp(state.snapshot as SnapshotData, entry.op as Op);
       state.outbox = state.outbox.filter((e) => e.key !== action.payload);
+      state.completed = [...state.completed.filter((item) => item.key !== action.payload), { key: entry.key, op: entry.op }].slice(-100);
     },
     rejected(state, action: PayloadAction<{ key: string; message: string }>) {
       state.outbox = state.outbox.filter((e) => e.key !== action.payload.key);
       state.rejected.push(action.payload.message);
+      state.rejectedOps = [
+        ...state.rejectedOps.filter((entry) => entry.key !== action.payload.key),
+        action.payload,
+      ].slice(-100);
+      state.completed = state.completed.filter((entry) => entry.key !== action.payload.key);
       state.version = 0;
+    },
+    deferred(state, action: PayloadAction<{ key: string; message?: string }>) {
+      const entry = state.outbox.find((e) => e.key === action.payload.key);
+      if (!entry) return;
+      if (action.payload.message) entry.failure = action.payload.message;
+      else delete entry.failure;
+    },
+    discarded(state, action: PayloadAction<string[]>) {
+      const keys = new Set(action.payload);
+      state.outbox = state.outbox.filter((entry) => !keys.has(entry.key));
+      state.rejectedOps = state.rejectedOps.filter((entry) => !keys.has(entry.key));
     },
     dismissedRejections(state) {
       state.rejected = [];
+      state.rejectedOps = [];
     },
     pulled(state, action: PayloadAction<{ version: number; data?: SnapshotData }>) {
       state.version = action.payload.version;

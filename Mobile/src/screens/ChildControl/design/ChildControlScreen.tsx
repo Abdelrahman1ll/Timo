@@ -67,6 +67,7 @@ export function ChildControlScreen() {
                 key={app.appIdentifier}
                 app={app}
                 today={model.today}
+                warningPercent={model.warningPercent}
                 onOpen={() => model.open({ appIdentifier: app.appIdentifier, name: app.displayName, rule: app.rule })}
                 onToggle={() => void model.toggleBlock(app.appIdentifier, app.rule)}
               />

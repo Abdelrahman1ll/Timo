@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { AppState, PermissionsAndroid, Platform, type AppStateStatus } from 'react-native';
 import { io } from 'socket.io-client';
 import { api } from '../api/api';
-import { checkRequest, currentShare, sharing, stopSharing } from '../live/childShare';
+import { allowSharing, checkRequest, currentShare, sharing, stopSharing } from '../live/childShare';
 import { createLink, webrtc } from '../live/peer';
 import { UNCONFIRMED_MS, watchSession } from '../live/watch';
 import { handleMessage, startRealtime } from '../realtime/socket';
@@ -30,6 +30,10 @@ function fakeSocket() {
 
 const user = { id: 'u1', email: 'a@example.test' } as Parameters<typeof sessionActions.signedIn>[0]['user'];
 const signIn = () => store.dispatch(sessionActions.signedIn({ user, deviceId: 'd1' }));
+const permissionResults = (status: (typeof PermissionsAndroid.RESULTS)[keyof typeof PermissionsAndroid.RESULTS]) =>
+  Object.fromEntries(Object.values(PermissionsAndroid.PERMISSIONS).map((permission) => [permission, status])) as Awaited<
+    ReturnType<typeof PermissionsAndroid.requestMultiple>
+  >;
 
 describe('realtime', () => {
   let socket: ReturnType<typeof fakeSocket>;
@@ -51,6 +55,7 @@ describe('realtime', () => {
 
   afterEach(() => {
     stop();
+    jest.clearAllTimers();
     jest.useRealTimers();
   });
 
@@ -151,16 +156,25 @@ describe('live viewing', () => {
     store.dispatch(sessionActions.signedIn({ user, deviceId: 'd1' }));
     jest.replaceProperty(Platform, 'OS', 'android');
     jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('granted');
+    jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue(permissionResults(PermissionsAndroid.RESULTS.GRANTED));
     jest.mocked(webrtc().mediaDevices.getUserMedia).mockClear();
     serve();
   });
   afterEach(async () => {
     await stopSharing();
     store.dispatch(api.util.resetApiState());
+    jest.clearAllTimers();
+    jest.useRealTimers();
   });
 
-  it('offers send-only media as soon as a request is found, asking the child nothing', async () => {
+  it('waits for the child to allow before capturing and sending media', async () => {
     await checkRequest();
+    expect(currentShare().phase).toBe('requested');
+    expect(sharing()).toBe(false);
+    expect(webrtc().mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    expect(calls()).not.toContain('sessions/s1/accept');
+
+    await allowSharing();
     expect(currentShare().phase).toBe('sharing');
     expect(sharing()).toBe(true);
     const peer = (webrtc().RTCPeerConnection as unknown as { last: { addTransceiver: jest.Mock; close: jest.Mock } }).last;
@@ -171,17 +185,23 @@ describe('live viewing', () => {
     expect(calls()).toContain('sessions/s1/end');
   });
 
-  it('shares nothing when the permission is refused', async () => {
-    jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('denied');
+  it('shares nothing when the child refuses camera permission', async () => {
+    const denied = permissionResults(PermissionsAndroid.RESULTS.DENIED);
+    denied[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] = PermissionsAndroid.RESULTS.GRANTED;
+    jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue(denied);
     await checkRequest();
+    await allowSharing();
     expect(currentShare()).toMatchObject({ phase: 'idle', problem: 'permission' });
     expect(webrtc().mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    expect(calls()).toContain('sessions/s1/decline');
   });
 
-  it('leaves the camera question to iOS, which asks when capturing starts', async () => {
+  it('leaves the camera permission prompt to iOS after the child allows', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     const ask = jest.spyOn(PermissionsAndroid, 'request').mockClear();
     await checkRequest();
+    expect(currentShare().phase).toBe('requested');
+    await allowSharing();
     expect(ask).not.toHaveBeenCalled();
     expect(webrtc().mediaDevices.getUserMedia).toHaveBeenCalled();
     expect(currentShare().phase).toBe('sharing');
@@ -191,6 +211,7 @@ describe('live viewing', () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     jest.mocked(webrtc().mediaDevices.getUserMedia).mockRejectedValueOnce(new Error('denied'));
     await checkRequest();
+    await allowSharing();
     expect(currentShare()).toMatchObject({ phase: 'idle', problem: 'permission' });
     expect(calls()).toContain('sessions/s1/end');
   });

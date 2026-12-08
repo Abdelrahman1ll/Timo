@@ -8,17 +8,25 @@ import { useTasks } from '../logic/useTasks';
 const today = toLocalDate(new Date());
 
 describe('useTasks', () => {
+  beforeEach(() => {
+    jest.mocked(global.fetch).mockReset().mockImplementation(async () => new Response(null, { status: 204 }));
+  });
+
   afterEach(() => jest.mocked(useLocalSearchParams).mockReturnValue({}));
 
-  it('creates, postpones and deletes offline', async () => {
+  it('creates, postpones and deletes after server acceptance', async () => {
     const store = signedInStore({ tasks: [makeTask({ date: today })] });
     const { result } = await renderLogic(useTasks, store);
+    await act(async () => result.current.create());
     await act(async () => result.current.save({ ...emptyTask('new', today), title: ' Plan ' }));
     expect(result.current.list.map((t) => t.title).sort()).toEqual(['Plan', 'Write report']);
+    await act(async () => result.current.edit('task-1'));
     await act(async () => result.current.postpone('task-1'));
-    expect(queued(store)).toContainEqual(expect.objectContaining({ type: 'task.postpone', date: addDays(today, 1) }));
+    expect(store.getState().data.snapshot.tasks.find((t) => t.id === 'task-1')?.date).toBe(addDays(today, 1));
+    await act(async () => result.current.edit('new'));
     await act(async () => result.current.remove('new'));
     expect(result.current.list.map((t) => t.id)).not.toContain('new');
+    expect(queued(store)).toEqual([]);
   });
 
   it('opens a parent\u2019s task to read, not to edit', async () => {

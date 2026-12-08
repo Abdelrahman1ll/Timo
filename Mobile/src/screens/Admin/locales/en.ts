@@ -19,6 +19,7 @@ export default {
   messageBody: 'Message',
   sendMessage: 'Send notification',
   messageSent: 'Notification sent.',
+  requestFailed: 'The request failed. Your entries are still here; try again.',
   deleteCustomer: 'Delete customer account',
   deleteConfirmTitle: 'Delete this account?',
   deleteConfirmBody: 'This permanently removes the customer and their data.',

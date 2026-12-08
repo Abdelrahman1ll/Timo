@@ -19,13 +19,17 @@ export function TargetEditor({
   groups,
   onSave,
   onRemove,
+  busy = false,
+  failure,
 }: {
   target: Target;
   limit?: Limit;
   apps: AppConfig[];
   groups: AppGroup[];
-  onSave: (target: Target, form: LimitForm | null, members: string[]) => void;
-  onRemove: (target: Target) => void;
+  onSave: (target: Target, form: LimitForm | null, members: string[]) => void | Promise<boolean>;
+  onRemove: (target: Target) => void | Promise<boolean>;
+  busy?: boolean;
+  failure?: string | null;
 }) {
   const { t } = useTranslation('apps');
   const [draft, setDraft] = useState(target);
@@ -41,7 +45,7 @@ export function TargetEditor({
   };
 
   return (
-    <>
+    <View pointerEvents={busy ? 'none' : 'auto'} style={{ gap: space.lg }}>
       {draft.kind === 'app' ? (
         <>
           <Input label={t('name')} value={draft.app.displayName} onChangeText={(displayName) => setDraft({ ...draft, app: { ...draft.app, displayName } })} />
@@ -71,8 +75,9 @@ export function TargetEditor({
       <Toggle testID="use-limit" label={t('limit')} value={useLimit} onChange={setUseLimit} />
       {useLimit ? <LimitFields form={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} /> : null}
       {error ? <Notice tone="coral" message={error} /> : null}
-      <Button label={t('common:save')} onPress={save} testID="target-save" />
-      {!target.isNew ? <Button kind="danger" label={t('remove')} onPress={() => onRemove(target)} testID="target-remove" /> : null}
-    </>
+      {failure ? <Notice testID="target-save-error" tone="coral" message={failure} /> : null}
+      <Button label={t('common:save')} onPress={save} loading={busy} testID="target-save" />
+      {!target.isNew ? <Button kind="danger" label={t('remove')} onPress={() => void onRemove(target)} loading={busy} testID="target-remove" /> : null}
+    </View>
   );
 }

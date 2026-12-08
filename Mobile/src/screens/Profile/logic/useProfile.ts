@@ -12,8 +12,8 @@ export function useProfile() {
   const { t } = useTranslation('profile');
   const { user, deviceId } = useAppSelector((s) => s.session);
   const devices = api.useDevicesQuery();
-  const [removeDevice] = api.useRemoveDeviceMutation();
-  const [updateProfile] = api.useUpdateProfileMutation();
+  const [removeDevice, deviceRemoval] = api.useRemoveDeviceMutation();
+  const [updateProfile, profileUpdate] = api.useUpdateProfileMutation();
   const [changePassword, passwordState] = api.useChangePasswordMutation();
   const [deleteAccount, deleteState] = api.useDeleteAccountMutation();
   const [logout] = api.useLogoutMutation();
@@ -56,6 +56,8 @@ export function useProfile() {
     setConfirmPassword,
     message,
     busy: passwordState.isLoading || deleteState.isLoading,
+    savingName: profileUpdate.isLoading,
+    removingDevice: deviceRemoval.isLoading,
     saveName: () => attempt(async () => dispatch(sessionActions.userUpdated(await updateProfile({ name: name.trim() }).unwrap()))),
     removeDevice: (id: string) => attempt(() => removeDevice(id).unwrap()),
     changePassword: async () => {

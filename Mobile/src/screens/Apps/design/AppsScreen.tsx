@@ -111,6 +111,7 @@ export function AppsScreen() {
       <Sheet
         visible={!!model.target}
         onClose={model.close}
+        closeDisabled={model.busy}
         title={model.target?.kind === 'group' ? model.target.group.name || t('newGroup') : (model.target?.app.displayName ?? '')}
       >
         {model.target ? (
@@ -122,6 +123,8 @@ export function AppsScreen() {
             groups={model.groups}
             onSave={model.save}
             onRemove={model.remove}
+            busy={model.busy}
+            failure={model.failure}
           />
         ) : null}
       </Sheet>

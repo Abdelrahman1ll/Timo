@@ -21,7 +21,7 @@ export function toRequest(op: Op): ApiRequest {
     case 'task.complete':
       return { method: 'POST', url: `/tasks/${op.id}/${op.completed ? 'complete' : 'reopen'}`, body: { date: op.date } };
     case 'task.postpone':
-      return { method: 'POST', url: `/tasks/${op.id}/postpone`, body: { date: op.date, occurrenceDate: op.occurrenceDate } };
+      return { method: 'POST', url: `/tasks/${op.id}/postpone`, body: { id: op.copyId, date: op.date, occurrenceDate: op.occurrenceDate } };
     case 'reminder.snooze':
       return { method: 'POST', url: `/reminders/${op.reminderId}/snooze`, body: { minutes: op.minutes } };
     case 'category.create':

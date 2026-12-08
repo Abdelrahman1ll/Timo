@@ -16,8 +16,8 @@ export function HabitsScreen() {
       {model.habits.map((entry) => (
         <HabitCard key={entry.habit.id} entry={entry} onLog={(by) => model.log(entry.habit, by)} onEdit={() => model.edit(entry.habit)} />
       ))}
-      <Sheet visible={!!model.editing} title={model.editing?.isNew ? t('newHabit') : t('editHabit')} onClose={model.close}>
-        {model.editing ? <HabitEditor key={model.editing.habit.id} initial={model.editing.habit} isNew={model.editing.isNew} onSave={model.save} onDelete={model.remove} /> : null}
+      <Sheet visible={!!model.editing} title={model.editing?.isNew ? t('newHabit') : t('editHabit')} onClose={model.close} closeDisabled={model.busy}>
+        {model.editing ? <HabitEditor key={model.editing.habit.id} initial={model.editing.habit} isNew={model.editing.isNew} onSave={model.save} onDelete={model.remove} busy={model.busy} failure={model.failure} /> : null}
       </Sheet>
     </Screen>
   );

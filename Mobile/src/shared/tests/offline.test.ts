@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { act } from '@testing-library/react-native';
 import { errorMessage } from '../api/baseQuery';
 import { confirmRing, showMissedAlarms } from '../notifications/alarms';
 import { flushOutbox } from '../offline/flush';
@@ -8,10 +9,11 @@ import { tokenStore } from '../services/secureStorage';
 import { dataActions, emptySnapshot, selectView } from '../store/data';
 import { sessionActions } from '../store/session';
 import { store as appStore } from '../store/store';
-import { makeTask, signedInStore } from '../testing/app';
+import { makeTask, renderLogic, signedInStore } from '../testing/app';
+import { useFormCommit } from '../store/hooks';
 
 const reply = (status: number, body: object = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 const remove = { type: 'task.delete' as const, id: 'task-1' };
 
@@ -22,12 +24,65 @@ function storeWithChange() {
 }
 
 describe('offline changes', () => {
+  beforeEach(() => {
+    jest.mocked(global.fetch).mockReset().mockImplementation(async () => {
+      throw new TypeError('Network request failed');
+    });
+  });
+
   it('are visible before the server has them', () => {
     expect(selectView(storeWithChange().getState()).tasks).toEqual([]);
   });
 
+  describe('form submissions', () => {
+    it('keeps a rejected operation retryable without duplicating its create', async () => {
+      await tokenStore.set({ accessToken: 'a', refreshToken: 'r' });
+      jest.mocked(global.fetch)
+        .mockReset()
+        .mockResolvedValueOnce(reply(400, { message: 'Invalid task schedule' }))
+        .mockResolvedValueOnce(reply(204));
+      const store = signedInStore();
+      const { result } = await renderLogic(useFormCommit, store);
+      const operation = {
+        key: 'task-form-1',
+        op: { type: 'task.save' as const, task: { ...makeTask({ id: 'task-form-1' }), date: '2026-12-08', dueDate: '2026-12-09', startTime: '22:00', dueTime: '04:00' }, isNew: true },
+      };
+
+      let first: boolean | undefined;
+      await act(async () => {
+        first = await result.current.submit([operation]);
+      });
+      expect(first).toBe(false);
+      expect(result.current.failure).toBe('Invalid task schedule');
+      expect(store.getState().data.outbox).toHaveLength(0);
+      expect(store.getState().data.rejectedOps).toEqual([{ key: operation.key, message: 'Invalid task schedule' }]);
+
+      let retry: boolean | undefined;
+      await act(async () => {
+        retry = await result.current.submit([operation]);
+      });
+      expect(retry).toBe(true);
+      expect(store.getState().data.outbox).toHaveLength(0);
+      expect(store.getState().data.rejected).toEqual([]);
+      expect(store.getState().data.rejectedOps).toEqual([]);
+      expect(store.getState().data.snapshot.tasks[0]).toMatchObject({
+        id: 'task-form-1',
+        date: '2026-12-08',
+        dueDate: '2026-12-09',
+        startTime: '22:00',
+        dueTime: '04:00',
+      });
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('map to idempotent requests', () => {
     expect(toRequest(remove)).toEqual({ method: 'DELETE', url: '/tasks/task-1' });
+    expect(toRequest({ type: 'task.postpone', id: 'task-1', occurrenceDate: '2026-12-08', date: '2026-12-09', copyId: 'copy-id' })).toEqual({
+      method: 'POST',
+      url: '/tasks/task-1/postpone',
+      body: { id: 'copy-id', date: '2026-12-09', occurrenceDate: '2026-12-08' },
+    });
     expect(toRequest({ type: 'habit.record', id: 'h', date: '2026-12-05', count: 2 })).toMatchObject({ method: 'PUT' });
   });
 

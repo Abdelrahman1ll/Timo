@@ -62,7 +62,7 @@ export function TasksScreen() {
         </>
       )}
 
-      <Sheet visible={!!model.editing} title={model.assigned ? t('fromParent') : model.editing?.isNew ? t('newTask') : t('editTask')} onClose={model.close}>
+      <Sheet visible={!!model.editing} title={model.assigned ? t('fromParent') : model.editing?.isNew ? t('newTask') : t('editTask')} onClose={model.close} closeDisabled={model.busy}>
         {model.assigned ? (
           <AssignedTask task={model.assigned} onToggle={() => model.toggle(model.assigned!)} />
         ) : model.editing ? (
@@ -75,6 +75,8 @@ export function TasksScreen() {
             onDelete={model.remove}
             onPostpone={model.postpone}
             onCreateCategory={model.createCategory}
+            busy={model.busy}
+            failure={model.failure}
           />
         ) : null}
       </Sheet>

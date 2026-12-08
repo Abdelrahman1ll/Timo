@@ -5,6 +5,9 @@ import type { AppDispatch, RootState } from '../store/store';
 import { toRequest } from './requests';
 
 let running: Promise<boolean> | null = null;
+const inFlight = new Set<string>();
+
+export const isOutboxInFlight = (key: string) => inFlight.has(key);
 
 /**
  * Sends queued changes in order. Stops at the first connectivity or server failure so
@@ -21,18 +24,26 @@ export function flushOutbox() {
         if (state.session.status !== 'signedIn') return false;
 
         const request = toRequest(entry.op);
-        const result = await dispatch(api.endpoints.send.initiate(request));
-        if (!('error' in result) || !result.error) {
-          dispatch(dataActions.accepted(entry.key));
-          continue;
+        inFlight.add(entry.key);
+        try {
+          const result = await dispatch(api.endpoints.send.initiate(request));
+          if (!('error' in result) || !result.error) {
+            dispatch(dataActions.accepted(entry.key));
+            continue;
+          }
+          const status = (result.error as { status?: number | string }).status;
+          if (typeof status !== 'number' || status >= 500 || status === 401 || status === 429) {
+            dispatch(dataActions.deferred({ key: entry.key, message: errorMessage(result.error) ?? undefined }));
+            return false;
+          }
+          if (status === 404 && request.method === 'DELETE') {
+            dispatch(dataActions.accepted(entry.key));
+            continue;
+          }
+          dispatch(dataActions.rejected({ key: entry.key, message: errorMessage(result.error) ?? `HTTP ${status}` }));
+        } finally {
+          inFlight.delete(entry.key);
         }
-        const status = (result.error as { status?: number | string }).status;
-        if (typeof status !== 'number' || status >= 500 || status === 401 || status === 429) return false;
-        if (status === 404 && request.method === 'DELETE') {
-          dispatch(dataActions.accepted(entry.key));
-          continue;
-        }
-        dispatch(dataActions.rejected({ key: entry.key, message: errorMessage(result.error) ?? `HTTP ${status}` }));
       }
     })().finally(() => {
       running = null;

@@ -21,14 +21,18 @@ export function TaskEditor({
   onDelete,
   onPostpone,
   onCreateCategory,
+  busy = false,
+  failure,
 }: {
   initial: TaskInput;
   isNew: boolean;
   categories: Category[];
-  onSave: (task: TaskInput) => void;
-  onDelete: (id: string) => void;
-  onPostpone: (id: string) => void;
-  onCreateCategory: (name: string, color: string) => string;
+  onSave: (task: TaskInput) => void | Promise<boolean>;
+  onDelete: (id: string) => void | Promise<boolean>;
+  onPostpone: (id: string) => void | Promise<boolean>;
+  onCreateCategory: (name: string, color: string) => Promise<string | null>;
+  busy?: boolean;
+  failure?: string | null;
 }) {
   const { t } = useTranslation('tasks');
   const [task, setTask] = useState(initial);
@@ -36,11 +40,13 @@ export function TaskEditor({
   const [error, setError] = useState<TaskError | null>(null);
   const set = (patch: Partial<TaskInput>) => setTask((current) => ({ ...current, ...patch }));
 
-  const addCategory = () => {
+  const addCategory = async () => {
     const name = categoryName.trim();
     if (!name) return;
     const existing = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
-    set({ categoryId: existing?.id ?? onCreateCategory(name, categoryColors[categories.length % categoryColors.length]) });
+    const categoryId = existing?.id ?? await onCreateCategory(name, categoryColors[categories.length % categoryColors.length]);
+    if (!categoryId) return;
+    set({ categoryId });
     setCategoryName('');
   };
 
@@ -51,7 +57,7 @@ export function TaskEditor({
   };
 
   return (
-    <>
+    <View pointerEvents={busy ? 'none' : 'auto'} style={{ gap: space.lg }}>
       <Input testID="task-title" label={t('name')} value={task.title} onChangeText={(title) => set({ title })} maxLength={200} />
       <Input label={t('description')} value={task.description ?? ''} onChangeText={(v) => set({ description: v || null })} multiline />
       <PickerField testID="task-start-date" mode="date" label={t('date')} value={task.date} onChange={(date) => set({ date })} />
@@ -73,8 +79,8 @@ export function TaskEditor({
           ))}
         </View>
       </Field>
-      <Input label={t('newCategory')} value={categoryName} onChangeText={setCategoryName} onSubmitEditing={addCategory} maxLength={60} />
-      {categoryName.trim() ? <Button kind="secondary" label={t('addCategory')} onPress={addCategory} /> : null}
+      <Input label={t('newCategory')} value={categoryName} onChangeText={setCategoryName} onSubmitEditing={() => void addCategory()} maxLength={60} />
+      {categoryName.trim() ? <Button kind="secondary" label={t('addCategory')} onPress={() => void addCategory()} loading={busy} /> : null}
       <Field label={t('repeat')}>
         <View style={wrap}>
           {RECURRENCES.map((r) => (
@@ -102,13 +108,14 @@ export function TaskEditor({
       ) : null}
       <Input label={t('notes')} value={task.notes ?? ''} onChangeText={(v) => set({ notes: v || null })} multiline />
       {error ? <Notice testID="task-error" tone="coral" message={t(`errors.${error}`)} /> : null}
-      <Button testID="task-save" label={t('common:save')} onPress={save} />
+      {failure ? <Notice testID="task-save-error" tone="coral" message={failure} /> : null}
+      <Button testID="task-save" label={t('common:save')} onPress={save} loading={busy} />
       {!isNew ? (
         <>
-          <Button testID="task-postpone" kind="secondary" label={t('postpone')} onPress={() => onPostpone(task.id)} />
-          <Button testID="task-delete" kind="danger" label={t('remove')} onPress={() => onDelete(task.id)} />
+          <Button testID="task-postpone" kind="secondary" label={t('postpone')} onPress={() => void onPostpone(task.id)} loading={busy} />
+          <Button testID="task-delete" kind="danger" label={t('remove')} onPress={() => void onDelete(task.id)} loading={busy} />
         </>
       ) : null}
-    </>
+    </View>
   );
 }

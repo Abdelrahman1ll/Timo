@@ -11,11 +11,15 @@ export function HabitEditor({
   isNew,
   onSave,
   onDelete,
+  busy = false,
+  failure,
 }: {
   initial: HabitDraft;
   isNew: boolean;
-  onSave: (habit: HabitDraft) => void;
-  onDelete: (id: string) => void;
+  onSave: (habit: HabitDraft) => void | Promise<boolean>;
+  onDelete: (id: string) => void | Promise<boolean>;
+  busy?: boolean;
+  failure?: string | null;
 }) {
   const { t } = useTranslation('habits');
   const [habit, setHabit] = useState(initial);
@@ -23,7 +27,7 @@ export function HabitEditor({
   const set = (patch: Partial<HabitDraft>) => setHabit((current) => ({ ...current, ...patch }));
   const weekly = habit.frequency === 'WEEKLY';
   return (
-    <>
+    <View pointerEvents={busy ? 'none' : 'auto'} style={{ gap: space.lg }}>
       <Input testID="habit-title" label={t('name')} value={habit.title} onChangeText={(title) => set({ title })} maxLength={80} />
       <Input label={t('description')} value={habit.description ?? ''} onChangeText={(v) => set({ description: v || null })} multiline />
       <Field label={t('frequency')}>
@@ -45,16 +49,18 @@ export function HabitEditor({
         </View>
       </Field>
       {error ? <Notice tone="coral" message={t(`errors.${error}`)} /> : null}
+      {failure ? <Notice testID="habit-save-error" tone="coral" message={failure} /> : null}
       <Button
         testID="habit-save"
         label={t('common:save')}
+        loading={busy}
         onPress={() => {
           const problem = validateHabit(habit);
           setError(problem);
-          if (!problem) onSave(habit);
+          if (!problem) void onSave(habit);
         }}
       />
-      {!isNew ? <Button kind="danger" label={t('remove')} onPress={() => onDelete(habit.id)} /> : null}
-    </>
+      {!isNew ? <Button kind="danger" label={t('remove')} onPress={() => void onDelete(habit.id)} loading={busy} /> : null}
+    </View>
   );
 }

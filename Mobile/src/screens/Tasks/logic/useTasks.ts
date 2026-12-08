@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Priority } from '../../../shared/api/types';
 import { addDays } from '../../../shared/domain/dates';
 import { occurrencesOn, overdueTasks, type Occurrence } from '../../../shared/domain/recurrence';
 import { useNow } from '../../../shared/hooks/useNow';
 import type { TaskInput } from '../../../shared/offline/ops';
 import { newId } from '../../../shared/services/device';
-import { useCommit, useView } from '../../../shared/store/hooks';
+import { useCommit, useFormCommit, useView } from '../../../shared/store/hooks';
 import { emptyTask, toInput } from './taskForm';
 
 export type Mode = 'list' | 'agenda';
@@ -14,11 +14,13 @@ export type Status = 'open' | 'completed';
 export interface Editing {
   task: TaskInput;
   isNew: boolean;
+  submissionKey: string;
 }
 
 export function useTasks() {
   const view = useView();
   const commit = useCommit();
+  const formCommit = useFormCommit();
   const { today, now } = useNow();
   const params = useLocalSearchParams<{ edit?: string; create?: string; date?: string }>();
   const [mode, setMode] = useState<Mode>('list');
@@ -26,6 +28,7 @@ export function useTasks() {
   const [priority, setPriority] = useState<Priority | null>(null);
   const [day, setDay] = useState(today);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const categorySubmissions = useRef(new Map<string, { id: string; key: string }>());
 
   // Other screens open the editor by navigating here with a parameter.
   const request = params.create ? `create:${params.date ?? ''}` : params.edit ? `edit:${params.edit}` : null;
@@ -35,8 +38,8 @@ export function useTasks() {
     // A task still on its way from the server is picked up on a later render.
     if (!params.edit || task) {
       setHandled(request);
-      if (params.create) setEditing({ task: emptyTask(newId(), params.date ?? today), isNew: true });
-      else if (task) setEditing({ task: toInput(task), isNew: false });
+      if (params.create) setEditing({ task: emptyTask(newId(), params.date ?? today), isNew: true, submissionKey: newId() });
+      else if (task) setEditing({ task: toInput(task), isNew: false, submissionKey: newId() });
     }
   }
   useEffect(() => {
@@ -84,36 +87,73 @@ export function useTasks() {
     categories: view.categories,
     editing,
     assigned,
-    create: () => setEditing({ task: emptyTask(newId(), mode === 'agenda' ? day : today), isNew: true }),
+    busy: formCommit.busy,
+    failure: formCommit.failure,
+    create: () => {
+      formCommit.clearFailure();
+      setEditing({ task: emptyTask(newId(), mode === 'agenda' ? day : today), isNew: true, submissionKey: newId() });
+    },
     edit: (id: string) => {
       const task = view.tasks.find((t) => t.id === id);
-      if (task) setEditing({ task: toInput(task), isNew: false });
+      if (task) {
+        formCommit.clearFailure();
+        setEditing({ task: toInput(task), isNew: false, submissionKey: newId() });
+      }
     },
-    close: () => setEditing(null),
-    save: (task: TaskInput) => {
-      commit({ type: 'task.save', task: { ...task, title: task.title.trim() }, isNew: editing?.isNew ?? true });
+    close: () => {
+      if (editing) formCommit.discard([
+        editing.submissionKey,
+        `${editing.submissionKey}:delete`,
+        `${editing.submissionKey}:postpone`,
+        ...[...categorySubmissions.current.values()].map((submission) => submission.key),
+      ]);
+      categorySubmissions.current.clear();
+      formCommit.clearFailure();
       setEditing(null);
     },
-    remove: (id: string) => {
-      commit({ type: 'task.delete', id });
-      setEditing(null);
+    save: async (task: TaskInput) => {
+      if (!editing) return false;
+      const saved = await formCommit.submit([{
+        key: editing.submissionKey,
+        op: { type: 'task.save', task: { ...task, title: task.title.trim() }, isNew: editing.isNew },
+      }]);
+      if (saved) setEditing(null);
+      return saved;
     },
-    postpone: (id: string) => {
+    remove: async (id: string) => {
+      if (!editing) return false;
+      const removed = await formCommit.submit([{ key: `${editing.submissionKey}:delete`, op: { type: 'task.delete', id } }]);
+      if (removed) setEditing(null);
+      return removed;
+    },
+    postpone: async (id: string) => {
       const task = view.tasks.find((t) => t.id === id);
-      if (!task) return;
+      if (!task || !editing) return false;
       const occurrenceDate = task.recurrence === 'NONE' ? (task.date ?? task.dueDate ?? today) : mode === 'agenda' ? day : today;
-      commit({ type: 'task.postpone', id, occurrenceDate, date: addDays(occurrenceDate > today ? occurrenceDate : today, 1), copyId: newId() });
-      setEditing(null);
+      const postponed = await formCommit.submit([{
+        key: `${editing.submissionKey}:postpone`,
+        op: { type: 'task.postpone', id, occurrenceDate, date: addDays(occurrenceDate > today ? occurrenceDate : today, 1), copyId: newId() },
+      }]);
+      if (postponed) setEditing(null);
+      return postponed;
     },
     toggle: (task: Occurrence) => {
       // Repeating tasks can only be completed on a day they occur.
       if (task.recurrence !== 'NONE' && !occurrencesOn(view.tasks, task.occurrenceDate).some((t) => t.id === task.id)) return;
       commit({ type: 'task.complete', id: task.id, date: task.occurrenceDate, completed: !task.completed });
     },
-    createCategory: (name: string, color: string) => {
-      const category = { id: newId(), name, color };
-      commit({ type: 'category.create', category });
-      return category.id;
+    createCategory: async (name: string, color: string) => {
+      if (!editing) return null;
+      const normalized = name.trim().toLowerCase();
+      const submission = categorySubmissions.current.get(normalized) ?? { id: newId(), key: `${editing.submissionKey}:category:${newId()}` };
+      categorySubmissions.current.set(normalized, submission);
+      const saved = await formCommit.submit([{
+        key: submission.key,
+        op: { type: 'category.create', category: { id: submission.id, name: name.trim(), color } },
+      }]);
+      if (!saved) return null;
+      categorySubmissions.current.delete(normalized);
+      return submission.id;
     },
   };
 }

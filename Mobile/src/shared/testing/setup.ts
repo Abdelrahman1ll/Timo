@@ -72,7 +72,7 @@ jest.mock('react-native-webrtc', () => {
     listeners: Record<string, (event: unknown) => void> = {};
     connectionState = 'new';
     remoteDescription: unknown = null;
-    transceivers = [{ direction: 'sendrecv' }];
+    transceivers = [{ direction: 'sendrecv', receiver: { track: { kind: 'audio' } } }];
     constructor() {
       Peer.last = this;
     }

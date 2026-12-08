@@ -267,6 +267,14 @@ export class TasksService {
    */
   async postpone(user: AuthUser, id: string, dto: PostponeDto) {
     const task = await this.editable(user.id, id);
+    if (dto.id) {
+      const existing = await this.tasks.findOneBy({ id: dto.id });
+      if (existing) {
+        if (existing.userId !== user.id) throw new ConflictException('Task id belongs to another user');
+        await this.sync.bump(user.id, user.deviceId);
+        return this.get(user.id, dto.id);
+      }
+    }
     const times = { startTime: dto.startTime ?? task.startTime, dueTime: dto.dueTime ?? task.dueTime };
     const dueDateOffset = task.date && task.dueDate ? diffDays(task.date, task.dueDate) : 0;
     const dueDate = task.dueDate || task.dueTime ? addDays(dto.date, dueDateOffset) : null;
@@ -279,6 +287,7 @@ export class TasksService {
     const movedId = await this.database.transaction(async (manager) => {
       await upsertRow(manager.getRepository(TaskCompletion), { taskId: id, localDate, skipped: true }, ['taskId', 'localDate']);
       const moved = await insertRow(manager.getRepository(Task), {
+        id: dto.id,
         userId: user.id,
         title: task.title,
         description: task.description,

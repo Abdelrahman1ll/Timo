@@ -12,7 +12,7 @@ export function AccountSection({ model }: { model: ReturnType<typeof useProfile>
     <Section title={t('account')}>
       <Card>
         <Input testID="profile-name" label={t('name')} value={model.name} onChangeText={model.setName} maxLength={80} />
-        <Button kind="secondary" label={t('saveName')} onPress={() => void model.saveName()} disabled={!model.name.trim() || model.name === model.user?.name} />
+        <Button kind="secondary" label={t('saveName')} loading={model.savingName} onPress={() => void model.saveName()} disabled={!model.name.trim() || model.name === model.user?.name} />
       </Card>
       {model.message ? <Notice testID="profile-message" tone={model.message.ok ? 'teal' : 'coral'} message={model.message.text} /> : null}
       <Button kind="secondary" label={t('password')} onPress={() => setPanel(panel === 'password' ? null : 'password')} />

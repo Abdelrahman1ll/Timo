@@ -1,7 +1,7 @@
 import { Sunrise } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { AppText, Button, Input, Toggle } from '../../../shared/ui/controls';
-import { CheckCircle, Empty, Sheet } from '../../../shared/ui/feedback';
+import { CheckCircle, Empty, Notice, Sheet } from '../../../shared/ui/feedback';
 import { Card, ListItem, Screen } from '../../../shared/ui/layout';
 import { ItemEditor } from '../ItemEditor';
 import { useRoutine } from '../logic/useRoutine';
@@ -32,10 +32,11 @@ export function RoutineScreen() {
       ))}
       <Card>
         <Input testID="routine-name" label={t('newRoutine')} value={model.name} onChangeText={model.setName} onSubmitEditing={model.create} maxLength={80} />
-        <Button testID="routine-create" label={t('create')} onPress={model.create} disabled={!model.name.trim()} />
+        {model.createFailure ? <Notice testID="routine-create-error" tone="coral" message={model.createFailure} /> : null}
+        <Button testID="routine-create" label={t('create')} onPress={() => void model.create()} disabled={!model.name.trim()} loading={model.createBusy} />
       </Card>
-      <Sheet visible={!!model.editing} title={model.editing?.isNew ? t('addItem') : t('editItem')} onClose={model.close}>
-        {model.editing ? <ItemEditor key={model.editing.item.id} initial={model.editing.item} isNew={model.editing.isNew} onSave={model.saveItem} onDelete={model.removeItem} /> : null}
+      <Sheet visible={!!model.editing} title={model.editing?.isNew ? t('addItem') : t('editItem')} onClose={model.close} closeDisabled={model.itemBusy}>
+        {model.editing ? <ItemEditor key={model.editing.item.id} initial={model.editing.item} isNew={model.editing.isNew} onSave={model.saveItem} onDelete={model.removeItem} busy={model.itemBusy} failure={model.itemFailure} /> : null}
       </Sheet>
     </Screen>
   );

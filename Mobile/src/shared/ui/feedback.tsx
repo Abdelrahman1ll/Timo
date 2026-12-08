@@ -64,20 +64,27 @@ export function CheckCircle({ checked, onPress, label, color, testID }: { checke
   );
 }
 
-export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ visible, title, onClose, children, closeDisabled = false }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; closeDisabled?: boolean }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={() => {
+        if (!closeDisabled) onClose();
+      }}
+    >
       <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t('common:close')} />
+        <Pressable style={{ flex: 1 }} onPress={onClose} disabled={closeDisabled} accessibilityLabel={t('common:close')} />
         <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.md }]}>
           <View style={styles.sheetHeader}>
             <AppText variant="title" style={{ flex: 1 }}>
               {title}
             </AppText>
-            <IconButton icon={X} label={t('common:close')} onPress={onClose} testID="sheet-close" />
+            {closeDisabled ? null : <IconButton icon={X} label={t('common:close')} onPress={onClose} testID="sheet-close" />}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}>
             {children}

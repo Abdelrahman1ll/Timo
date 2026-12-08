@@ -24,6 +24,8 @@ export default {
   blocked: 'Blocked',
   used: 'Used {{time}}',
   left: '{{time}} left',
+  appUsageProgress: '{{used}} used of {{allowed}} · {{remaining}} left',
+  reached: 'Daily limit reached',
   hours: 'Off {{start}}–{{end}}',
   blockAll: 'Block completely',
   save: 'Save rules',

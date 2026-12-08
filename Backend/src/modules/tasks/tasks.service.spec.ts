@@ -41,6 +41,38 @@ describe('TasksService', () => {
     expect(repo(Task).delete).toHaveBeenCalledTimes(1);
   });
 
+  it('uses the client copy id to make repeating-task postpones safe to retry', async () => {
+    const { subject, repo, dataSource } = await setup();
+    const repeating = {
+      ...daily,
+      userId: user.id,
+      assignedMemberId: null,
+      title: 'Stretch',
+      description: null,
+      notes: null,
+      priority: 'MEDIUM',
+      categoryId: null,
+      date: '2026-12-01',
+      dueDate: null,
+      startTime: '07:00',
+      dueTime: null,
+      recurrenceDays: [],
+      recurrenceEnd: null,
+      completedAt: null,
+      category: null,
+    };
+    const copyId = '00000000-0000-4000-8000-000000000001';
+    repo(Task).findOne.mockResolvedValue(repeating);
+    repo(Task).findOneBy.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...repeating, id: copyId, recurrence: 'NONE' });
+
+    await subject.postpone(user, 't1', { id: copyId, date: '2026-12-02', occurrenceDate: '2026-12-01' });
+    await subject.postpone(user, 't1', { id: copyId, date: '2026-12-02', occurrenceDate: '2026-12-01' });
+
+    expect(repo(Task).insert).toHaveBeenCalledWith(expect.objectContaining({ id: copyId, date: '2026-12-02' }));
+    expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+    expect(repo(Task).findOneBy).toHaveBeenLastCalledWith({ id: copyId });
+  });
+
   it('keeps legacy same-day due-time patches working when dueDate is omitted', async () => {
     const { subject, repo } = await setup();
     const current = {

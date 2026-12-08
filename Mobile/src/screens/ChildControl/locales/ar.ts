@@ -24,6 +24,8 @@ export default {
   blocked: 'محظور',
   used: 'استُخدم {{time}}',
   left: 'متبقٍ {{time}}',
+  appUsageProgress: 'استُخدم {{used}} من {{allowed}} · المتبقي {{remaining}}',
+  reached: 'تم بلوغ الحد اليومي',
   hours: 'ممنوع {{start}}–{{end}}',
   blockAll: 'حظر كامل',
   save: 'حفظ القواعد',

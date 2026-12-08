@@ -24,6 +24,10 @@ export function AdminScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [accounts, setAccounts] = useState<SavedAccount[]>([]);
+  const [messageError, setMessageError] = useState(false);
+  const [profileError, setProfileError] = useState(false);
+  const [passwordError, setPasswordError] = useState(false);
+  const [customerError, setCustomerError] = useState(false);
 
   // Admin profile editing state
   const [name, setName] = useState(user?.name ?? '');
@@ -42,11 +46,11 @@ export function AdminScreen() {
   const overview = api.useAdminOverviewQuery(search.trim() || undefined);
   const detail = api.useAdminUserDetailQuery(selectedId ?? '', { skip: !selectedId });
   const [impersonate, { isLoading: impersonating }] = api.useAdminImpersonateMutation();
-  const [removeDevice] = api.useAdminRemoveDeviceMutation();
+  const [removeDevice, { isLoading: removingDevice }] = api.useAdminRemoveDeviceMutation();
   const [messageCustomer, { isLoading: sendingMessage }] = api.useAdminMessageUserMutation();
-  const [removeCustomer] = api.useAdminRemoveUserMutation();
-  const [updateProfile] = api.useUpdateProfileMutation();
-  const [changePassword] = api.useChangePasswordMutation();
+  const [removeCustomer, { isLoading: removingCustomer }] = api.useAdminRemoveUserMutation();
+  const [updateProfile, { isLoading: savingName }] = api.useUpdateProfileMutation();
+  const [changePassword, { isLoading: changingPassword }] = api.useChangePasswordMutation();
   const [login, { isLoading: adding }] = api.useLoginMutation();
 
   useEffect(() => {
@@ -66,16 +70,21 @@ export function AdminScreen() {
     : [];
 
   const handleMaintenance = async (customerId: string) => {
-    const tokens = await tokenStore.get();
-    if (!user || !tokens) return;
-    await accountVault.upsert({ user, deviceId: null, ...tokens });
-    const session = await impersonate(customerId).unwrap();
-    await enterMaintenance({
-      user: session.user,
-      deviceId: session.deviceId,
-      accessToken: session.accessToken,
-      refreshToken: session.refreshToken,
-    }, { user, deviceId: null, ...tokens });
+    setCustomerError(false);
+    try {
+      const tokens = await tokenStore.get();
+      if (!user || !tokens) return;
+      await accountVault.upsert({ user, deviceId: null, ...tokens });
+      const session = await impersonate(customerId).unwrap();
+      await enterMaintenance({
+        user: session.user,
+        deviceId: session.deviceId,
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      }, { user, deviceId: null, ...tokens });
+    } catch {
+      setCustomerError(true);
+    }
   };
 
   const handleAddAccount = async () => {
@@ -94,6 +103,53 @@ export function AdminScreen() {
       setAddPassword('');
     } catch {
       setAddError(true);
+    }
+  };
+
+  const handleSendMessage = async () => {
+    if (!messageTitle.trim() || !messageBody.trim() || !detail.data) return;
+    setMessageError(false);
+    setMessageSent(false);
+    try {
+      await messageCustomer({ userId: detail.data.user.id, title: messageTitle.trim(), body: messageBody.trim() }).unwrap();
+      setMessageTitle('');
+      setMessageBody('');
+      setMessageSent(true);
+    } catch {
+      setMessageError(true);
+    }
+  };
+
+  const handleRemoveCustomer = async (customerId: string) => {
+    setCustomerError(false);
+    try {
+      await removeCustomer(customerId).unwrap();
+      setSelectedId(null);
+    } catch {
+      setCustomerError(true);
+    }
+  };
+
+  const handleSaveName = async () => {
+    if (!name.trim()) return;
+    setProfileError(false);
+    try {
+      dispatch(sessionActions.userUpdated(await updateProfile({ name: name.trim() }).unwrap()));
+    } catch {
+      setProfileError(true);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (!currentPassword || newPassword.length < 8) return;
+    setPasswordError(false);
+    try {
+      await changePassword({ currentPassword, newPassword }).unwrap();
+      setCurrentPassword('');
+      setNewPassword('');
+      setPwSaved(true);
+    } catch {
+      setPasswordError(true);
     }
   };
 
@@ -147,6 +203,7 @@ export function AdminScreen() {
         {detail.isLoading ? <ActivityIndicator color={colors.primary} /> : null}
         {detail.data ? (
           <View style={{ gap: space.md }}>
+            {customerError ? <Notice tone="coral" message={t('requestFailed')} /> : null}
             <AppText tone="muted">{detail.data.user.email}</AppText>
             <Button
               label={t('enterMaintenance')}
@@ -157,21 +214,13 @@ export function AdminScreen() {
             <Section title={t('messageTitle')}>
               <Input label={t('messageSubject')} value={messageTitle} onChangeText={setMessageTitle} maxLength={120} />
               <Input label={t('messageBody')} value={messageBody} onChangeText={setMessageBody} maxLength={500} multiline />
+              {messageError ? <Notice tone="coral" message={t('requestFailed')} /> : null}
               {messageSent ? <Notice tone="teal" message={t('messageSent')} /> : null}
               <Button
                 kind="secondary"
                 label={t('sendMessage')}
                 loading={sendingMessage}
-                onPress={() => {
-                  if (!messageTitle.trim() || !messageBody.trim() || !detail.data) return;
-                  void messageCustomer({ userId: detail.data.user.id, title: messageTitle.trim(), body: messageBody.trim() })
-                    .unwrap()
-                    .then(() => {
-                      setMessageTitle('');
-                      setMessageBody('');
-                      setMessageSent(true);
-                    });
-                }}
+                onPress={() => void handleSendMessage()}
               />
             </Section>
             <Section title={t('devicesTitle')}>
@@ -183,7 +232,8 @@ export function AdminScreen() {
                     <Button
                       kind="plain"
                       label={t('removeDevice')}
-                      onPress={() => void removeDevice({ userId: detail.data!.user.id, deviceId: d.id })}
+                      loading={removingDevice}
+                      onPress={() => void removeDevice({ userId: detail.data!.user.id, deviceId: d.id }).unwrap().catch(() => setCustomerError(true))}
                     />
                   }
                 />
@@ -201,13 +251,14 @@ export function AdminScreen() {
             <Button
               kind="danger"
               label={t('deleteCustomer')}
+              loading={removingCustomer}
               onPress={() => {
                 if (!detail.data) return;
                 Alert.alert(t('deleteConfirmTitle'), t('deleteConfirmBody'), [
                   { text: t('common:cancel'), style: 'cancel' },
                   {
                     text: t('common:delete'), style: 'destructive',
-                    onPress: () => void removeCustomer(detail.data!.user.id).unwrap().then(() => setSelectedId(null)),
+                    onPress: () => void handleRemoveCustomer(detail.data!.user.id),
                   },
                 ]);
               }}
@@ -258,32 +309,16 @@ export function AdminScreen() {
 
           <Section title={t('nameLabel')}>
             <Input label={t('nameLabel')} value={name} onChangeText={setName} />
-            <Button
-              kind="secondary"
-              label={t('saveName')}
-              onPress={() => {
-                if (name.trim()) void updateProfile({ name: name.trim() }).unwrap().then((u) => dispatch(sessionActions.userUpdated(u)));
-              }}
-            />
+            {profileError ? <Notice tone="coral" message={t('requestFailed')} /> : null}
+            <Button kind="secondary" label={t('saveName')} loading={savingName} onPress={() => void handleSaveName()} />
           </Section>
 
           <Section title={t('passwordTitle')}>
             <Input label={t('currentPassword')} value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry />
             <Input label={t('newPassword')} value={newPassword} onChangeText={setNewPassword} secureTextEntry />
+            {passwordError ? <Notice tone="coral" message={t('requestFailed')} /> : null}
             {pwSaved ? <Notice tone="teal" message={t('passwordChanged')} /> : null}
-            <Button
-              kind="secondary"
-              label={t('passwordTitle')}
-              onPress={() => {
-                if (currentPassword && newPassword.length >= 8) {
-                  void changePassword({ currentPassword, newPassword }).unwrap().then(() => {
-                    setCurrentPassword('');
-                    setNewPassword('');
-                    setPwSaved(true);
-                  });
-                }
-              }}
-            />
+            <Button kind="secondary" label={t('passwordTitle')} loading={changingPassword} onPress={() => void handleChangePassword()} />
           </Section>
 
           <Button kind="danger" label={t('signOut')} onPress={() => void handleSignOut()} />

@@ -21,6 +21,7 @@ const ar: typeof en = {
   messageBody: 'الرسالة',
   sendMessage: 'إرسال الإشعار',
   messageSent: 'تم إرسال الإشعار.',
+  requestFailed: 'تعذّر إكمال الطلب. ما أدخلته ما زال محفوظًا؛ حاول مرة أخرى.',
   deleteCustomer: 'حذف حساب العميل',
   deleteConfirmTitle: 'حذف هذا الحساب؟',
   deleteConfirmBody: 'سيؤدي ذلك لحذف العميل وبياناته نهائيًا.',

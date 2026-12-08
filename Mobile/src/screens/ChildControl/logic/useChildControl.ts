@@ -5,6 +5,7 @@ import { api } from '../../../shared/api/api';
 import { errorMessage } from '../../../shared/api/baseQuery';
 import type { ParentRule } from '../../../shared/api/types';
 import { useNow } from '../../../shared/hooks/useNow';
+import { useView } from '../../../shared/store/hooks';
 import { toggled, toRule, type RuleDraft } from './draft';
 
 export interface Target {
@@ -32,6 +33,7 @@ export function useChildControl() {
   const [target, setTarget] = useState<Target | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const { today } = useNow();
+  const view = useView();
 
   const attempt = async (action: () => Promise<unknown>) => {
     setFailure(null);
@@ -65,6 +67,7 @@ export function useChildControl() {
       return true;
     }),
     today,
+    warningPercent: view.settings.limitWarningPercent,
     search,
     setSearch,
     sourceFilter,

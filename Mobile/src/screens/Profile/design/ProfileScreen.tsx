@@ -88,7 +88,7 @@ export function ProfileScreen() {
                   {t('thisDevice')}
                 </AppText>
               ) : (
-                <Button kind="plain" label={t('removeDevice')} onPress={() => void model.removeDevice(d.id)} />
+                <Button kind="plain" label={t('removeDevice')} loading={model.removingDevice} onPress={() => void model.removeDevice(d.id)} />
               )
             }
           />
