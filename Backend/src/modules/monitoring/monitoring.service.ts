@@ -64,6 +64,7 @@ export class MonitoringService {
     this.store.add(session);
     const childOnline = await this.notifications.isOnline(childId, device.id);
     await this.notifications.pushToUser(childId, { ...requestText(language, parentName, kind), data: { type: 'LIVE' } });
+    this.logger.log(JSON.stringify({ type: 'live_audit', action: 'started', sessionId: session.id, kind, parentId: user.id, childId, childOnline }));
     return { ...view(session), childOnline, iceServers: this.iceFor(session.id) };
   }
 
@@ -81,6 +82,7 @@ export class MonitoringService {
     const now = Date.now();
     Object.assign(session, { status: 'ACTIVE', acceptedAt: now, seen: { PARENT: session.seen.PARENT, CHILD: now } });
     await this.nudge(session.parentId);
+    this.logger.log(JSON.stringify({ type: 'live_audit', action: 'accepted', sessionId: session.id, kind: session.kind, childId: session.childId }));
     return { ...view(session), iceServers: this.iceFor(session.id) };
   }
 
@@ -89,11 +91,15 @@ export class MonitoringService {
     if (session.status !== 'REQUESTED') throw new ConflictException('This request is no longer waiting');
     this.store.end(session, 'declined');
     await this.nudge(session.parentId);
+    this.logger.log(JSON.stringify({ type: 'live_audit', action: 'declined', sessionId: session.id, childId: session.childId }));
   }
 
   async end(user: AuthUser, id: string) {
     const { session, party } = this.mine(user, id);
-    if (this.store.end(session, party === 'PARENT' ? 'parent' : 'child')) await this.nudgeBoth(session);
+    if (this.store.end(session, party === 'PARENT' ? 'parent' : 'child')) {
+      this.logger.log(JSON.stringify({ type: 'live_audit', action: 'ended', sessionId: session.id, endedBy: party, reason: session.reason }));
+      await this.nudgeBoth(session);
+    }
   }
 
   /** Each side asks this regularly; asking is also what keeps its end of the session alive. */

@@ -31,7 +31,7 @@ export function LiveShareOverlay() {
       </View>
     );
   }
-  return <SharingBanner session={session} starting={phase === 'starting'} onStop={() => void stopSharing()} />;
+  return <SharingBanner session={session} starting={phase === 'starting' || phase === 'validating' || phase === 'requesting_permission' || phase === 'connecting' || phase === 'establishing_media'} interrupted={phase === 'interrupted' || phase === 'reconnecting'} onStop={() => void stopSharing()} />;
 }
 
 const styles = StyleSheet.create({

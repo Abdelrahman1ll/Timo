@@ -12,7 +12,7 @@ import type { LiveViewModel } from './logic/useLiveView';
 export function Viewer({ model }: { model: LiveViewModel }) {
   const { t } = useTranslation('liveView');
   const { colors } = useTheme();
-  const { phase, kind, streamUrl, childOnline, facing, audioOn, hasAudio, micReady, micOn } = model;
+  const { phase, kind, streamUrl, childOnline, facing, audioOn, hasAudio, micReady, micOn, elapsedSec } = model;
   const status = phase === 'live' ? t('live') : phase === 'connecting' ? t('connecting') : t('waiting');
   const picture = kind !== 'MICROPHONE' && streamUrl;
   const { RTCView } = picture ? webrtc() : { RTCView: null };
@@ -21,6 +21,7 @@ export function Viewer({ model }: { model: LiveViewModel }) {
       <AppText variant="heading" tone={phase === 'live' ? 'coral' : 'primary'} testID="live-status">
         {status}
       </AppText>
+      {phase === 'live' ? <AppText tone="muted" testID="live-duration">{`${String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:${String(elapsedSec % 60).padStart(2, '0')}`}</AppText> : null}
       {phase === 'waiting' && !childOnline ? <AppText tone="muted">{t('childOffline')}</AppText> : null}
       {RTCView && picture ? (
         <RTCView

@@ -13,10 +13,18 @@ export default {
   noticeTitle: 'Live viewing with {{name}}',
   noticeBody: 'Sharing {{what}}. Nothing is recorded.',
   banner: 'Sharing {{what}} with {{name}}',
+  compactScreen: 'Screen sharing',
+  compactCamera: 'Camera active',
+  interrupted: 'Connection interrupted',
   stop: 'Stop sharing',
   problems: {
     notifications: 'Allow notifications for Timo first, so you can always see when sharing is on.',
     permission: 'Nothing was shared, because Android’s permission was not given.',
+    cameraPermission: 'Camera or microphone permission was denied. Enable it in Android Settings and try again.',
+    screenPermission: 'Screen-capture permission was denied. Approve the Android screen-sharing prompt and try again.',
+    offline: 'This device is offline. Reconnect to the network before sharing.',
+    busy: 'The camera or capture service is busy. Close another capture app and try again.',
+    interrupted: 'The operating system interrupted monitoring. Review system privacy indicators and start again.',
     failed: 'The live connection failed and sharing stopped.',
   },
 };

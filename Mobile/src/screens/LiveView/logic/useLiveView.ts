@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
 import type { MediaStream } from 'react-native-webrtc';
 import { api } from '../../../shared/api/api';
@@ -8,11 +9,12 @@ import { errorMessage } from '../../../shared/api/baseQuery';
 import type { Facing, LiveEndReason, LiveKind, LiveUpdate } from '../../../shared/api/types';
 import { createLink, webrtc, type Link } from '../../../shared/live/peer';
 import { watchSession } from '../../../shared/live/watch';
+import { classifyLiveError, LIVE_ERRORS } from '../../../shared/live/errors';
 
 export type ViewEnd = LiveEndReason | 'connection';
 
 export interface Viewing {
-  phase: 'idle' | 'asking' | 'waiting' | 'connecting' | 'live' | 'ended';
+  phase: 'idle' | 'validating' | 'asking' | 'waiting' | 'connecting' | 'establishing_media' | 'reconnecting' | 'interrupted' | 'stopping' | 'completed' | 'live' | 'failed' | 'ended';
   kind: LiveKind | null;
   facing: Facing;
   streamUrl: string | null;
@@ -24,6 +26,9 @@ export interface Viewing {
   hasVideoFrame: boolean;
   ended: ViewEnd | null;
   failure: string | null;
+  errorCode: string | null;
+  retryable: boolean;
+  elapsedSec: number;
 }
 
 const IDLE: Viewing = {
@@ -39,6 +44,9 @@ const IDLE: Viewing = {
   hasVideoFrame: false,
   ended: null,
   failure: null,
+  errorCode: null,
+  retryable: false,
+  elapsedSec: 0,
 };
 const MEDIA_TIMEOUT_MS = 45_000;
 
@@ -79,9 +87,11 @@ export function useLiveView() {
     link: Link | null;
     stop: (() => void) | null;
     mediaTimer: ReturnType<typeof setTimeout> | null;
+    reconnecting: boolean;
+    startedAt: number | null;
     videoFrameReceived: boolean;
     audioTrackReceived: boolean;
-  }>({ run: 0, id: null, link: null, stop: null, mediaTimer: null, videoFrameReceived: false, audioTrackReceived: false });
+  }>({ run: 0, id: null, link: null, stop: null, mediaTimer: null, reconnecting: false, startedAt: null, videoFrameReceived: false, audioTrackReceived: false });
 
   /** Drops the media at once and, when asked, tells the server. */
   const release = useCallback(
@@ -90,6 +100,8 @@ export function useLiveView() {
       current.run += 1;
       if (current.mediaTimer) clearTimeout(current.mediaTimer);
       current.mediaTimer = null;
+      current.reconnecting = false;
+      current.startedAt = null;
       current.videoFrameReceived = false;
       current.audioTrackReceived = false;
       current.stop?.();
@@ -107,7 +119,7 @@ export function useLiveView() {
   const finish = useCallback(
     (ended: ViewEnd, tellServer = false, failure: string | null = null) => {
       release(tellServer);
-      setViewing((v) => ({ ...v, phase: 'ended', ended, failure, streamUrl: null }));
+      setViewing((v) => ({ ...v, phase: 'ended', ended, failure, streamUrl: null, retryable: ended === 'connection' || ended === 'lost' }));
     },
     [release],
   );
@@ -115,27 +127,61 @@ export function useLiveView() {
   // Leaving the page, or the app, ends the viewing: nothing is watched unattended.
   useEffect(() => {
     const appState = AppState.addEventListener('change', (state) => state === 'background' && open.current.id && finish('parent', true));
+    const network = NetInfo.addEventListener((state) => {
+      if (!open.current.id) return;
+      if (state.isConnected === false) {
+        open.current.reconnecting = true;
+        setViewing((v) => ({ ...v, phase: 'reconnecting', failure: t('errorDetails.networkMessage'), errorCode: LIVE_ERRORS.NETWORK_CHANGED.code, retryable: true }));
+      } else if (open.current.reconnecting && open.current.link) {
+        open.current.reconnecting = false;
+        open.current.link?.restartIce().catch(() => undefined);
+        setViewing((v) => ({ ...v, phase: 'connecting', failure: null, errorCode: null }));
+      }
+    });
     return () => {
       appState.remove();
+      network();
       release(true);
     };
-  }, [finish, release]);
+  }, [finish, release, t]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!open.current.startedAt) return;
+      setViewing((v) => v.phase === 'live' || v.phase === 'connecting' || v.phase === 'reconnecting'
+        ? { ...v, elapsedSec: Math.floor((Date.now() - open.current.startedAt!) / 1000) }
+        : v);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const start = async (kind: LiveKind) => {
+    if (viewing.phase !== 'idle' && viewing.phase !== 'ended') return;
     release(true);
     const run = open.current.run;
     const stale = () => run !== open.current.run;
     let sessionId: string | null = null;
-    setViewing({ ...IDLE, phase: 'asking', kind });
+    setViewing({ ...IDLE, phase: 'validating', kind });
     try {
+      const network = await NetInfo.fetch();
+      if (!network.isConnected) {
+        const detail = LIVE_ERRORS.PARENT_OFFLINE;
+        setViewing({ ...IDLE, kind, failure: `${t(`errorDetails.${detail.titleKey}`)}\n${t(`errorDetails.${detail.messageKey}`)}\n${t(`errorDetails.${detail.actionKey}`)}`, errorCode: detail.code, retryable: detail.retryable });
+        return;
+      }
+      setViewing((v) => ({ ...v, phase: 'asking' }));
       const session = await startLive({ childId, kind }).unwrap();
       if (stale()) return void endLive(session.id);
       sessionId = session.id;
       open.current.id = session.id;
+      open.current.startedAt = Date.now();
       const failed = (reason?: unknown) => {
         if (stale()) return;
         const detail = reason ? describeError(reason, '') : '';
-        finish('connection', true, detail || null);
+        const classified = classifyLiveError(reason, kind);
+        const message = `${t(`errorDetails.${classified.titleKey}`)}\n${t(`errorDetails.${classified.messageKey}`)}\n${t(`errorDetails.${classified.actionKey}`)}`;
+        finish('connection', true, detail && detail !== '' ? `${detail}\n${message}` : message);
+        setViewing((v) => ({ ...v, errorCode: classified.code, retryable: classified.retryable }));
       };
       const waitForMedia = () => {
         if (open.current.mediaTimer) return;
@@ -206,7 +252,8 @@ export function useLiveView() {
             setViewing((v) => ({ ...v, failure: t('errors.iceFailed') }));
           }
           if (state === 'disconnected') {
-            setViewing((v) => (v.phase === 'live' ? { ...v, phase: 'connecting' } : v));
+            open.current.reconnecting = true;
+            setViewing((v) => (v.phase === 'live' ? { ...v, phase: 'reconnecting' } : v));
             waitForMedia();
           }
           if (state === 'connected') {
@@ -244,8 +291,14 @@ export function useLiveView() {
       setViewing((v) => ({ ...v, phase: 'waiting', childOnline: session.childOnline }));
     } catch (error) {
       if (!stale()) {
-        if (sessionId) finish('connection', true, describeError(error, t('failed'), t));
-        else setViewing({ ...IDLE, failure: describeError(error, t('failed'), t) });
+        const classified = classifyLiveError(error, kind);
+        const apiMessage = errorMessage(error);
+        const detail = apiMessage === 'A live viewing of this child is already open'
+          ? LIVE_ERRORS.ALREADY_OPEN
+          : classified;
+        const message = `${t(`errorDetails.${detail.titleKey}`)}\n${t(`errorDetails.${detail.messageKey}`)}\n${t(`errorDetails.${detail.actionKey}`)}`;
+        if (sessionId) finish('connection', true, message);
+        else setViewing({ ...IDLE, kind, failure: message, errorCode: detail.code, retryable: detail.retryable });
       }
     }
   };
@@ -272,7 +325,7 @@ export function useLiveView() {
 
   return {
     ...viewing,
-    busy: viewing.phase !== 'idle' && viewing.phase !== 'ended',
+    busy: !['idle', 'ended', 'failed', 'completed'].includes(viewing.phase),
     start,
     turn,
     toggleAudio: () => {

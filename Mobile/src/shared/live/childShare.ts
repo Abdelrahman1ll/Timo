@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
 import type { MediaStream } from 'react-native-webrtc';
 import { wellbeing } from '../../../modules/timo-wellbeing';
 import { api } from '../api/api';
@@ -9,11 +10,12 @@ import { notificationsAllowed } from '../notifications/scheduler';
 import { store } from '../store/store';
 import { createLink, webrtc, type Link } from './peer';
 import { onLiveNudge, watchSession } from './watch';
+import { classifyLiveError } from './errors';
 
-export type ShareProblem = 'notifications' | 'permission' | 'failed';
+export type ShareProblem = 'notifications' | 'permission' | 'cameraPermission' | 'screenPermission' | 'offline' | 'busy' | 'interrupted' | 'failed';
 
 export interface Share {
-  phase: 'idle' | 'requested' | 'starting' | 'sharing';
+  phase: 'idle' | 'validating' | 'requested' | 'requesting_permission' | 'starting' | 'connecting' | 'establishing_media' | 'sharing' | 'reconnecting' | 'interrupted' | 'stopping' | 'completed' | 'failed';
   session: LiveSession | null;
   problem: ShareProblem | null;
 }
@@ -43,12 +45,15 @@ let stream: MediaStream | null = null;
 let link: Link | null = null;
 let watch: ReturnType<typeof watchSession> | null = null;
 let facing: LiveSession['facing'] = 'front';
+let mediaTimer: ReturnType<typeof setTimeout> | null = null;
 
 const call = <T>(request: { unwrap(): Promise<T> }) => request.unwrap();
 const facingMode = (side: LiveSession['facing']) => (side === 'front' ? 'user' : 'environment');
 
 function release() {
   run += 1;
+  if (mediaTimer) clearTimeout(mediaTimer);
+  mediaTimer = null;
   watch?.stop();
   link?.close();
   stream?.getTracks().forEach((track) => track.stop());
@@ -138,7 +143,7 @@ function follow(update: LiveUpdate) {
  * capture starts, and the child can stop it at any time.
  */
 async function begin(session: LiveSession) {
-  set({ phase: 'starting', session, problem: null });
+  set({ phase: 'validating', session, problem: null });
   const mine = ++run;
   const cancelled = () => mine !== run;
   const refuse = async (problem: ShareProblem) => {
@@ -148,10 +153,15 @@ async function begin(session: LiveSession) {
     await call(store.dispatch(api.endpoints.declineLive.initiate(session.id))).catch(() => undefined);
   };
   try {
+    const network = await NetInfo.fetch();
+    if (!network.isConnected) return await refuse('offline');
+    if (cancelled()) return;
     if (!(await notificationsAllowed(true))) return await refuse('notifications');
     if (cancelled()) return;
-    if (!(await permitted(session))) return await refuse('permission');
+    set({ phase: 'requesting_permission', session, problem: null });
+    if (!(await permitted(session))) return await refuse(session.kind === 'CAMERA' ? 'cameraPermission' : 'permission');
     if (cancelled()) return;
+    set({ phase: 'starting', session, problem: null });
     const kind = i18n.t(`liveShare:kinds.${session.kind}`);
     await wellbeing.startLiveNotice(
       session.kind,
@@ -166,12 +176,19 @@ async function begin(session: LiveSession) {
     let captured: MediaStream;
     try {
       captured = await capture(session);
-    } catch {
+    } catch (error) {
       if (cancelled()) {
         await wellbeing.stopLiveNotice();
         return;
       }
-      return await stopSharing('permission');
+      const detail = classifyLiveError(error, session.kind);
+      const problem: ShareProblem =
+        detail.code === 'LIVE_CAMERA_PERMISSION_DENIED' ? 'cameraPermission'
+          : detail.code === 'LIVE_SCREEN_PERMISSION_DENIED' ? 'screenPermission'
+            : detail.code === 'LIVE_CAMERA_BUSY' ? 'busy'
+              : detail.code === 'LIVE_CAPTURE_INTERRUPTED' ? 'interrupted'
+                : 'permission';
+      return await stopSharing(problem);
     }
     if (cancelled()) {
       captured.getTracks().forEach((track) => track.stop());
@@ -182,9 +199,10 @@ async function begin(session: LiveSession) {
     facing = session.facing;
     const accepted = await call(store.dispatch(api.endpoints.acceptLive.initiate(session.id)));
     if (cancelled()) return;
+    set({ phase: 'connecting', session: accepted, problem: null });
     // Android's own "stop sharing" control ends the track.
     for (const track of captured.getTracks()) {
-      (track as unknown as { addEventListener?(type: string, fn: () => void): void }).addEventListener?.('ended', () => void stopSharing());
+      (track as unknown as { addEventListener?(type: string, fn: () => void): void }).addEventListener?.('ended', () => void stopSharing('interrupted'));
     }
     const failed = () => void stopSharing('failed');
     let restartingIce = false;
@@ -199,15 +217,23 @@ async function begin(session: LiveSession) {
       send: (signal) => call(store.dispatch(api.endpoints.sendLiveSignal.initiate({ id: accepted.id, signal }))),
       onDiagnostics: reportDiagnostics,
       onIceState: (state) => {
-        if (state === 'connected' || state === 'completed') restartingIce = false;
+        if (state === 'connected' || state === 'completed') {
+          restartingIce = false;
+          if (mediaTimer) clearTimeout(mediaTimer);
+          mediaTimer = null;
+          if (share.session?.id === accepted.id) set({ phase: 'sharing', session: accepted, problem: null });
+        }
+        if (state === 'disconnected') set({ phase: 'reconnecting', session: accepted, problem: null });
+        if (state === 'failed') set({ phase: 'interrupted', session: accepted, problem: null });
         if (state !== 'failed' || restartingIce) return;
         restartingIce = true;
         void link?.restartIce().catch(failed);
       },
       onError: failed,
     });
-    set({ phase: 'sharing', session: accepted, problem: null });
+    set({ phase: 'establishing_media', session: accepted, problem: null });
     watch = watchSession(accepted.id, follow, () => void stopSharing());
+    mediaTimer = setTimeout(() => void stopSharing('failed'), 45_000);
     await link.offer(captured);
   } catch {
     if (!cancelled()) await stopSharing('failed');
@@ -239,6 +265,11 @@ export function startLiveSharing() {
     wellbeing.onLive('onLiveTick', () => watch?.poke()),
   ];
   const appState = AppState.addEventListener('change', (state) => state === 'active' && void checkRequest());
+  const network = NetInfo.addEventListener((state) => {
+    if (!link || !share.session) return;
+    if (state.isConnected === false) set({ phase: 'reconnecting', session: share.session, problem: null });
+    else if (share.phase === 'reconnecting') void link.restartIce().catch(() => void stopSharing('interrupted'));
+  });
   let signedIn = store.getState().session.status === 'signedIn';
   const unsubscribe = store.subscribe(() => {
     const next = store.getState().session.status === 'signedIn';
@@ -252,6 +283,7 @@ export function startLiveSharing() {
   return () => {
     off.forEach((fn) => fn());
     appState.remove();
+    network();
     unsubscribe();
     release();
     set(IDLE);
