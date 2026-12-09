@@ -23,6 +23,11 @@ export function ChildCard({ child, onOpen }: { child: DashboardChild; onOpen: (p
   const name = (appIdentifier: string, appName: string) => (appIdentifier === '*' ? t('phone') : appName);
   const comma = i18n.language === 'ar' ? '، ' : ', ';
   const { device } = child;
+  const phoneUsage = child.deviceUsageLimit;
+  const usedSec = phoneUsage.usedSec ?? child.screenSec;
+  const usedMinutes = usedSec === null ? null : Math.floor(usedSec / 60);
+  const remainingMinutes = phoneUsage.remainingSec === null ? null : Math.ceil(phoneUsage.remainingSec / 60);
+  const enforcementText = t(`enforcement.${phoneUsage.enforcement}`);
   const submitRemovalAuthorization = async () => {
     setRemovalFailure(null);
     try {
@@ -38,9 +43,53 @@ export function ChildCard({ child, onOpen }: { child: DashboardChild; onOpen: (p
     <Card testID={`dashboard-${child.name}`}>
       <AppText variant="title">{child.name}</AppText>
       <AppText tone={device?.online ? 'teal' : 'muted'}>
-        {!device ? t('noDevice') : device.online ? t('online', { device: device.name }) : t('lastSeen', { device: device.name, when: when(device.lastSeenAt) })}
+        {!device
+          ? t('noDevice')
+          : device.status === 'ACTIVE'
+            ? t('online', { device: device.name })
+            : device.status === 'UNREACHABLE'
+              ? t('unreachable', { device: device.name })
+              : t('lastSeen', { device: device.name, when: when(device.lastSeenAt) })}
       </AppText>
+      {device ? (
+        <AppText tone="muted">
+          {t('lastAppCheckIn', { when: when(device.lastSeenAt) })}
+          {device.lastSyncAt ? ` · ${t('lastSync', { when: when(device.lastSyncAt) })}` : ''}
+        </AppText>
+      ) : null}
+      {device?.status === 'UNREACHABLE' ? <Notice tone="sun" message={t('unreachableDetail')} /> : null}
+      {device?.platform === 'IOS' ? <Notice tone="sun" message={t('iosRemovalLimit')} /> : null}
       {device?.platform === 'ANDROID' && !child.protectionActive && child.restrictions.length ? <Notice tone="coral" message={t('inactive')} /> : null}
+      {phoneUsage.enabled ? (
+        <>
+          <AppText variant="label">{t('deviceUsage')}</AppText>
+          <AppText testID={`device-usage-limit-${child.id}`}>
+            {t('dailyLimit', { time: phoneUsage.dailyMinutes === null ? t('noDailyLimit') : time(phoneUsage.dailyMinutes) })}
+          </AppText>
+          <AppText testID={`device-used-time-${child.id}`}>
+            {t('usedTime', { time: usedMinutes === null ? t('noData') : time(usedMinutes) })}
+          </AppText>
+          <AppText testID={`device-remaining-time-${child.id}`}>
+            {t('remainingTime', { time: remainingMinutes === null ? t('noDailyLimit') : time(remainingMinutes) })}
+          </AppText>
+          <AppText tone={phoneUsage.expired ? 'coral' : 'teal'} testID={`device-restriction-status-${child.id}`}>
+            {t('restrictionStatus', { status: t('enabled'), enforcement: enforcementText })}
+          </AppText>
+          <AppText tone={phoneUsage.expired ? 'coral' : 'muted'} testID={`device-expiration-status-${child.id}`}>
+            {t('expirationStatus', { status: phoneUsage.expired ? t('expired') : t('notExpired') })}
+          </AppText>
+          {phoneUsage.dailyMinutes && usedSec !== null ? (
+            <Progress value={usedSec / (phoneUsage.dailyMinutes * 60)} tone={phoneUsage.expired ? 'coral' : 'teal'} />
+          ) : null}
+          {phoneUsage.expired ? <Notice tone="coral" message={t('deviceLimitExpired')} /> : null}
+        </>
+      ) : (
+        <>
+          <AppText variant="label">{t('deviceUsage')}</AppText>
+          <AppText>{t('restrictionStatus', { status: t('disabled'), enforcement: enforcementText })}</AppText>
+          <AppText>{t('usedTime', { time: usedMinutes === null ? t('noData') : time(usedMinutes) })}</AppText>
+        </>
+      )}
       {device?.platform === 'ANDROID' ? (
         <>
           <Notice

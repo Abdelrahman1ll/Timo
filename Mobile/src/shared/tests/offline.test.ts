@@ -84,6 +84,44 @@ describe('offline changes', () => {
       body: { id: 'copy-id', date: '2026-12-09', occurrenceDate: '2026-12-08' },
     });
     expect(toRequest({ type: 'habit.record', id: 'h', date: '2026-12-05', count: 2 })).toMatchObject({ method: 'PUT' });
+    expect(toRequest({
+      type: 'usage.upload',
+      deviceId: 'd1',
+      records: [{ appIdentifier: 'com.example.app', appName: 'Example', localDate: '2026-12-09', durationSec: 60 }],
+    })).toEqual({
+      method: 'POST',
+      url: '/usage/batch',
+      body: {
+        deviceId: 'd1',
+        records: [{ appIdentifier: 'com.example.app', appName: 'Example', localDate: '2026-12-09', durationSec: 60 }],
+      },
+    });
+  });
+
+  it('sends only API-owned task fields when editing a task from a server snapshot', () => {
+    const task = Object.assign(makeTask(), {
+      userId: 'server-user',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-02T10:00:00.000Z',
+    });
+    const request = toRequest({ type: 'task.save', task, isNew: false });
+
+    expect(request).toMatchObject({ method: 'PATCH', url: `/tasks/${task.id}` });
+    expect(request.body).toEqual({
+      title: task.title,
+      description: task.description,
+      notes: task.notes,
+      date: task.date,
+      dueDate: task.dueDate,
+      startTime: task.startTime,
+      dueTime: task.dueTime,
+      priority: task.priority,
+      categoryId: task.categoryId,
+      recurrence: task.recurrence,
+      recurrenceDays: task.recurrenceDays,
+      recurrenceEnd: task.recurrenceEnd,
+      reminders: task.reminders.map(({ offsetMinutes, isAlarm }) => ({ offsetMinutes, isAlarm })),
+    });
   });
 
   it('sends local task date and 24-hour times unchanged', () => {

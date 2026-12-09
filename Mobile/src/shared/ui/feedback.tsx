@@ -42,7 +42,7 @@ export function Progress({ value, tone = 'primary' }: { value: number; tone?: To
   );
 }
 
-export function CheckCircle({ checked, onPress, label, color, testID }: { checked: boolean; onPress: () => void; label: string; color?: string; testID?: string }) {
+export function CheckCircle({ checked, onPress, label, color, testID, stopPropagation = false }: { checked: boolean; onPress: () => void; label: string; color?: string; testID?: string; stopPropagation?: boolean }) {
   const { colors } = useTheme();
   const accent = color ?? colors.teal;
   return (
@@ -51,7 +51,10 @@ export function CheckCircle({ checked, onPress, label, color, testID }: { checke
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}
-      onPress={onPress}
+      onPress={(event) => {
+        if (stopPropagation) event.stopPropagation();
+        onPress();
+      }}
       hitSlop={10}
       style={[styles.check, { borderColor: checked ? accent : colors.muted, backgroundColor: checked ? accent : 'transparent' }]}
     >

@@ -47,6 +47,7 @@ export type Op =
         blockedApps: string[];
       };
     }
+  | { type: 'usage.upload'; deviceId: string; records: object[] }
   | { type: 'settings.update'; patch: Partial<Settings> };
 
 const upsert = <T extends { id: string }>(list: T[], item: T) =>
@@ -187,6 +188,8 @@ export function applyOp(data: SnapshotData, op: Op): SnapshotData {
         ),
       };
     case 'focus.save':
+      return data;
+    case 'usage.upload':
       return data;
     case 'settings.update':
       return { ...data, settings: { ...data.settings, ...op.patch } };

@@ -57,7 +57,7 @@ export interface DataState {
   version: number;
   syncedAt: number | null;
   /** Changes not yet accepted by the server, oldest first. */
-  outbox: { key: string; op: Op; failure?: string }[];
+  outbox: { key: string; op: Op; failure?: string; attempts?: number; nextAttemptAt?: number }[];
   /** Changes the server refused, shown to the user until dismissed. */
   rejected: string[];
   rejectedOps: { key: string; message: string }[];
@@ -124,11 +124,13 @@ const slice = createSlice({
       state.completed = state.completed.filter((entry) => entry.key !== action.payload.key);
       state.version = 0;
     },
-    deferred(state, action: PayloadAction<{ key: string; message?: string }>) {
+    deferred(state, action: PayloadAction<{ key: string; message?: string; attempts?: number }>) {
       const entry = state.outbox.find((e) => e.key === action.payload.key);
       if (!entry) return;
       if (action.payload.message) entry.failure = action.payload.message;
       else delete entry.failure;
+      entry.attempts = action.payload.attempts ?? (entry.attempts ?? 0) + 1;
+      entry.nextAttemptAt = Date.now() + Math.min(30_000 * (2 ** Math.max(0, entry.attempts - 1)), 15 * 60_000);
     },
     discarded(state, action: PayloadAction<string[]>) {
       const keys = new Set(action.payload);

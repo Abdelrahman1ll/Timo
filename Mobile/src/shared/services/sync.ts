@@ -13,9 +13,28 @@ import { store } from '../store/store';
 import { newId, timezone } from './device';
 
 let syncing: Promise<boolean> | null = null;
+export type NetworkStatus = 'offline' | 'internet-only' | 'backend-reachable' | 'sync-pending' | 'syncing' | 'sync-failed';
+export let networkStatus: NetworkStatus = 'sync-pending';
+const networkListeners = new Set<(status: NetworkStatus) => void>();
+export const getNetworkStatus = () => networkStatus;
+export const onNetworkStatus = (listener: (status: NetworkStatus) => void) => {
+  networkListeners.add(listener);
+  listener(networkStatus);
+  return () => void networkListeners.delete(listener);
+};
+const setNetworkStatus = (status: NetworkStatus) => {
+  if (networkStatus === status) return;
+  networkStatus = status;
+  networkListeners.forEach((listener) => listener(status));
+};
 
 function enqueue(op: Parameters<typeof dataActions.enqueued>[0]['op']) {
   store.dispatch(dataActions.enqueued({ key: newId(), op }));
+}
+
+function enqueueUsage(deviceId: string, records: object[]) {
+  const today = toLocalDate(new Date());
+  store.dispatch(dataActions.enqueued({ key: `usage:${deviceId}:${today}`, op: { type: 'usage.upload', deviceId, records } }));
 }
 
 async function uploadUsage(deviceId: string) {
@@ -28,17 +47,20 @@ async function uploadUsage(deviceId: string) {
   for (const date of [addDays(today, -1), today]) {
     const usage = await wellbeing.getUsage(localInstant(date, '00:00').getTime(), localInstant(addDays(date, 1), '00:00').getTime());
     for (const u of usage) {
-      if (u.totalMs < 1000 || !apps.has(u.packageName)) continue;
+      if (u.totalMs < 1000) continue;
       records.push({
         appIdentifier: u.packageName,
-        appName: apps.get(u.packageName)!.slice(0, 120),
+        appName: (apps.get(u.packageName) ?? u.packageName).slice(0, 120),
         localDate: date,
         durationSec: Math.round(u.totalMs / 1000),
         launchCount: u.launches,
       });
     }
   }
-  if (records.length) await store.dispatch(api.endpoints.uploadUsage.initiate({ deviceId, records })).unwrap();
+  if (records.length) {
+    enqueueUsage(deviceId, records);
+    await store.dispatch(flushOutbox());
+  }
 }
 
 /**
@@ -72,8 +94,12 @@ export async function reportToParent(deviceId: string) {
  */
 export function runSync(): Promise<boolean> {
   syncing ??= (async () => {
+    setNetworkStatus('syncing');
     const { status, deviceId } = store.getState().session;
-    if (status !== 'signedIn') return false;
+    if (status !== 'signedIn') {
+      setNetworkStatus('offline');
+      return false;
+    }
     try {
       for (const exception of await wellbeing.drainExceptions()) {
         // Parent rules are enforced locally. Their temporary passes must stay
@@ -101,8 +127,10 @@ export function runSync(): Promise<boolean> {
         await showMissedAlarms(selectView(store.getState()).alarms ?? []).catch((error) => console.warn('Alarm failed:', error?.message ?? error));
       }
       store.dispatch(api.util.invalidateTags(['Server']));
+      setNetworkStatus(store.getState().data.outbox.length ? 'sync-pending' : 'backend-reachable');
       return true;
     } catch {
+      setNetworkStatus('sync-failed');
       return false;
     }
   })().finally(() => {
@@ -164,6 +192,7 @@ const scheduleApply = () => {
 /** Wires synchronisation to launch, sign in, reconnect, foreground and data changes. */
 export function startSyncEffects(): () => void {
   let last = store.getState();
+  let periodic: ReturnType<typeof setInterval> | undefined;
   const unsubscribe = store.subscribe(() => {
     const next = store.getState();
     const signedIn = next.session.status === 'signedIn' && last.session.status !== 'signedIn';
@@ -186,15 +215,20 @@ export function startSyncEffects(): () => void {
   let online = true;
   const net = NetInfo.addEventListener((state) => {
     const now = state.isConnected !== false;
+    setNetworkStatus(now ? 'sync-pending' : 'offline');
     if (now && !online) void runSync();
     online = now;
   });
+  periodic = setInterval(() => {
+    if (AppState.currentState === 'active') void runSync();
+  }, 30_000);
   void runSync();
   scheduleApply();
   return () => {
     unsubscribe();
     appState.remove();
     net();
+    if (periodic) clearInterval(periodic);
     clearTimeout(timer);
   };
 }

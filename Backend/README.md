@@ -175,9 +175,17 @@ confirmed; it does not mean the child read it.
 ## Parent dashboard and reports
 
 Computed on request from `usage_records` of the child's connected device, from the local date they
-connected. A limit counts as passed on a day after the rule's last change on which whole minutes of use
-exceeded that day's allowance (zero for a blocked app); blocked hours cannot be judged from daily totals.
-`device.online` means an open Socket.IO connection on this server instance.
+connected. The dashboard includes today's whole-phone allowance, reported use, remaining time, expiry
+and enforcement capability. A day with no uploaded usage is unknown, not zero. A limit counts as passed
+on a day after the rule's last change on which whole minutes of use exceeded that day's allowance (zero
+for a blocked app); blocked hours cannot be judged from daily totals. `device.online` means an open
+Socket.IO connection on this server instance. The last app check-in is retained while offline.
+
+Usage uploads that reach a whole-phone daily allowance create a deduplicated, persisted parent alert.
+Loss of a previously reported protection capability creates a persisted alert on the next device
+check-in. Devices with no check-in for an hour create a persisted unreachable alert. An unreachable
+device is not treated as an uninstall: neither Android nor iOS gives an ordinary app a reliable
+post-uninstall callback. Confirmed uninstall reporting requires managed-device inventory from an MDM.
 
 ## Live viewing
 

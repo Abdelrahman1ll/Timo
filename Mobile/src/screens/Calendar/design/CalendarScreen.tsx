@@ -6,6 +6,7 @@ import { formatDate } from '../../../shared/domain/dates';
 import { AppText, Button, IconButton } from '../../../shared/ui/controls';
 import { Empty } from '../../../shared/ui/feedback';
 import { Card, Row, Screen, Section } from '../../../shared/ui/layout';
+import { TaskSelectionToolbar } from '../../Tasks/TaskSelectionToolbar';
 import { TaskRow } from '../../Tasks/TaskRow';
 import { useCalendar } from '../logic/useCalendar';
 import { MonthGrid } from '../MonthGrid';
@@ -26,10 +27,28 @@ export function CalendarScreen() {
         <MonthGrid days={model.days} selected={model.selected} today={model.today} onSelect={model.select} />
       </Card>
       <Section title={formatDate(model.selected, i18n.language, { weekday: 'long', day: 'numeric', month: 'short' })}>
+        {model.canSelectTasks && model.selectedIds.size > 0 ? (
+          <TaskSelectionToolbar
+            count={model.selectedIds.size}
+            allSelected={model.allSelected}
+            busy={model.busy}
+            failure={model.failure}
+            onToggleAll={model.toggleAll}
+            onCancel={model.clearSelection}
+            onDelete={model.deleteSelected}
+          />
+        ) : null}
         {model.items.length ? (
           <View>
             {model.items.map((task) => (
-              <TaskRow key={task.id} task={task} onToggle={() => model.toggle(task)} onPress={() => router.navigate({ pathname: '/tasks', params: { edit: task.id } })} />
+              <TaskRow
+                key={task.id}
+                task={task}
+                onToggle={() => model.toggle(task)}
+                onPress={() => router.navigate({ pathname: '/tasks', params: { edit: task.id } })}
+                selected={model.selectedIds.has(task.id)}
+                onLongPress={model.canSelectTasks ? () => model.toggleSelection(task.id) : undefined}
+              />
             ))}
             <Button kind="plain" label={t('add')} onPress={add} />
           </View>

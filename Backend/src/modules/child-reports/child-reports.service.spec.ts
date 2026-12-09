@@ -13,7 +13,10 @@ import { ChildReportsService } from './child-reports.service';
 
 describe('ChildReportsService', () => {
   const today = todayIn('UTC');
-  const member = { id: 'm1', childId: 'c1', deviceId: 'd1', createdAt: new Date(), child: { name: 'Omar' }, device: { name: 'Phone', platform: 'ANDROID', capabilities: null } };
+  const member = {
+    id: 'm1', childId: 'c1', deviceId: 'd1', createdAt: new Date(), child: { name: 'Omar' },
+    device: { name: 'Phone', platform: 'ANDROID', lastSeenAt: new Date(), lastSyncAt: null, capabilities: null },
+  };
   const families = { members: jest.fn(async () => [member]), childOf: jest.fn(async () => member) };
   const tasks = { candidates: jest.fn(async () => []) };
   const setup = () =>
@@ -34,7 +37,21 @@ describe('ChildReportsService', () => {
     const { children } = await subject.dashboard('p1');
     expect(children[0]).toMatchObject({
       id: 'c1', screenSec: 600, protectionActive: false, device: { online: true }, tasks: { percentage: 100 },
+      deviceUsageLimit: { enabled: false, dailyMinutes: null, usedSec: 600, remainingSec: null, expired: false, enforcement: 'DISABLED' },
       alarms: { waiting: 0, unconfirmed: 1 }, topApps: [{ appName: 'A', launches: 3 }],
+    });
+  });
+
+  it('returns the daily whole-phone allowance, usage, expiry and enforcement state', async () => {
+    const { subject, repo } = await setup();
+    repo(UsageRecord).findBy.mockResolvedValue([{ localDate: today, appIdentifier: 'a', appName: 'A', durationSec: 7200, launchCount: 1 }]);
+    repo(ParentalRule).findBy.mockResolvedValue([{
+      id: 'r1', appIdentifier: '*', appName: '', blocked: false, dailyMinutes: 120, dayOverrides: null,
+      blockWindows: null, updatedAt: new Date(),
+    }]);
+    const { children } = await subject.dashboard('p1');
+    expect(children[0].deviceUsageLimit).toEqual({
+      enabled: true, dailyMinutes: 120, usedSec: 7200, remainingSec: 0, expired: true, enforcement: 'UNAVAILABLE',
     });
   });
 

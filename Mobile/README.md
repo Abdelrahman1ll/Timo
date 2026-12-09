@@ -48,17 +48,26 @@ Scanning needs the camera, so rebuild the development build after pulling this c
 
 In **My family**, tapping a child shows their apps with today's use. The parent can block an app, give it
 minutes per day (different per weekday if wanted) and blocked hours, or set a daily total and hours for
-the whole phone (calls and system settings stay reachable). The child's phone applies changes when it
-next syncs, which is immediate while Timo is open or push works, and keeps enforcing them offline. The
-child sees every rule on the Screen time tab.
+the whole phone. The Parent dashboard shows the whole-phone allowance, reported use, remaining time,
+expiry and the device's last app check-in. It refreshes while open and retains the last report when the
+child's device is offline. A configured rule is not proof that every app is restricted: the dashboard
+shows the enforcement state reported by the child device.
 
 **What the child's phone needs:** *Usage access* and *Display over other apps*, granted in system
 settings. The parent is warned when the phone last reported it cannot enforce.
 
-**Uninstall protection:** a normal install, overlay, or Android's basic Device Administrator
-permission cannot prevent removal. Timo reports protection as active only when Android confirms
-that Timo is the fully managed Device Owner and `setUninstallBlocked` is active. Device Owner must
-be provisioned during managed setup; an app cannot grant itself that status after normal setup.
+**Whole-phone enforcement and uninstall protection:** on Android, the foreground monitor can enforce
+limits offline. On a fully managed Device Owner device, a reached whole-phone limit also suspends
+launchable apps through Android's device-policy API; the home screen, phone, settings and Timo stay
+available. If Timo is not Device Owner, its overlay is only partial enforcement and can be bypassed
+through system navigation or revoked permissions. A normal install or basic Device Administrator
+permission cannot prevent removal. Timo reports uninstall protection as active only when Android
+confirms Device Owner and `setUninstallBlocked`.
+
+On iOS, Family Controls authorization, DeviceActivity and Managed Settings can enforce selected
+app/category shields offline. Timo's `*` whole-phone rule does not select every iOS app, so the app
+cannot enforce a device-wide daily limit or block all apps. Apple does not let an ordinary app prevent
+its own deletion. Preventing removal requires an Apple-supervised device and an MDM removal restriction.
 
 For development/testing, use a factory-reset or otherwise eligible, unprovisioned test device,
 install the release APK, and run:
@@ -82,7 +91,10 @@ current DPC approval rules restrict new custom DPC registrations; confirm that t
 accepts and can provision Timo before deployment.
 
 When Device Owner is granted, Timo's admin receiver immediately applies uninstall blocking and
-management restrictions, including app management, safe boot, debugging, and factory reset. A
+management restrictions, including app management, safe boot, debugging, and factory reset. At a
+whole-phone limit, it asks Android to suspend launchable apps; system-essential packages may be
+excluded or rejected by Android policy. The app records the packages it successfully suspended and
+restores only those when the period resets or the parent changes the rule. A
 parent can authorize a device-bound, five-minute release from the dashboard by entering the parent's
 password; the backend verifies the password and sends the one-time grant only to that child's device.
 Android requires Timo to relinquish Device Owner before the package can be removed. That release
@@ -93,6 +105,9 @@ status report can notify the parent if management is disabled or lost.
 
 On iOS, Family Controls and Managed Settings can shield selected apps but cannot prevent Timo itself
 from being deleted. That requires supervised-device management and an MDM removal restriction.
+Neither platform reports a reliable self-uninstall event to an ordinary app after it has been removed.
+The backend sends a saved **device unreachable** alert after an hour without a check-in; this is not an
+uninstall alert. Protection loss is reported when the app reconnects and reports changed capabilities.
 
 ### Tasks and alarms
 
@@ -110,12 +125,17 @@ child's app got it, so an alarm that rang while the app stayed closed is confirm
 ### Dashboard and reports
 
 **You → Parent dashboard** shows each child: whether the phone is connected now, today's screen time and
-most used apps, time left under each rule, tasks and alarms, with links to their pages. **Reports** covers
+most used apps, whole-phone daily allowance/used/remaining/expiry, time left under each app rule,
+protection state, last app check-in, tasks and alarms, with links to their pages. Limit-reached,
+protection-loss and extended-unreachable alerts are persisted in Backend notifications and pushed when
+possible. **Reports** covers
 a day, a week or 30 days: screen time per day, apps by time or openings with a history for each, limits
 passed, assigned tasks done and alarms received.
 
 **What the figures are:** only what the connected Android phone uploaded, from the day it connected; a
-day it sent nothing is not shown as zero use. Rules keep no history, so a passed limit is only reported
+day it sent nothing is not shown as zero use. The last app check-in is evidence of a recent request,
+not proof that the app is still installed. A stale heartbeat cannot distinguish an offline phone from
+an app that stopped responding, so it is never labelled as a confirmed uninstall. Rules keep no history, so a passed limit is only reported
 for days after the rule was last changed, and blocked hours are not checked. The app in use at this
 moment is not shown.
 
@@ -199,7 +219,10 @@ that differ between Android versions and may need adjusting for your device.
 
 A foreground service checks the app in front about once a second. When a limit, schedule or focus
 session forbids it, a full-screen overlay covers it, optionally offering a limited number of extra minutes.
-Without the overlay permission the user only gets a notification.
+On fully managed Device Owner phones, whole-phone rules also suspend launchable apps through
+`DevicePolicyManager.setPackagesSuspended`; the system launcher, phone, settings and Timo remain
+available. Without Device Owner, a whole-phone rule is only partial overlay enforcement. Without the
+overlay permission the user only gets a notification.
 Limits and schedules apply while the user has protection switched on; focus blocking works with or
 without it, and the service stops itself when nothing is left to watch.
 
@@ -215,7 +238,9 @@ Limits of this approach:
 ### iOS
 
 Uses FamilyControls (individual authorisation), ManagedSettings shields and DeviceActivity, with three
-extensions in `targets/`.
+extensions in `targets/`. These APIs can shield selected applications/categories; they do not let an
+ordinary app select and block the whole device, prevent its own deletion, or reliably report that it
+was uninstalled. Supervised-device MDM is required for enforced removal restrictions.
 
 - **Never compiled or run**: this project was developed on Windows. Treat the Swift code as untested.
 - Requires an Apple Developer team (`ios.appleTeamId` in `app.json`), the Family Controls capability, the

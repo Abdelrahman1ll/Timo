@@ -1,7 +1,8 @@
 import { act } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { addDays, toLocalDate } from '../../../shared/domain/dates';
-import { makeTask, queued, renderLogic, signedInStore } from '../../../shared/testing/app';
+import { makeTask, queued, renderLogic, signedInStore, USER } from '../../../shared/testing/app';
+import { sessionActions } from '../../../shared/store/session';
 import { emptyTask } from '../logic/taskForm';
 import { useTasks } from '../logic/useTasks';
 
@@ -40,6 +41,25 @@ describe('useTasks', () => {
     const { result } = await renderLogic(useTasks, signedInStore({ tasks: [makeTask()] }));
     await act(async () => result.current.setPriority('URGENT'));
     expect(result.current.list).toHaveLength(0);
+  });
+
+  it('keeps task completion independent from selection and deletion', async () => {
+    const store = signedInStore({ tasks: [makeTask({ date: today })] });
+    const { result } = await renderLogic(useTasks, store);
+
+    await act(async () => result.current.toggle(result.current.list[0]));
+    expect(result.current.selectedIds.size).toBe(0);
+    expect(store.getState().data.snapshot.tasks).toHaveLength(1);
+    expect(store.getState().data.snapshot.tasks[0].completedAt).toBeTruthy();
+    expect(queued(store).some((op) => op.type === 'task.delete')).toBe(false);
+  });
+
+  it('does not offer task selection to a child account', async () => {
+    const store = signedInStore({ tasks: [makeTask()] });
+    store.dispatch(sessionActions.signedIn({ user: { ...USER, role: 'CHILD' }, deviceId: 'device-1' }));
+    const { result } = await renderLogic(useTasks, store);
+
+    expect(result.current.canSelectTasks).toBe(false);
   });
 
   it('opens the editor asked for by another screen', async () => {

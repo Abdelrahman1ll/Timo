@@ -22,6 +22,7 @@ export function flushOutbox() {
         const entry = state.data.outbox[0];
         if (!entry) return true;
         if (state.session.status !== 'signedIn') return false;
+        if (entry.nextAttemptAt && entry.nextAttemptAt > Date.now()) return false;
 
         const request = toRequest(entry.op);
         inFlight.add(entry.key);
@@ -33,7 +34,11 @@ export function flushOutbox() {
           }
           const status = (result.error as { status?: number | string }).status;
           if (typeof status !== 'number' || status >= 500 || status === 401 || status === 429) {
-            dispatch(dataActions.deferred({ key: entry.key, message: errorMessage(result.error) ?? undefined }));
+            dispatch(dataActions.deferred({
+              key: entry.key,
+              message: errorMessage(result.error) ?? undefined,
+              attempts: (entry.attempts ?? 0) + 1,
+            }));
             return false;
           }
           if (status === 404 && request.method === 'DELETE') {

@@ -5,9 +5,11 @@ import { found } from '../../common/ownership';
 import { assertRange } from '../../common/range.dto';
 import { dateRange } from '../../common/time';
 import { upsertRow } from '../../database/queries';
+import { allowanceFor } from '../app-limits/helpers/limit-rules';
 import { Device } from '../devices/entities/device.entity';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ParentalRule, WHOLE_PHONE } from '../restrictions/entities/parental-rule.entity';
 import type { UsageBatchDto } from './dto/usage-batch.dto';
 import type { UsageQueryDto } from './dto/usage-query.dto';
 import { UsageRecord } from './entities/usage-record.entity';
@@ -18,6 +20,7 @@ export class UsageTrackingService {
     @InjectRepository(UsageRecord) private readonly records: Repository<UsageRecord>,
     @InjectRepository(Device) private readonly devices: Repository<Device>,
     @InjectRepository(FamilyMember) private readonly memberships: Repository<FamilyMember>,
+    @InjectRepository(ParentalRule) private readonly rules: Repository<ParentalRule>,
     @InjectDataSource() private readonly database: DataSource,
     private readonly notifications: NotificationsService,
   ) {}
@@ -54,7 +57,33 @@ export class UsageTrackingService {
       const membership = await this.memberships.findOne({ where: { childId: userId }, relations: { family: true } });
       if (membership?.family) await this.notifications.nudge(membership.family.parentId, { type: 'FAMILY' });
     }
+    for (const localDate of new Set(records.map((record) => record.localDate))) {
+      await this.alertWholePhoneLimit(userId, deviceId, localDate);
+    }
     return { accepted: records.length };
+  }
+
+  private async alertWholePhoneLimit(userId: string, deviceId: string, localDate: string) {
+    const member = await this.memberships.findOne({
+      where: { childId: userId, deviceId },
+      relations: { family: true, child: true },
+    });
+    if (!member?.family?.parentId) return;
+    const rule = await this.rules.findOneBy({ memberId: member.id, appIdentifier: WHOLE_PHONE });
+    if (!rule) return;
+    const allowance = rule.blocked ? 0 : allowanceFor(rule, localDate);
+    if (allowance === null) return;
+    const usage = await this.records.findBy({ userId, deviceId, localDate });
+    const usedSec = usage.reduce((total, record) => total + record.durationSec, 0);
+    if (usedSec < allowance * 60) return;
+
+    await this.notifications.alert(member.family.parentId, {
+      type: 'LIMIT_REACHED',
+      title: 'Daily phone usage limit reached',
+      body: `${member.child?.name ?? 'Your child'} reached the daily phone usage limit.`,
+      data: { type: 'PHONE_LIMIT_REACHED', childId: userId, deviceId, localDate },
+      dedupeKey: `phone-limit:${rule.id}:${rule.updatedAt.toISOString()}:${localDate}`,
+    });
   }
 
   async summary(userId: string, query: UsageQueryDto) {

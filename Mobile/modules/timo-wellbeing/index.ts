@@ -23,6 +23,8 @@ export interface Capabilities {
   uninstallBlocked: boolean;
   /** Android only: system restrictions against app management, safe boot, debugging and factory reset are active. */
   servicesProtected: boolean;
+  /** Android only: Device Owner policy currently suspends launchable apps for a whole-phone limit. */
+  wholePhoneLimitActive: boolean;
   /** Android only: the non-owner removal reminder is enabled. */
   guard: boolean;
 }
@@ -95,6 +97,7 @@ const unsupported: Capabilities = {
   deviceOwner: false,
   uninstallBlocked: false,
   servicesProtected: false,
+  wholePhoneLimitActive: false,
   deviceAdmin: false,
   guard: false,
 };

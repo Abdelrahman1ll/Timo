@@ -50,6 +50,7 @@ class TimoWellbeingModule : Module() {
         "deviceOwner" to Guard.deviceOwner(context),
         "uninstallBlocked" to Guard.uninstallBlocked(context),
         "servicesProtected" to Guard.servicesProtected(context),
+        "wholePhoneLimitActive" to Guard.wholePhoneLimitActive(context),
         "guard" to Store(context).guardEnabled,
         "monitoring" to Store(context).enabled,
         "monitoringConfigured" to Store(context).monitoringConfigured,

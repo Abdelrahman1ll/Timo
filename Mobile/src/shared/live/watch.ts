@@ -15,7 +15,7 @@ export function onLiveNudge(listener: () => void) {
 const CONNECTING_MS = 2_000;
 const STEADY_MS = 5_000;
 /** Shorter than the server's own limit: a side that cannot confirm the viewing stops it. */
-export const UNCONFIRMED_MS = 25_000;
+export const UNCONFIRMED_MS = 60_000;
 
 const fetchUpdate = async (id: string, after: number) => {
   const request = store.dispatch(api.endpoints.liveSession.initiate({ id, after }, { forceRefetch: true, subscribe: false }));

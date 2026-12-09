@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { makeTask, renderWithApp, signedInStore } from '../../../shared/testing/app';
+import { toLocalDate } from '../../../shared/domain/dates';
+import { makeTask, renderWithApp, signedInStore, USER } from '../../../shared/testing/app';
+import { sessionActions } from '../../../shared/store/session';
 import { TasksScreen } from '../design/TasksScreen';
 
 const reply = (status: number, body: object = {}) =>
@@ -20,6 +22,59 @@ describe('TasksScreen', () => {
     await fireEvent.press(screen.getByTestId('sheet-close'));
     await fireEvent.press(screen.getByTestId('tasks-mode-agenda'));
     expect(screen.getByTestId('agenda-next')).toBeTruthy();
+  });
+
+  it('selects tasks by long-press, supports select-all, and cancels selection', async () => {
+    const tasks = [makeTask(), makeTask({ id: 'task-2', title: 'Read book' })];
+    await renderWithApp(<TasksScreen />, signedInStore({ tasks }));
+
+    await fireEvent(screen.getByTestId('task-Write report'), 'longPress');
+    expect(screen.getByTestId('task-selection-count').props.children).toBe('1 selected');
+    expect(screen.queryByTestId('select-Write report')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('task-Read book'));
+    expect(screen.getByTestId('task-selection-count').props.children).toBe('1 selected');
+    await fireEvent(screen.getByTestId('task-Read book'), 'longPress');
+    expect(screen.getByTestId('task-selection-count').props.children).toBe('2 selected');
+    expect(screen.getByText('Deselect all')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('task-selection-all'));
+    expect(screen.queryByTestId('task-selection-toolbar')).toBeNull();
+    await fireEvent(screen.getByTestId('task-Write report'), 'longPress');
+    await fireEvent.press(screen.getByTestId('task-selection-cancel'));
+    expect(screen.queryByTestId('task-selection-toolbar')).toBeNull();
+  });
+
+  it('shows the same selection toolbar in Agenda', async () => {
+    const today = toLocalDate(new Date());
+    await renderWithApp(<TasksScreen />, signedInStore({ tasks: [makeTask({ date: today })] }));
+    await fireEvent.press(screen.getByTestId('tasks-mode-agenda'));
+    await fireEvent(screen.getByTestId('task-Write report'), 'longPress');
+    expect(screen.getByTestId('task-selection-toolbar')).toBeTruthy();
+    expect(screen.getByTestId('task-selection-delete')).toBeTruthy();
+  });
+
+  it('does not expose selection controls to a child account', async () => {
+    const store = signedInStore({ tasks: [makeTask()] });
+    store.dispatch(sessionActions.signedIn({ user: { ...USER, role: 'CHILD' }, deviceId: 'device-1' }));
+    await renderWithApp(<TasksScreen />, store);
+
+    expect(screen.queryByTestId('task-selection-toolbar')).toBeNull();
+  });
+
+  it('waits for explicit confirmation before deleting selected tasks', async () => {
+    const store = signedInStore({ tasks: [makeTask()] });
+    jest.mocked(global.fetch).mockReset().mockResolvedValue(reply(204));
+    await renderWithApp(<TasksScreen />, store);
+
+    await fireEvent(screen.getByTestId('task-Write report'), 'longPress');
+    await fireEvent.press(screen.getByTestId('task-selection-delete'));
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(screen.getByText('Delete 1 selected task(s)? This cannot be undone.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('task-selection-confirm-delete'));
+    await waitFor(() => expect(store.getState().data.snapshot.tasks).toHaveLength(0));
+    expect(global.fetch).toHaveBeenCalled();
   });
 
   it('keeps task fields open after a network failure and closes only after retry succeeds', async () => {

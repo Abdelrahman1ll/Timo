@@ -6,8 +6,9 @@ import { occurrencesOn, overdueTasks, type Occurrence } from '../../../shared/do
 import { useNow } from '../../../shared/hooks/useNow';
 import type { TaskInput } from '../../../shared/offline/ops';
 import { newId } from '../../../shared/services/device';
-import { useCommit, useFormCommit, useView } from '../../../shared/store/hooks';
+import { useAppSelector, useCommit, useFormCommit, useView } from '../../../shared/store/hooks';
 import { emptyTask, toInput } from './taskForm';
+import { taskDeletionOperations, useTaskSelection } from './useTaskSelection';
 
 export type Mode = 'list' | 'agenda';
 export type Status = 'open' | 'completed';
@@ -19,16 +20,17 @@ export interface Editing {
 
 export function useTasks() {
   const view = useView();
+  const canSelectTasks = useAppSelector((state) => state.session.user?.role === 'PARENT');
   const commit = useCommit();
   const formCommit = useFormCommit();
   const { today, now } = useNow();
+  const selection = useTaskSelection();
   const params = useLocalSearchParams<{ edit?: string; create?: string; date?: string }>();
   const [mode, setMode] = useState<Mode>('list');
   const [status, setStatus] = useState<Status>('open');
   const [priority, setPriority] = useState<Priority | null>(null);
   const [day, setDay] = useState(today);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const categorySubmissions = useRef(new Map<string, { id: string; key: string }>());
 
   // Other screens open the editor by navigating here with a parameter.
@@ -71,45 +73,52 @@ export function useTasks() {
       return { ...t, occurrenceDate, completed: status === 'completed' };
     });
 
-  const toggleSelection = (id: string) => {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-  const selectAll = () => {
-    setSelectedIds((current) => current.size === list.length ? new Set() : new Set(list.map((task) => task.id)));
-  };
+  const agenda = occurrencesOn(view.tasks, day).filter(matches);
+  const overdue = day === today ? overdueTasks(view.tasks, today, now).filter(matches) : [];
+  const unscheduled = view.tasks.filter((t) => !t.date && !t.dueDate && !t.completedAt && matches(t)).map((t): Occurrence => ({ ...t, occurrenceDate: today, completed: false }));
+  const visibleTaskIds = [...new Set((mode === 'list' ? list : [...overdue, ...agenda, ...unscheduled]).map((task) => task.id))];
+  const allSelected = visibleTaskIds.length > 0 && visibleTaskIds.every((id) => selection.selectedIds.has(id));
+
   const deleteSelected = async () => {
-    const ids = [...selectedIds];
-    if (!ids.length) return false;
-    const removed = await formCommit.submit(ids.map((id, index) => ({
-      key: `task-select-delete:${id}:${index}`,
-      op: { type: 'task.delete' as const, id },
-    })));
-    if (removed) setSelectedIds(new Set());
+    const ids = [...selection.selectedIds];
+    if (!canSelectTasks || !ids.length) return false;
+    const removed = await formCommit.submit(taskDeletionOperations(ids));
+    if (removed) selection.clearSelection();
     return removed;
   };
 
   return {
     mode,
-    setMode,
+    setMode: (next: Mode) => {
+      selection.clearSelection();
+      setMode(next);
+    },
     status,
-    setStatus,
+    setStatus: (next: Status) => {
+      selection.clearSelection();
+      setStatus(next);
+    },
     priority,
-    setPriority,
+    setPriority: (next: Priority | null) => {
+      selection.clearSelection();
+      setPriority(next);
+    },
     day,
     isToday: day === today,
-    shiftDay: (by: number) => setDay((d) => addDays(d, by)),
+    shiftDay: (by: number) => {
+      selection.clearSelection();
+      setDay((d) => addDays(d, by));
+    },
     list,
-    agenda: occurrencesOn(view.tasks, day).filter(matches),
-    overdue: day === today ? overdueTasks(view.tasks, today, now).filter(matches) : [],
-    unscheduled: view.tasks.filter((t) => !t.date && !t.dueDate && !t.completedAt && matches(t)).map((t): Occurrence => ({ ...t, occurrenceDate: today, completed: false })),
-    selectedIds,
-    toggleSelection,
-    selectAll,
+    agenda,
+    overdue,
+    unscheduled,
+    canSelectTasks,
+    selectedIds: selection.selectedIds,
+    allSelected,
+    toggleSelection: selection.toggleSelection,
+    toggleAll: () => selection.toggleAll(visibleTaskIds),
+    clearSelection: selection.clearSelection,
     deleteSelected,
     categories: view.categories,
     editing,

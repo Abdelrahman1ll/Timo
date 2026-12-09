@@ -6,13 +6,14 @@ import type { Priority } from '../../../shared/api/types';
 import { formatDate } from '../../../shared/domain/dates';
 import type { Occurrence } from '../../../shared/domain/recurrence';
 import { space } from '../../../shared/theme/tokens';
-import { AppText, Button, Chip, IconButton, Segmented } from '../../../shared/ui/controls';
+import { AppText, Chip, IconButton, Segmented } from '../../../shared/ui/controls';
 import { Empty, Sheet } from '../../../shared/ui/feedback';
 import { Row, Screen, Section } from '../../../shared/ui/layout';
 import { AssignedTask } from '../AssignedTask';
 import { useTasks } from '../logic/useTasks';
 import { TaskEditor } from '../TaskEditor';
 import { TaskRow } from '../TaskRow';
+import { TaskSelectionToolbar } from '../TaskSelectionToolbar';
 
 export function TasksScreen() {
   const { t, i18n } = useTranslation('tasks');
@@ -27,7 +28,7 @@ export function TasksScreen() {
         onToggle={() => model.toggle(task)}
         onPress={() => model.edit(task.id)}
         selected={model.selectedIds.has(task.id)}
-        onToggleSelection={() => model.toggleSelection(task.id)}
+        onLongPress={model.canSelectTasks ? () => model.toggleSelection(task.id) : undefined}
       />
     ));
 
@@ -49,16 +50,21 @@ export function TasksScreen() {
           <Chip key={p} testID={`filter-${p}`} label={t(`priorities.${p}`)} selected={model.priority === p} onPress={() => model.setPriority(p)} />
         ))}
       </View>
+      {model.canSelectTasks && model.selectedIds.size > 0 ? (
+        <TaskSelectionToolbar
+          count={model.selectedIds.size}
+          allSelected={model.allSelected}
+          busy={model.busy}
+          failure={model.failure}
+          onToggleAll={model.toggleAll}
+          onCancel={model.clearSelection}
+          onDelete={model.deleteSelected}
+        />
+      ) : null}
 
       {model.mode === 'list' ? (
         <>
           <Segmented testID="tasks-status" value={model.status} onChange={model.setStatus} options={[{ value: 'open', label: t('open') }, { value: 'completed', label: t('completed') }]} />
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Button testID="tasks-select-all" kind="plain" label={t('selectAll')} onPress={model.selectAll} />
-            {model.selectedIds.size ? (
-              <Button testID="tasks-delete-selected" kind="danger" label={t('deleteSelected', { count: model.selectedIds.size })} onPress={() => void model.deleteSelected()} />
-            ) : null}
-          </Row>
           <View>
             {model.list.length ? rows(model.list, true) : <Empty icon={ListChecks} message={t('empty')} actionLabel={t('add')} onAction={model.create} />}
           </View>

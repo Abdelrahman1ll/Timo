@@ -36,6 +36,27 @@ class Store(context: Context) {
     get() = prefs.getString("guardTexts", null)
     set(value) = prefs.edit().putString("guardTexts", value).apply()
 
+  var suspendedPackages: Set<String>
+    get() {
+      val array = JSONArray(prefs.getString("wholePhoneSuspendedPackages", "[]"))
+      return (0 until array.length()).map { array.getString(it) }.toSet()
+    }
+    set(value) {
+      prefs.edit().putString("wholePhoneSuspendedPackages", JSONArray(value.toList()).toString()).apply()
+    }
+
+  var wholePhoneLimitActive: Boolean
+    get() = prefs.getBoolean("wholePhoneLimitActive", false)
+    set(value) = prefs.edit().putBoolean("wholePhoneLimitActive", value).apply()
+
+  var wholePhoneLimitDate: String?
+    get() = prefs.getString("wholePhoneLimitDate", null)
+    set(value) = prefs.edit().putString("wholePhoneLimitDate", value).apply()
+
+  var wholePhoneRuleSignature: String?
+    get() = prefs.getString("wholePhoneRuleSignature", null)
+    set(value) = prefs.edit().putString("wholePhoneRuleSignature", value).apply()
+
   fun guardText(key: String): String =
     guardTexts?.let { runCatching { JSONObject(it).optString(key) }.getOrNull() }.orEmpty()
 

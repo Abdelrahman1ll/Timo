@@ -158,6 +158,9 @@ export function ListItem({
   leading,
   trailing,
   onPress,
+  onLongPress,
+  selected,
+  backgroundColor,
   testID,
 }: {
   title: string;
@@ -165,6 +168,9 @@ export function ListItem({
   leading?: ReactNode;
   trailing?: ReactNode;
   onPress?: () => void;
+  onLongPress?: () => void;
+  selected?: boolean;
+  backgroundColor?: string;
   testID?: string;
 }) {
   const { colors } = useTheme();
@@ -172,9 +178,11 @@ export function ListItem({
     <Pressable
       testID={testID}
       accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.item, { borderBottomColor: colors.line, opacity: pressed ? 0.7 : 1 }]}
+      onLongPress={onLongPress}
+      style={({ pressed }) => [styles.item, { borderBottomColor: colors.line, backgroundColor, opacity: pressed ? 0.7 : 1 }]}
     >
       {leading}
       <View style={{ flex: 1 }}>

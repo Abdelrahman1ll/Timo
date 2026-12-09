@@ -6,7 +6,7 @@ import { DevicesService } from './devices.service';
 import { Device } from './entities/device.entity';
 
 describe('DevicesService', () => {
-  const notifications = { pushToUser: jest.fn(async () => 1) };
+  const notifications = { alert: jest.fn(async () => undefined) };
   const setup = () => build(DevicesService, [Device, FamilyMember], [stub(NotificationsService, notifications)]);
 
   beforeEach(() => jest.clearAllMocks());
@@ -32,10 +32,11 @@ describe('DevicesService', () => {
     await expect(subject.remove('u1', 'd9')).rejects.toThrow('Device not found');
   });
 
-  it('notifies the parent when reported Device Owner uninstall protection is lost', async () => {
+  it('stores a parent alert when reported Device Owner uninstall protection is lost', async () => {
     const { subject, repo } = await setup();
     repo(Device).findOne.mockResolvedValue({
-      id: 'd1', capabilities: { deviceOwner: true, uninstallBlocked: true },
+      id: 'd1', name: 'Phone', lastSeenAt: new Date('2026-12-01T10:00:00Z'),
+      capabilities: { deviceOwner: true, uninstallBlocked: true },
     });
     repo(Device).findOneBy.mockResolvedValue({
       id: 'd1', name: 'Phone', capabilities: { deviceOwner: false, uninstallBlocked: false },
@@ -44,8 +45,26 @@ describe('DevicesService', () => {
       childId: 'c1', family: { parentId: 'p1' }, child: { name: 'Omar' },
     });
     await subject.update('c1', 'd1', { capabilities: { deviceOwner: false, uninstallBlocked: false } });
-    expect(notifications.pushToUser).toHaveBeenCalledWith('p1', expect.objectContaining({
-      data: { type: 'DEVICE_PROTECTION', childId: 'c1' },
+    expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({
+      type: 'SYSTEM',
+      data: expect.objectContaining({ type: 'DEVICE_PROTECTION', childId: 'c1', deviceId: 'd1' }),
+    }));
+  });
+
+  it('alerts the parent after an hour without a device check-in without asserting uninstall', async () => {
+    const { subject, repo } = await setup();
+    repo(Device).find.mockResolvedValue([{
+      id: 'd1', name: 'Phone', lastSeenAt: new Date(Date.now() - 3_600_000),
+    }]);
+    repo(FamilyMember).findOne.mockResolvedValue({
+      childId: 'c1', family: { parentId: 'p1' }, child: { name: 'Omar' },
+    });
+
+    await subject.alertUnreachableDevices();
+
+    expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({
+      data: expect.objectContaining({ type: 'DEVICE_UNREACHABLE', childId: 'c1', deviceId: 'd1' }),
+      body: expect.stringContaining('does not confirm that the app was uninstalled'),
     }));
   });
 });

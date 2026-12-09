@@ -21,7 +21,7 @@ class Enforcer(private val context: Context) {
       context.packageName
   }
 
-  /** Never counted or covered by a whole-phone rule: calls and system settings stay reachable. */
+  /** Never covered by a whole-phone rule: calls and system settings stay reachable. */
   private val essential: Set<String> by lazy {
     val telecom = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
     exempt + setOfNotNull(telecom.defaultDialerPackage, "com.android.settings", "com.android.systemui")
@@ -46,9 +46,36 @@ class Enforcer(private val context: Context) {
 
   private fun check() {
     val rules = rules()
-    if ((rules == null && !store.guardEnabled) || !power.isInteractive || keyguard.isKeyguardLocked) return overlay.hide()
     val moment = Moment.of(System.currentTimeMillis())
     val usage = reader.read(moment.startOfDay, moment.now, moment.now)
+    val wholePhoneRule = rules?.rules?.firstOrNull { WHOLE_PHONE in it.packages }
+    val wholePhoneSignature = wholePhoneRule?.let {
+      "${it.limitId}:${it.minutes.toSortedMap()}:${it.windows}"
+    }
+    val wholePhoneExempt = wholePhoneRule?.let { rule ->
+      (rule.exceptions + store.grantedFor(rule.limitId)).any { it.expiresAt > moment.now }
+    } == true
+    val wholePhoneScheduled = wholePhoneRule?.windows?.any { moment.inWindow(it) } == true
+    val wholePhoneBudget = wholePhoneRule?.minutes?.get(moment.weekday)?.times(60_000L)
+    val wholePhoneUsed = usage.byPackage.values.sumOf { it.totalMs }
+    val wholePhoneSpent = wholePhoneBudget != null && wholePhoneUsed >= wholePhoneBudget
+    val sameSpentRule = store.wholePhoneLimitActive &&
+      store.wholePhoneLimitDate == moment.date &&
+      store.wholePhoneRuleSignature == wholePhoneSignature
+    val wholePhoneBlocked = store.enabled && wholePhoneRule != null && !wholePhoneExempt &&
+      (wholePhoneScheduled || wholePhoneSpent || sameSpentRule)
+    Guard.enforceWholePhoneLimit(context, wholePhoneBlocked)
+    store.wholePhoneLimitDate = if (wholePhoneBlocked) moment.date else null
+    store.wholePhoneRuleSignature = if (wholePhoneBlocked) wholePhoneSignature else null
+    if (wholePhoneBlocked && store.once("reached:${wholePhoneRule.limitId}", moment.date)) {
+      Notices.alert(
+        context,
+        "reached:${wholePhoneRule.limitId}",
+        rules.text("reachedTitle"),
+        rules.text("limitBody", wholePhoneRule.name),
+      )
+    }
+    if ((rules == null && !store.guardEnabled) || !power.isInteractive || keyguard.isKeyguardLocked) return overlay.hide()
     if (rules == null) return overlay.hide()
     val app = usage.foreground
     if (app == null) return
@@ -73,7 +100,7 @@ class Enforcer(private val context: Context) {
       if (exemptions.any { it.expiresAt > moment.now }) continue
       val scheduled = rule.windows.any { moment.inWindow(it) }
       val budget = rule.minutes[moment.weekday]?.let { it * 60_000L }
-      val counted = if (WHOLE_PHONE in rule.packages) usage.byPackage.keys - essential else rule.packages
+      val counted = if (WHOLE_PHONE in rule.packages) usage.byPackage.keys else rule.packages
       val remaining = budget?.let { total -> total - counted.sumOf { usage.byPackage[it]?.totalMs ?: 0L } }
       val spent = remaining != null && remaining <= 0
 

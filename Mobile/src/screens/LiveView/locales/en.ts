@@ -25,6 +25,7 @@ export default {
     alreadyOpen: 'A live viewing of this child is already open.',
     androidOnly: 'Live viewing needs an Android child phone.',
     phoneRequired: 'Sign in from a phone to view live.',
+    iceFailed: 'WebRTC could not connect the two devices. Direct and TURN relay paths were unavailable.',
   },
   ended: {
     parent: 'You ended the viewing.',

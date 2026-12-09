@@ -3,15 +3,16 @@ import { build } from '../../../test/support/mocks';
 import { Device } from '../devices/entities/device.entity';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ParentalRule } from '../restrictions/entities/parental-rule.entity';
 import { UsageRecord } from './entities/usage-record.entity';
 import { UsageTrackingService } from './usage-tracking.service';
 
 describe('UsageTrackingService', () => {
   const setup = () => {
-    const notifications = { nudge: jest.fn().mockResolvedValue(undefined) };
+    const notifications = { nudge: jest.fn().mockResolvedValue(undefined), alert: jest.fn().mockResolvedValue(undefined) };
     return build(
       UsageTrackingService,
-      [UsageRecord, Device, FamilyMember],
+      [UsageRecord, Device, FamilyMember, ParentalRule],
       [{ provide: NotificationsService, useValue: notifications }],
     ).then((built) => ({ ...built, notifications }));
   };
@@ -48,6 +49,36 @@ describe('UsageTrackingService', () => {
     });
 
     expect(notifications.nudge).not.toHaveBeenCalled();
+  });
+
+  it('stores a parent alert when whole-phone usage reaches its daily allowance', async () => {
+    const { subject, repo, notifications } = await setup();
+    repo(FamilyMember).findOne.mockResolvedValue({
+      id: 'm1',
+      family: { parentId: 'p1' },
+      child: { name: 'Omar' },
+    });
+    repo(ParentalRule).findOneBy.mockResolvedValue({
+      id: 'r1',
+      memberId: 'm1',
+      appIdentifier: '*',
+      blocked: false,
+      dailyMinutes: 60,
+      dayOverrides: null,
+      updatedAt: new Date('2026-12-02T00:00:00Z'),
+    });
+    repo(UsageRecord).findBy.mockResolvedValue([{ durationSec: 3600 }]);
+
+    await subject.ingest('c1', {
+      deviceId: 'd1',
+      records: [{ appIdentifier: 'a', appName: 'A', localDate: '2026-12-02', durationSec: 3600 }],
+    });
+
+    expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({
+      type: 'LIMIT_REACHED',
+      data: { type: 'PHONE_LIMIT_REACHED', childId: 'c1', deviceId: 'd1', localDate: '2026-12-02' },
+      dedupeKey: expect.stringContaining('phone-limit:r1:'),
+    }));
   });
 
   it('totals usage per day and per app', async () => {

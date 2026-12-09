@@ -4,6 +4,7 @@ import { Between, Repository } from 'typeorm';
 import { assertRange, type RangeQueryDto } from '../../common/range.dto';
 import { addDays, dateRange, todayIn, zonedToUtc } from '../../common/time';
 import { ParentAlarm } from '../alarms/entities/parent-alarm.entity';
+import { allowanceFor } from '../app-limits/helpers/limit-rules';
 import { ChildTasksService } from '../child-tasks/child-tasks.service';
 import { FamiliesService } from '../families/families.service';
 import type { FamilyMember } from '../families/entities/family-member.entity';
@@ -66,6 +67,30 @@ export class ChildReportsService {
     const todays = week.filter((r) => r.localDate === today);
     const { device } = member;
     const capabilities = device?.capabilities ?? null;
+    const wholePhoneRule = rules.find((rule) => rule.appIdentifier === '*');
+    const usedSec = todays.length ? todays.reduce((sum, record) => sum + record.durationSec, 0) : null;
+    const dailyMinutes = wholePhoneRule
+      ? wholePhoneRule.blocked
+        ? 0
+        : allowanceFor(wholePhoneRule, today)
+      : null;
+    const expired = dailyMinutes === 0 || (dailyMinutes !== null && usedSec !== null && usedSec >= dailyMinutes * 60);
+    const managedPhoneLimit =
+      capabilities?.deviceOwner === true &&
+      capabilities.servicesProtected === true &&
+      capabilities.usageAccess === true &&
+      capabilities.overlay === true &&
+      capabilities.monitoring === true &&
+      (!expired || capabilities.wholePhoneLimitActive === true);
+    const enforcement = !wholePhoneRule
+      ? 'DISABLED'
+      : device?.platform === 'IOS'
+        ? 'UNAVAILABLE'
+        : managedPhoneLimit
+          ? 'ENFORCED'
+          : capabilities?.usageAccess && capabilities.overlay && capabilities.monitoring
+            ? 'PARTIAL'
+            : 'UNAVAILABLE';
     return {
       id: member.childId,
       name: member.child!.name,
@@ -76,10 +101,19 @@ export class ChildReportsService {
             lastSeenAt: device.lastSeenAt,
             lastSyncAt: device.lastSyncAt,
             online,
+            status: online ? 'ACTIVE' : Date.now() - device.lastSeenAt.getTime() >= 60 * 60_000 ? 'UNREACHABLE' : 'TEMPORARILY_OFFLINE',
             removalProtectionActive: device.platform === 'ANDROID' && capabilities?.deviceOwner === true && capabilities.uninstallBlocked === true,
           }
         : null,
       protectionActive: !!(capabilities?.usageAccess && capabilities.overlay && capabilities.monitoring),
+      deviceUsageLimit: {
+        enabled: !!wholePhoneRule,
+        dailyMinutes,
+        usedSec,
+        remainingSec: dailyMinutes === 0 ? 0 : dailyMinutes === null || usedSec === null ? null : Math.max(0, dailyMinutes * 60 - usedSec),
+        expired,
+        enforcement,
+      },
       screenSec: todays.length ? todays.reduce((sum, r) => sum + r.durationSec, 0) : null,
       topApps: appUsage(todays, [today]).slice(0, 3).map(({ daily: _daily, ...app }) => app),
       restrictions: remaining(todays, rules, today),

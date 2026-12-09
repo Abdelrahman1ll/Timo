@@ -5,7 +5,9 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.telecom.TelecomManager
 import android.os.UserManager
+import android.util.Log
 
 /**
  * A fully managed Device Owner blocks this package through Android policy. A regular Device Admin
@@ -31,6 +33,8 @@ class GuardAdminReceiver : DeviceAdminReceiver() {
 }
 
 object Guard {
+  private const val TAG = "TimoWellbeing"
+
   fun component(context: Context) = ComponentName(context, GuardAdminReceiver::class.java)
 
   fun adminActive(context: Context): Boolean =
@@ -55,6 +59,46 @@ object Guard {
       UserManager.DISALLOW_DEBUGGING_FEATURES,
       UserManager.DISALLOW_FACTORY_RESET,
     ).all(restrictions::getBoolean)
+  }
+
+  fun wholePhoneLimitActive(context: Context): Boolean =
+    deviceOwner(context) && Store(context).wholePhoneLimitActive
+
+  /**
+   * A Device Owner can suspend launchable apps without a network connection. Keep the system
+   * launcher, phone, settings and Timo available; only restore packages this policy suspended.
+   */
+  fun enforceWholePhoneLimit(context: Context, active: Boolean) {
+    val policy = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    val store = Store(context)
+    if (!policy.isDeviceOwnerApp(context.packageName)) {
+      store.wholePhoneLimitActive = false
+      return
+    }
+    val admin = component(context)
+    if (active && store.wholePhoneLimitActive) return
+    if (!active) {
+      val suspended = store.suspendedPackages
+      if (suspended.isNotEmpty()) policy.setPackagesSuspended(admin, suspended.toTypedArray(), false)
+      store.suspendedPackages = emptySet()
+      store.wholePhoneLimitActive = false
+      return
+    }
+
+    val telecom = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val essential = context.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet() +
+      setOfNotNull(telecom.defaultDialerPackage, context.packageName, "com.android.settings", "com.android.systemui")
+    val previouslySuspended = store.suspendedPackages
+    val candidates = context.packageManager.queryIntentActivities(launchers, 0)
+      .map { it.activityInfo.packageName }
+      .distinct()
+      .filter { it !in essential && it !in previouslySuspended && !policy.isPackageSuspended(admin, it) }
+    val failed = if (candidates.isEmpty()) emptySet() else policy.setPackagesSuspended(admin, candidates.toTypedArray(), true).toSet()
+    store.suspendedPackages = previouslySuspended + candidates.filterNot { it in failed }
+    store.wholePhoneLimitActive = failed.isEmpty()
+    if (failed.isNotEmpty()) Log.w(TAG, "Some launchable apps could not be suspended: ${failed.joinToString()}")
   }
 
   /** Only a fully managed Device Owner can enforce this restriction in Android itself. */
@@ -92,6 +136,8 @@ object Guard {
     if (uninstallIntent.resolveActivity(context.packageManager) == null) {
       throw IllegalStateException("Android uninstall confirmation is unavailable")
     }
+    enforceWholePhoneLimit(context, false)
+    Store(context).guardEnabled = false
     policy.setUninstallBlocked(component(context), context.packageName, false)
     listOf(
       UserManager.DISALLOW_APPS_CONTROL,

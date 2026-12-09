@@ -201,7 +201,10 @@ export function useLiveView() {
         },
         onState: (state) => {
           if (stale()) return;
-          if (state === 'failed') waitForMedia();
+          if (state === 'failed') {
+            waitForMedia();
+            setViewing((v) => ({ ...v, failure: t('errors.iceFailed') }));
+          }
           if (state === 'disconnected') {
             setViewing((v) => (v.phase === 'live' ? { ...v, phase: 'connecting' } : v));
             waitForMedia();
@@ -215,7 +218,14 @@ export function useLiveView() {
         },
         onIceState: (state) => {
           if (stale()) return;
-          if (state === 'failed' || state === 'disconnected') waitForMedia();
+          if (state === 'failed' || state === 'disconnected') {
+            waitForMedia();
+            if (state === 'failed' && open.current.link) {
+              void open.current.link.restartIce().catch((error) => {
+                if (!stale()) finish('connection', true, describeError(error, t('errors.iceFailed'), t));
+              });
+            }
+          }
         },
         onError: failed,
       });

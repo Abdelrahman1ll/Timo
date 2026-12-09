@@ -57,6 +57,18 @@ export class NotificationsService {
     await this.notifications.update({ userId, readAt: IsNull() }, { readAt: new Date() });
   }
 
+  /** Stores an alert once and sends it to the user's connected and registered devices. */
+  async alert(
+    userId: string,
+    alert: { type: Notification['type']; title: string; body: string; data: Record<string, string>; dedupeKey: string },
+  ) {
+    await insertIfMissing(this.notifications, { userId, ...alert });
+    const notification = await this.notifications.findOneByOrFail({ userId, dedupeKey: alert.dedupeKey });
+    const { affected } = await this.notifications.update({ id: notification.id, pushedAt: IsNull() }, { pushedAt: new Date() });
+    if (affected) await this.pushToUser(userId, alert, { notificationId: notification.id });
+    return notification;
+  }
+
   remove(userId: string, id: string) {
     return deleteRow(this.notifications, { id, userId }, 'Notification');
   }

@@ -20,6 +20,7 @@ const deviceOwnerCapabilities = {
   deviceOwner: true,
   uninstallBlocked: true,
   servicesProtected: true,
+  wholePhoneLimitActive: false,
   guard: true,
 };
 const original = global.fetch;

@@ -18,7 +18,7 @@ export class Notification {
   @Column({ type: 'json', nullable: true }) data!: Record<string, string> | null;
   /** Makes notifications reported by devices idempotent. */
   @Column({ ...varchar(255), nullable: true }) dedupeKey!: string | null;
-  /** When the server last pushed this reminder; claiming it keeps it from being sent twice. */
+  /** When the server last attempted a push; claiming it keeps alerts from being sent twice. */
   @Column({ ...timestamp, nullable: true }) pushedAt!: Date | null;
   @Column({ ...timestamp, nullable: true }) readAt!: Date | null;
   @Created() createdAt!: Date;

@@ -31,6 +31,29 @@ describe('NotificationsService', () => {
     expect(realtime.send).toHaveBeenCalledWith('u1', { data: { type: 'SYNC' } }, 'd1');
   });
 
+  it('persists and deduplicates alerts before pushing them', async () => {
+    push.send.mockResolvedValue({ ok: false, error: 'not configured' });
+    const { subject, repo } = await setup();
+    repo(Notification).findOneByOrFail.mockResolvedValue({ id: 'n1', userId: 'u1', pushedAt: null });
+    repo(Device).find.mockResolvedValue([]);
+
+    await subject.alert('u1', {
+      type: 'SYSTEM',
+      title: 'Protection changed',
+      body: 'A protection feature was disabled.',
+      data: { type: 'DEVICE_PROTECTION' },
+      dedupeKey: 'device-protection:d1:event1',
+    });
+
+    expect(repo(Notification).insert).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'u1', type: 'SYSTEM', dedupeKey: 'device-protection:d1:event1',
+    }));
+    expect(repo(Notification).update).toHaveBeenCalledWith(
+      { id: 'n1', pushedAt: expect.anything() },
+      { pushedAt: expect.any(Date) },
+    );
+  });
+
   it('returns a cursor only when there are more', async () => {
     const { subject, repo } = await setup();
     repo(Notification).find.mockResolvedValue([{ id: 'a' }, { id: 'b' }]);

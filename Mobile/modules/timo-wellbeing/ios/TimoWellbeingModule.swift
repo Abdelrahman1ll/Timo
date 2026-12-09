@@ -19,6 +19,7 @@ public class TimoWellbeingModule: Module {
         "deviceOwner": false,
         "uninstallBlocked": false,
         "servicesProtected": false,
+        "wholePhoneLimitActive": false,
         "guard": false,
       ]
     }

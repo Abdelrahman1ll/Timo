@@ -6,8 +6,37 @@ export interface ApiRequest {
   body?: object;
 }
 
-function taskBody({ id: _id, reminders, ...task }: TaskInput) {
-  return { ...task, reminders: reminders.map(({ offsetMinutes, isAlarm }) => ({ offsetMinutes, isAlarm })) };
+function taskBody(task: TaskInput) {
+  const {
+    title,
+    description,
+    notes,
+    date,
+    dueDate,
+    startTime,
+    dueTime,
+    priority,
+    categoryId,
+    recurrence,
+    recurrenceDays,
+    recurrenceEnd,
+    reminders,
+  } = task;
+  return {
+    title,
+    description,
+    notes,
+    date,
+    dueDate,
+    startTime,
+    dueTime,
+    priority,
+    categoryId,
+    recurrence,
+    recurrenceDays,
+    recurrenceEnd,
+    reminders: reminders.map(({ offsetMinutes, isAlarm }) => ({ offsetMinutes, isAlarm })),
+  };
 }
 
 export function toRequest(op: Op): ApiRequest {
@@ -99,6 +128,8 @@ export function toRequest(op: Op): ApiRequest {
     }
     case 'focus.save':
       return { method: 'PUT', url: `/focus/sessions/${op.clientId}`, body: op.session };
+    case 'usage.upload':
+      return { method: 'POST', url: '/usage/batch', body: { deviceId: op.deviceId, records: op.records } };
     case 'settings.update':
       return { method: 'PATCH', url: '/settings', body: op.patch };
   }

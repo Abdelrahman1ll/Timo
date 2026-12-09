@@ -298,8 +298,24 @@ export interface AppUsageTotal {
 export interface DashboardChild {
   id: string;
   name: string;
-  device: { name: string; platform: 'ANDROID' | 'IOS'; lastSeenAt: string; lastSyncAt: string | null; online: boolean; removalProtectionActive?: boolean } | null;
+  device: {
+    name: string;
+    platform: 'ANDROID' | 'IOS';
+    lastSeenAt: string;
+    lastSyncAt: string | null;
+    online: boolean;
+    status: 'ACTIVE' | 'TEMPORARILY_OFFLINE' | 'UNREACHABLE';
+    removalProtectionActive?: boolean;
+  } | null;
   protectionActive: boolean;
+  deviceUsageLimit: {
+    enabled: boolean;
+    dailyMinutes: number | null;
+    usedSec: number | null;
+    remainingSec: number | null;
+    expired: boolean;
+    enforcement: 'DISABLED' | 'ENFORCED' | 'PARTIAL' | 'UNAVAILABLE';
+  };
   /** Null when the phone has sent nothing today. */
   screenSec: number | null;
   topApps: AppUsageTotal[];

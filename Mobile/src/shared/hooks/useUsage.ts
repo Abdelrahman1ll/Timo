@@ -30,14 +30,15 @@ export function useDeviceUsage(startMs: number, endMs: number) {
     let alive = true;
     void Promise.all([wellbeing.getUsage(startMs, endMs), wellbeing.getInstalledApps()]).then(([u, a]) => {
       if (!alive) return;
-      const known = new Set(a.map((app) => app.packageName));
       setApps(a);
-      setUsage(u.filter((x) => known.has(x.packageName)).sort((x, y) => y.totalMs - x.totalMs));
+      setUsage(u.sort((x, y) => y.totalMs - x.totalMs));
     }).catch((error: Error) => console.warn('Could not read app usage:', error.message));
+    const timer = setInterval(refresh, 30_000);
     return () => {
       alive = false;
+      clearInterval(timer);
     };
-  }, [granted, startMs, endMs, capabilities, revision]);
+  }, [granted, startMs, endMs, capabilities, revision, refresh]);
   const byPackage = Object.fromEntries(usage.map((u) => [u.packageName, u.totalMs]));
   return { granted, usage, apps, byPackage, totalMs: usage.reduce((n, u) => n + u.totalMs, 0), refresh };
 }
