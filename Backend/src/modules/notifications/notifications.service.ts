@@ -139,6 +139,18 @@ export class NotificationsService {
     return accepted;
   }
 
+  /** Sends a data-only message to exactly one registered device, without broadcasting it over sockets. */
+  async pushToDevice(userId: string, deviceId: string, message: PushMessage): Promise<boolean> {
+    const device = await this.devices.findOne({
+      where: { id: deviceId, userId, pushToken: Not(IsNull()) },
+      select: { id: true, platform: true, pushToken: true },
+    });
+    if (!device?.pushToken) return false;
+    const result = await this.push.send(device.platform, device.pushToken, message);
+    if (result.invalidToken) await this.devices.update({ id: device.id }, { pushToken: null });
+    return result.ok;
+  }
+
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
   async prune() {
     await this.notifications.delete({ createdAt: LessThan(new Date(Date.now() - RETENTION_DAYS * 86_400_000)) });

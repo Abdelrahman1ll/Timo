@@ -4,6 +4,7 @@ import {
   Between,
   DataSource,
   ILike,
+  In,
   IsNull,
   LessThan,
   LessThanOrEqual,
@@ -235,6 +236,15 @@ export class TasksService {
   async remove(user: AuthUser, id: string, assignedBy?: string) {
     await this.editable(user.id, id, assignedBy);
     await deleteRow(this.tasks, { id, userId: user.id }, 'Task');
+    await this.sync.bump(user.id, user.deviceId);
+  }
+
+  async removeMany(user: AuthUser, ids: string[]) {
+    const unique = [...new Set(ids)];
+    const tasks = await this.tasks.find({ where: { id: In(unique), userId: user.id } });
+    const deletable = tasks.filter((task) => task.assignedMemberId === null).map((task) => task.id);
+    if (!deletable.length) return;
+    await this.tasks.delete({ id: In(deletable), userId: user.id });
     await this.sync.bump(user.id, user.deviceId);
   }
 

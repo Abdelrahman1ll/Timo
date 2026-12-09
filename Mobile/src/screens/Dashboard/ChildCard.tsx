@@ -1,13 +1,20 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DashboardChild } from '../../shared/api/types';
 import { formatDate, splitMinutes, toLocalDate, toLocalTime } from '../../shared/domain/dates';
-import { AppText, Button } from '../../shared/ui/controls';
-import { Notice, Progress } from '../../shared/ui/feedback';
+import { api } from '../../shared/api/api';
+import { AppText, Button, Input } from '../../shared/ui/controls';
+import { Notice, Progress, Sheet } from '../../shared/ui/feedback';
 import { Card } from '../../shared/ui/layout';
 import type { ChildPage } from './logic/useDashboard';
 
 export function ChildCard({ child, onOpen }: { child: DashboardChild; onOpen: (page: ChildPage) => void }) {
   const { t, i18n } = useTranslation('dashboard');
+  const [authorizeRemoval, authorization] = api.useAuthorizeChildRemovalMutation();
+  const [showRemovalAuthorization, setShowRemovalAuthorization] = useState(false);
+  const [password, setPassword] = useState('');
+  const [removalFailure, setRemovalFailure] = useState<string | null>(null);
+  const [removalSent, setRemovalSent] = useState(false);
   const time = (m: number) => (m >= 60 ? t('common:duration', splitMinutes(m)) : t('common:minutesShort', { count: m }));
   const when = (at: string) => {
     const date = new Date(at);
@@ -16,6 +23,17 @@ export function ChildCard({ child, onOpen }: { child: DashboardChild; onOpen: (p
   const name = (appIdentifier: string, appName: string) => (appIdentifier === '*' ? t('phone') : appName);
   const comma = i18n.language === 'ar' ? '، ' : ', ';
   const { device } = child;
+  const submitRemovalAuthorization = async () => {
+    setRemovalFailure(null);
+    try {
+      await authorizeRemoval({ childId: child.id, password }).unwrap();
+      setPassword('');
+      setShowRemovalAuthorization(false);
+      setRemovalSent(true);
+    } catch {
+      setRemovalFailure(t('removalPasswordFailed'));
+    }
+  };
   return (
     <Card testID={`dashboard-${child.name}`}>
       <AppText variant="title">{child.name}</AppText>
@@ -23,6 +41,57 @@ export function ChildCard({ child, onOpen }: { child: DashboardChild; onOpen: (p
         {!device ? t('noDevice') : device.online ? t('online', { device: device.name }) : t('lastSeen', { device: device.name, when: when(device.lastSeenAt) })}
       </AppText>
       {device?.platform === 'ANDROID' && !child.protectionActive && child.restrictions.length ? <Notice tone="coral" message={t('inactive')} /> : null}
+      {device?.platform === 'ANDROID' ? (
+        <>
+          <Notice
+            testID={`removal-protection-${child.id}`}
+            tone={device.removalProtectionActive ? 'teal' : 'coral'}
+            message={t(device.removalProtectionActive ? 'removalProtected' : 'removalNotProtected')}
+          />
+          {device.removalProtectionActive ? (
+            <Button
+              testID={`authorize-removal-${child.id}`}
+              kind="danger"
+              label={t('authorizeRemoval')}
+              onPress={() => {
+                setRemovalFailure(null);
+                setRemovalSent(false);
+                setShowRemovalAuthorization(true);
+              }}
+            />
+          ) : null}
+          {removalSent ? <Notice testID={`removal-authorized-${child.id}`} tone="teal" message={t('removalAuthorized')} /> : null}
+          <Sheet
+            visible={showRemovalAuthorization}
+            title={t('authorizeRemoval')}
+            onClose={() => {
+              if (!authorization.isLoading) {
+                setShowRemovalAuthorization(false);
+                setPassword('');
+              }
+            }}
+            closeDisabled={authorization.isLoading}
+          >
+            <AppText tone="muted">{t('removalPasswordPrompt', { child: child.name })}</AppText>
+            <Input
+              testID={`removal-parent-password-${child.id}`}
+              label={t('parentPassword')}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoComplete="current-password"
+              error={removalFailure}
+            />
+            <Button
+              testID={`removal-confirm-${child.id}`}
+              label={t('authorizeRemoval')}
+              loading={authorization.isLoading}
+              disabled={!password}
+              onPress={() => void submitRemovalAuthorization()}
+            />
+          </Sheet>
+        </>
+      ) : null}
       <AppText variant="label" tone="muted">
         {t('screen')}
       </AppText>

@@ -30,14 +30,14 @@ describe('PermissionList', () => {
     expect(screen.queryByTestId('grant-deviceAdmin')).toBeNull();
     await rerender(<PermissionList platform="android" capabilities={capabilities} child onGrant={onGrant} />);
     expect(screen.queryByTestId('grant-deviceAdmin')).toBeNull();
-    expect(screen.getByTestId('uninstall-protection-status')).toBeTruthy();
+    expect(screen.queryByTestId('uninstall-protection-status')).toBeNull();
     expect(onGrant).not.toHaveBeenCalled();
   });
 
   it('reports uninstall protection only when Device Owner policies are active', async () => {
     const onGrant = jest.fn();
     const { rerender } = await renderWithApp(<PermissionList platform="android" capabilities={capabilities} child onGrant={onGrant} />);
-    expect(screen.getByText(/Not protected from removal/)).toBeTruthy();
+    expect(screen.queryByText(/Not protected from removal/)).toBeNull();
     await rerender(
       <PermissionList
         platform="android"
@@ -46,6 +46,6 @@ describe('PermissionList', () => {
         capabilities={{ ...capabilities, deviceOwner: true, uninstallBlocked: true, servicesProtected: true }}
       />,
     );
-    expect(screen.getByText(/Android is blocking Timo from being uninstalled/)).toBeTruthy();
+    expect(screen.queryByText(/Android is blocking Timo from being uninstalled/)).toBeNull();
   });
 });

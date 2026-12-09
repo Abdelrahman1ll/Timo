@@ -55,17 +55,41 @@ child sees every rule on the Screen time tab.
 **What the child's phone needs:** *Usage access* and *Display over other apps*, granted in system
 settings. The parent is warned when the phone last reported it cannot enforce.
 
-**Uninstall protection:** a normal install and Android's basic Device Administrator permission do not
-prevent a child from disabling the permission and removing Timo. The app reports protection as active
-only when Android confirms that Timo is the fully managed Device Owner and the system's
-`setUninstallBlocked` policy is enabled. This requires Android Managed Provisioning through an
-organization or MDM, normally before the child's account is set up and often after a factory reset.
-Timo does not enroll or reset a phone by itself; an organization/MDM must provision Timo as Device
-Owner using the receiver `com.timo.app/expo.modules.timowellbeing.GuardAdminReceiver`. The ordinary
-`ACTION_ADD_DEVICE_ADMIN` prompt is not Device Owner enrollment. This build has no self-service QR
-provisioning flow. While protection is active, Android also restricts app management, safe boot,
-debugging and factory reset. Parent authentication releases those policies for five minutes. A
-recovery-level wipe can still remove device management; the app does not claim to prevent that.
+**Uninstall protection:** a normal install, overlay, or Android's basic Device Administrator
+permission cannot prevent removal. Timo reports protection as active only when Android confirms
+that Timo is the fully managed Device Owner and `setUninstallBlocked` is active. Device Owner must
+be provisioned during managed setup; an app cannot grant itself that status after normal setup.
+
+For development/testing, use a factory-reset or otherwise eligible, unprovisioned test device,
+install the release APK, and run:
+
+```text
+adb shell dpm set-device-owner com.timo.app/expo.modules.timowellbeing.GuardAdminReceiver
+```
+
+Verify the result with `adb shell dpm list owners`, then open Timo and sign in as the child. Do not
+run this on a personal device: provisioning as Device Owner is an organization-level enrollment and
+may require a factory reset to undo. For deployment, an Android Enterprise EMM/MDM administrator
+must provision this receiver as the Device Owner during setup. The app implements Android's
+`GET_PROVISIONING_MODE` and `ADMIN_POLICY_COMPLIANCE` DPC callbacks for fully managed provisioning.
+Configure the EMM to install the signed Timo package with the admin component
+`com.timo.app/expo.modules.timowellbeing.GuardAdminReceiver` and select fully managed/device-owner
+mode. If using Android's setup-wizard QR enrollment, the EMM must generate the provisioning QR
+with its supported package download URL and checksum; do not use a QR created for ordinary app
+installation. The ordinary `ACTION_ADD_DEVICE_ADMIN` prompt is not Device Owner enrollment. Timo
+cannot self-enroll, reset a phone, or substitute for an EMM's managed setup. Android Enterprise's
+current DPC approval rules restrict new custom DPC registrations; confirm that the selected EMM
+accepts and can provision Timo before deployment.
+
+When Device Owner is granted, Timo's admin receiver immediately applies uninstall blocking and
+management restrictions, including app management, safe boot, debugging, and factory reset. A
+parent can authorize a device-bound, five-minute release from the dashboard by entering the parent's
+password; the backend verifies the password and sends the one-time grant only to that child's device.
+Android requires Timo to relinquish Device Owner before the package can be removed. That release
+cannot be rolled back by the app: if the child cancels Android's uninstall confirmation, protection
+remains off until the device is reset and enrolled again. A recovery-level wipe can also remove
+management. Android does not notify Timo when a blocked uninstall is attempted; a later protection
+status report can notify the parent if management is disabled or lost.
 
 On iOS, Family Controls and Managed Settings can shield selected apps but cannot prevent Timo itself
 from being deleted. That requires supervised-device management and an MDM removal restriction.

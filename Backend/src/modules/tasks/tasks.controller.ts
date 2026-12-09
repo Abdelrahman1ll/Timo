@@ -9,6 +9,7 @@ import { OccurrenceDto } from './dto/occurrence.dto';
 import { PostponeDto } from './dto/postpone.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
+import { BulkDeleteTasksDto } from './dto/bulk-delete.dto';
 import { TasksService } from './tasks.service';
 
 @ApiTags('tasks')
@@ -40,6 +41,12 @@ export class TasksController {
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateTaskDto) {
     return this.tasks.create(user, dto);
+  }
+
+  @Delete('bulk')
+  @HttpCode(204)
+  bulkRemove(@CurrentUser() user: AuthUser, @Body() dto: BulkDeleteTasksDto) {
+    return this.tasks.removeMany(user, dto.ids);
   }
 
   @Patch(':id')

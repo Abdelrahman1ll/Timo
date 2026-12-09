@@ -9,6 +9,7 @@ import { AdminRole1796496200000 } from './1796496200000-AdminRole';
 import { ChildAppSource1796496300000 } from './1796496300000-ChildAppSource';
 import { ParentalRuleExtensions1796496400000 } from './1796496400000-ParentalRuleExtensions';
 import { TaskDueDate1796760000000 } from './1796760000000-TaskDueDate';
+import { RemovalAuthorizations1796780000000 } from './1796780000000-RemovalAuthorizations';
 
 /** Every migration, oldest first. Add the class here after generating one. */
-export const migrations = [Initial1796491451346, FamilyPairing1796492743463, ParentalRules1796493854875, AssignedTasksAlarms1796494870606, PasswordResets1796495900000, McpActions1796496000000, McpConnections1796496100000, AdminRole1796496200000, ChildAppSource1796496300000, ParentalRuleExtensions1796496400000, TaskDueDate1796760000000];
+export const migrations = [Initial1796491451346, FamilyPairing1796492743463, ParentalRules1796493854875, AssignedTasksAlarms1796494870606, PasswordResets1796495900000, McpActions1796496000000, McpConnections1796496100000, AdminRole1796496200000, ChildAppSource1796496300000, ParentalRuleExtensions1796496400000, TaskDueDate1796760000000, RemovalAuthorizations1796780000000];

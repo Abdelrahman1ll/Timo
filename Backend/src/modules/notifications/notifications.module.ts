@@ -10,11 +10,12 @@ import { PushService } from './helpers/push.service';
 import { RealtimeGateway } from './helpers/realtime.gateway';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
+import { TtsService } from './helpers/tts.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Notification, NotificationDelivery, Device, User]), JwtModule.register({})],
   controllers: [NotificationsController],
-  providers: [NotificationsService, PushService, RealtimeGateway, AdminKeyGuard],
-  exports: [NotificationsService],
+  providers: [NotificationsService, PushService, RealtimeGateway, AdminKeyGuard, TtsService],
+  exports: [NotificationsService, TtsService],
 })
 export class NotificationsModule {}

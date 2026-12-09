@@ -42,6 +42,9 @@ const ar: typeof en = {
   markOpen: 'لم تتم بعد',
   postpone: 'تأجيل إلى الغد',
   remove: 'حذف المهمة',
+  selectTask: 'تحديد المهمة',
+  selectAll: 'تحديد الكل',
+  deleteSelected: 'حذف المحدد ({{count}})',
   errors: {
     title: 'اكتب عنوانًا للمهمة.',
     date: 'اختر تاريخ البدء لوقت البدء والتكرار، وتاريخ الاستحقاق لوقت التسليم.',

@@ -1,13 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FamilyMember } from '../families/entities/family-member.entity';
-import { Family } from '../families/entities/family.entity';
 import { User } from '../users/entities/user.entity';
+import { Device } from '../devices/entities/device.entity';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { RemovalAuthorization } from './entities/removal-authorization.entity';
 import { UninstallGuardController } from './uninstall-guard.controller';
 import { UninstallGuardService } from './uninstall-guard.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([FamilyMember, Family, User])],
+  imports: [TypeOrmModule.forFeature([FamilyMember, User, Device, RemovalAuthorization]), NotificationsModule],
   controllers: [UninstallGuardController],
   providers: [UninstallGuardService],
 })

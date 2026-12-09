@@ -1,26 +1,51 @@
 import { NotFoundException } from '@nestjs/common';
-import { build } from '../../../test/support/mocks';
+import { build, stub } from '../../../test/support/mocks';
+import { FamilyMember } from '../families/entities/family-member.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 import { DevicesService } from './devices.service';
 import { Device } from './entities/device.entity';
 
 describe('DevicesService', () => {
+  const notifications = { pushToUser: jest.fn(async () => 1) };
+  const setup = () => build(DevicesService, [Device, FamilyMember], [stub(NotificationsService, notifications)]);
+
+  beforeEach(() => jest.clearAllMocks());
+
   it('does not touch another user device', async () => {
-    const { subject, repo } = await build(DevicesService, [Device]);
-    repo(Device).existsBy.mockResolvedValue(false);
+    const { subject, repo } = await setup();
+    repo(Device).findOne.mockResolvedValue(null);
     await expect(subject.update('u1', 'd9', { pushToken: 'x' })).rejects.toThrow(NotFoundException);
     expect(repo(Device).update).not.toHaveBeenCalled();
   });
 
   it('takes a push token away from any other device', async () => {
-    const { subject, repo } = await build(DevicesService, [Device]);
+    const { subject, repo } = await setup();
+    repo(Device).findOne.mockResolvedValue({ id: 'd1', capabilities: null });
     repo(Device).findOneBy.mockResolvedValue({ id: 'd1' });
     await subject.update('u1', 'd1', { pushToken: 'token' });
     expect(repo(Device).update).toHaveBeenNthCalledWith(1, expect.anything(), { pushToken: null });
   });
 
   it('answers 404 when removing a missing device', async () => {
-    const { subject, repo } = await build(DevicesService, [Device]);
+    const { subject, repo } = await setup();
     repo(Device).delete.mockResolvedValue({ affected: 0 });
     await expect(subject.remove('u1', 'd9')).rejects.toThrow('Device not found');
+  });
+
+  it('notifies the parent when reported Device Owner uninstall protection is lost', async () => {
+    const { subject, repo } = await setup();
+    repo(Device).findOne.mockResolvedValue({
+      id: 'd1', capabilities: { deviceOwner: true, uninstallBlocked: true },
+    });
+    repo(Device).findOneBy.mockResolvedValue({
+      id: 'd1', name: 'Phone', capabilities: { deviceOwner: false, uninstallBlocked: false },
+    });
+    repo(FamilyMember).findOne.mockResolvedValue({
+      childId: 'c1', family: { parentId: 'p1' }, child: { name: 'Omar' },
+    });
+    await subject.update('c1', 'd1', { capabilities: { deviceOwner: false, uninstallBlocked: false } });
+    expect(notifications.pushToUser).toHaveBeenCalledWith('p1', expect.objectContaining({
+      data: { type: 'DEVICE_PROTECTION', childId: 'c1' },
+    }));
   });
 });

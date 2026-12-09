@@ -1,8 +1,9 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, Role, Roles, type AuthUser } from '../../common/auth';
 import { VerifyPasswordDto } from './dto/verify-password.dto';
+import { ConsumeRemovalAuthorizationDto } from './dto/consume-removal-authorization.dto';
 import { UninstallGuardService } from './uninstall-guard.service';
 
 @ApiTags('uninstall-guard')
@@ -12,11 +13,29 @@ import { UninstallGuardService } from './uninstall-guard.service';
 export class UninstallGuardController {
   constructor(private readonly guard: UninstallGuardService) {}
 
-  /** Strictly limited, so the parent's password cannot be guessed from the child's phone. */
+  @Roles(Role.PARENT)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(204)
-  @Post('verify')
-  verify(@CurrentUser() user: AuthUser, @Body() { password }: VerifyPasswordDto) {
-    return this.guard.verify(user.id, password);
+  @Post('parent/verify')
+  verifyParent(@CurrentUser() user: AuthUser, @Body() { password }: VerifyPasswordDto) {
+    return this.guard.verifyParent(user.id, password);
+  }
+
+  @Roles(Role.PARENT)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @Post('children/:childId/authorize-removal')
+  authorizeRemoval(
+    @CurrentUser() user: AuthUser,
+    @Param('childId', ParseUUIDPipe) childId: string,
+    @Body() { password }: VerifyPasswordDto,
+  ) {
+    return this.guard.authorizeRemoval(user.id, childId, password);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('authorization/consume')
+  consume(@CurrentUser() user: AuthUser, @Body() { token }: ConsumeRemovalAuthorizationDto) {
+    return this.guard.consumeRemovalAuthorization(user, token);
   }
 }

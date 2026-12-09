@@ -28,6 +28,7 @@ export function useTasks() {
   const [priority, setPriority] = useState<Priority | null>(null);
   const [day, setDay] = useState(today);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const categorySubmissions = useRef(new Map<string, { id: string; key: string }>());
 
   // Other screens open the editor by navigating here with a parameter.
@@ -70,6 +71,28 @@ export function useTasks() {
       return { ...t, occurrenceDate, completed: status === 'completed' };
     });
 
+  const toggleSelection = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const selectAll = () => {
+    setSelectedIds((current) => current.size === list.length ? new Set() : new Set(list.map((task) => task.id)));
+  };
+  const deleteSelected = async () => {
+    const ids = [...selectedIds];
+    if (!ids.length) return false;
+    const removed = await formCommit.submit(ids.map((id, index) => ({
+      key: `task-select-delete:${id}:${index}`,
+      op: { type: 'task.delete' as const, id },
+    })));
+    if (removed) setSelectedIds(new Set());
+    return removed;
+  };
+
   return {
     mode,
     setMode,
@@ -84,6 +107,10 @@ export function useTasks() {
     agenda: occurrencesOn(view.tasks, day).filter(matches),
     overdue: day === today ? overdueTasks(view.tasks, today, now).filter(matches) : [],
     unscheduled: view.tasks.filter((t) => !t.date && !t.dueDate && !t.completedAt && matches(t)).map((t): Occurrence => ({ ...t, occurrenceDate: today, completed: false })),
+    selectedIds,
+    toggleSelection,
+    selectAll,
+    deleteSelected,
     categories: view.categories,
     editing,
     assigned,

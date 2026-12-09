@@ -1,5 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
+import * as SecureStore from 'expo-secure-store';
+import { AppState } from 'react-native';
 import { api } from '../api/api';
 import { liveNudge } from '../live/watch';
 import { checkRequest } from '../live/childShare';
@@ -12,12 +14,67 @@ import { newId } from '../services/device';
 import { flushOutbox } from '../offline/flush';
 import type { Op } from '../offline/ops';
 import { toLocalDate } from '../domain/dates';
+import * as Speech from 'expo-speech';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { env } from '../config/env';
+import { wellbeing } from '../../../modules/timo-wellbeing';
 
 const PUSH_TASK = 'timo.push';
+const PENDING_REMOVAL_KEY = 'timo.pendingRemovalAuthorization';
+const removalTokensInFlight = new Set<string>();
+
+async function showRemovalPrompt(token: string) {
+  await SecureStore.setItemAsync(PENDING_REMOVAL_KEY, token);
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Removal authorized',
+      body: 'Your parent authorized app removal. Tap to continue.',
+      data: { type: 'UNINSTALL_AUTH_PROMPT' },
+    },
+    trigger: null,
+  });
+}
+
+async function consumeRemovalAuthorization(token: string) {
+  if (!token || removalTokensInFlight.has(token)) return;
+  removalTokensInFlight.add(token);
+  try {
+    if (store.getState().session.user?.role !== 'CHILD') return;
+    await store.dispatch(api.endpoints.consumeRemovalAuthorization.initiate(token)).unwrap();
+    await SecureStore.deleteItemAsync(PENDING_REMOVAL_KEY);
+    await wellbeing.requestAuthorizedRemoval();
+  } catch (error) {
+    console.warn('Parent-authorized removal could not start:', (error as Error).message);
+  } finally {
+    removalTokensInFlight.delete(token);
+  }
+}
+
+function notificationData(payload: Notifications.NotificationTaskPayload): Record<string, unknown> {
+  if ('actionIdentifier' in payload) return payload.notification.request.content.data as Record<string, unknown>;
+  const raw = payload.data as Record<string, unknown>;
+  if (typeof raw.dataString === 'string') {
+    try {
+      return { ...raw, ...JSON.parse(raw.dataString) as Record<string, unknown> };
+    } catch (error) {
+      console.warn('Could not decode background notification data:', (error as Error).message);
+    }
+  }
+  return raw;
+}
 
 // Defined at module load so Android can run it with the app closed.
-TaskManager.defineTask(PUSH_TASK, async () => {
+TaskManager.defineTask<Notifications.NotificationTaskPayload>(PUSH_TASK, async ({ data, error }) => {
+  if (error) {
+    console.warn('Background notification processing failed:', error.message);
+    return;
+  }
   await restoreStore();
+  const incoming = notificationData(data);
+  const token = incoming.type === 'UNINSTALL_AUTHORIZATION' && typeof incoming.token === 'string' ? incoming.token : null;
+  if (token && AppState.currentState !== 'active' && store.getState().session.user?.role === 'CHILD') {
+    await showRemovalPrompt(token);
+  }
   await runSync();
   // No screen is mounted to react to the new data, so alarms and rules are applied here.
   await applyLocally();
@@ -58,6 +115,12 @@ export function handleResponse(response: Notifications.NotificationResponse) {
   if (handled.has(tap)) return;
   handled.add(tap);
   const data = content.data as { key?: string; type?: string; sourceId?: string; reminderId?: string };
+  if (data.type === 'UNINSTALL_AUTH_PROMPT') {
+    void SecureStore.getItemAsync(PENDING_REMOVAL_KEY).then((token) => {
+      if (token) return consumeRemovalAuthorization(token);
+    });
+    return;
+  }
   if (!data.key || !data.sourceId) return;
   if (data.type === 'ALARM') return void confirmRing(data.key);
   const date = data.key.split(':')[2] ?? toLocalDate(new Date());
@@ -88,7 +151,27 @@ export function listenForNotifications() {
   }
   const response = Notifications.addNotificationResponseReceivedListener(handleResponse);
   const received = Notifications.addNotificationReceivedListener((notification) => {
-    const data = notification.request.content.data as { type?: string };
+    const data = notification.request.content.data as { type?: string; token?: string; speechText?: string; speechUrl?: string };
+    if (data?.type === 'UNINSTALL_AUTHORIZATION' && typeof data.token === 'string') {
+      if (store.getState().session.user?.role === 'CHILD') void showRemovalPrompt(data.token);
+      return;
+    }
+    if (data?.speechText) {
+      void (async () => {
+        try {
+          await setAudioModeAsync({ playsInSilentMode: true });
+          if (data.speechUrl) {
+            const base = env.apiUrl.replace(/\/api\/v1\/?$/, '');
+            const player = createAudioPlayer(`${base}${data.speechUrl}`);
+            player.play();
+          } else {
+            Speech.speak(data.speechText!, { language: 'en-US' });
+          }
+        } catch {
+          Speech.speak(data.speechText!, { language: 'en-US' });
+        }
+      })();
+    }
     if (data?.type === 'LIVE') return liveNudge();
     // News about a child, shown to their parent: refresh what the family pages hold.
     if (data?.type === 'FAMILY' || data?.type === 'FAMILY_TASK') {

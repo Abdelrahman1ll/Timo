@@ -6,7 +6,7 @@ import { useTheme } from '../../shared/theme/useTheme';
 import { CheckCircle } from '../../shared/ui/feedback';
 import { ListItem } from '../../shared/ui/layout';
 
-export function TaskRow({ task, showDate, onToggle, onPress }: { task: Occurrence; showDate?: boolean; onToggle: () => void; onPress: () => void }) {
+export function TaskRow({ task, showDate, onToggle, onPress, selected, onToggleSelection }: { task: Occurrence; showDate?: boolean; onToggle: () => void; onPress: () => void; selected?: boolean; onToggleSelection?: () => void }) {
   const { t, i18n } = useTranslation('tasks');
   const { colors } = useTheme();
   const flag = { LOW: colors.line, MEDIUM: colors.primary, HIGH: colors.sun, URGENT: colors.coral }[task.priority];
@@ -41,7 +41,12 @@ export function TaskRow({ task, showDate, onToggle, onPress }: { task: Occurrenc
       title={task.title}
       subtitle={when.join(i18n.language === 'ar' ? '، ' : ', ') || undefined}
       leading={<CheckCircle testID={`check-${task.title}`} label={task.title} checked={task.completed} onPress={onToggle} />}
-      trailing={<View accessibilityLabel={t(`priorities.${task.priority}`)} style={{ width: 6, height: 28, borderRadius: 3, backgroundColor: flag }} />}
+      trailing={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {onToggleSelection ? <CheckCircle testID={`select-${task.title}`} label={t('selectTask')} checked={!!selected} onPress={onToggleSelection} /> : null}
+          <View accessibilityLabel={t(`priorities.${task.priority}`)} style={{ width: 6, height: 28, borderRadius: 3, backgroundColor: flag }} />
+        </View>
+      }
       onPress={onPress}
     />
   );

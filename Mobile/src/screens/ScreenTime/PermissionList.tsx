@@ -3,7 +3,6 @@ import { View } from 'react-native';
 import type { Capabilities, PermissionKind } from '../../../modules/timo-wellbeing';
 import { space } from '../../shared/theme/tokens';
 import { AppText, Button } from '../../shared/ui/controls';
-import { Notice } from '../../shared/ui/feedback';
 import { ListItem, Section } from '../../shared/ui/layout';
 
 const ANDROID: [PermissionKind, string][] = [
@@ -60,28 +59,17 @@ export function PermissionList({
                 </AppText>
               )
             ) : (
-              <Button kind="secondary" label={t('grant')} onPress={() => onGrant(kind)} testID={`grant-${kind}`} />
+              child ? (
+                <AppText variant="label" tone="coral">
+                  {t('notGranted')}
+                </AppText>
+              ) : (
+                <Button kind="secondary" label={t('grant')} onPress={() => onGrant(kind)} testID={`grant-${kind}`} />
+              )
             )
           }
         />
       ))}
-      {child ? (
-        <Notice
-          testID="uninstall-protection-status"
-          tone={
-            platform === 'android' && capabilities.deviceOwner && capabilities.uninstallBlocked && capabilities.servicesProtected
-              ? 'teal'
-              : 'coral'
-          }
-          message={t(
-            platform === 'ios'
-              ? 'iosRemovalLimit'
-              : platform === 'android' && capabilities.deviceOwner && capabilities.uninstallBlocked && capabilities.servicesProtected
-                ? 'deviceOwnerProtected'
-                : 'deviceOwnerRequired',
-          )}
-        />
-      ) : null}
     </Section>
   );
 }

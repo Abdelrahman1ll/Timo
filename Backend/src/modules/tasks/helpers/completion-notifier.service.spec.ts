@@ -4,6 +4,7 @@ import { Notification } from '../../notifications/entities/notification.entity';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { SettingsService } from '../../settings/settings.service';
 import { CompletionNotifier } from './completion-notifier.service';
+import { TtsService } from '../../notifications/helpers/tts.service';
 
 describe('CompletionNotifier', () => {
   const families = { parentOf: jest.fn() };
@@ -13,6 +14,7 @@ describe('CompletionNotifier', () => {
       stub(FamiliesService, families),
       stub(NotificationsService, notifications),
       stub(SettingsService, { get: jest.fn(async () => ({ language: 'en', timezone: 'UTC' })) }),
+      stub(TtsService, { speechReference: jest.fn(async () => null) }),
     ]);
 
   beforeEach(() => {

@@ -29,12 +29,8 @@ export interface Capabilities {
 
 export type PermissionKind = 'usageAccess' | 'overlay' | 'exactAlarms' | 'batteryUnrestricted' | 'deviceAdmin';
 
-/** The words of the password prompt shown over the screens that could remove the app. */
+/** The words shown in the legacy Device Admin explanation and deactivation warning. */
 export interface GuardTexts {
-  title: string;
-  body: string;
-  enter: string;
-  home: string;
   explain: string;
   warning: string;
 }
@@ -78,7 +74,7 @@ interface TimoWellbeingNative {
   drainExceptions(): Promise<GrantedException[]>;
   // Android only
   setGuard?(enabled: boolean, texts: string): Promise<void>;
-  unlockGuard?(): Promise<void>;
+  requestAuthorizedRemoval?(): Promise<void>;
   startLiveNotice?(kind: string, title: string, body: string, stop: string): Promise<void>;
   stopLiveNotice?(): Promise<void>;
   addListener?(event: LiveEvent, listener: () => void): { remove(): void };
@@ -124,10 +120,12 @@ export const wellbeing = {
     const subscription = native?.addListener?.(event, listener);
     return () => subscription?.remove();
   },
-  /** On a child's phone: removing the app needs the parent's password. Android only. */
+  /** Enables Device Owner removal only after the backend consumes the parent's device-bound grant. */
   setGuard: (enabled: boolean, texts: GuardTexts) => native?.setGuard?.(enabled, JSON.stringify(texts)) ?? Promise.resolve(),
-  /** The parent's password was right: the removal screens stay open for a few minutes. */
-  unlockGuard: () => native?.unlockGuard?.() ?? Promise.resolve(),
+  requestAuthorizedRemoval: () => {
+    const request = native?.requestAuthorizedRemoval;
+    return request ? request() : Promise.reject(new Error('Android Device Owner removal is unavailable.'));
+  },
   getInstalledApps: () => native?.getInstalledApps?.() ?? Promise.resolve<InstalledApp[]>([]),
   getUsage: (startMs: number, endMs: number) => native?.getUsage?.(startMs, endMs) ?? Promise.resolve<AppUsage[]>([]),
   drainExceptions: () => native?.drainExceptions() ?? Promise.resolve<GrantedException[]>([]),

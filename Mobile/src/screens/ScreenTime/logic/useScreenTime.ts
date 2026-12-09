@@ -19,6 +19,10 @@ export function useScreenTime() {
   const commit = useCommit();
   const { today } = useNow();
   const [period, setPeriod] = useState<Period>('day');
+  const [pendingPermission, setPendingPermission] = useState<PermissionKind | null>(null);
+  const [parentPassword, setParentPassword] = useState('');
+  const [permissionFailure, setPermissionFailure] = useState<string | null>(null);
+  const [verifyPassword, verifyState] = api.useVerifyParentManagementPasswordMutation();
   const from = addDays(today, 1 - SPAN[period]);
   const end = localInstant(addDays(today, 1), '00:00').getTime();
   const device = useDeviceUsage(localInstant(today, '00:00').getTime(), end);
@@ -81,9 +85,36 @@ export function useScreenTime() {
     phoneMs: device.totalMs,
     today,
     grant: async (kind: PermissionKind) => {
+      if (!child) {
+        setPendingPermission(kind);
+        setParentPassword('');
+        setPermissionFailure(null);
+        return;
+      }
       await wellbeing.requestPermission(kind);
       refresh();
     },
+    pendingPermission,
+    closePermissionPrompt: () => {
+      if (!verifyState.isLoading) setPendingPermission(null);
+    },
+    parentPassword,
+    setParentPassword,
+    permissionFailure,
+    verifyPermissionPassword: async () => {
+      if (!pendingPermission) return;
+      try {
+        await verifyPassword(parentPassword).unwrap();
+        await wellbeing.requestPermission(pendingPermission);
+        setPendingPermission(null);
+        setParentPassword('');
+        setPermissionFailure(null);
+        refresh();
+      } catch {
+        setPermissionFailure('Incorrect parent password.');
+      }
+    },
+    verifyingPermission: verifyState.isLoading,
     setProtection,
     allow: (id: string) => {
       const limit = view.limits.find((l) => l.id === id);

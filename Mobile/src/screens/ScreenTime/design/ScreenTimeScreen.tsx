@@ -3,8 +3,8 @@ import { Hourglass } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate, splitMinutes } from '../../../shared/domain/dates';
 import { Bars } from '../../../shared/ui/charts';
-import { AppText, Button, Segmented, Toggle } from '../../../shared/ui/controls';
-import { Empty, Notice } from '../../../shared/ui/feedback';
+import { AppText, Button, Input, Segmented, Toggle } from '../../../shared/ui/controls';
+import { Empty, Notice, Sheet } from '../../../shared/ui/feedback';
 import { Card, ListItem, Screen, Section } from '../../../shared/ui/layout';
 import { LimitList } from '../LimitList';
 import { useScreenTime } from '../logic/useScreenTime';
@@ -85,6 +85,27 @@ export function ScreenTimeScreen() {
           <ListItem key={app.key} title={app.name} trailing={<AppText tone="muted">{time(app.minutes)}</AppText>} />
         ))}
       </Section>
+      <Sheet
+        visible={!!model.pendingPermission}
+        title={t('parentPassword')}
+        onClose={model.closePermissionPrompt}
+        closeDisabled={model.verifyingPermission}
+      >
+        <Input
+          label={t('parentPassword')}
+          value={model.parentPassword}
+          onChangeText={model.setParentPassword}
+          secureTextEntry
+          testID="permission-parent-password"
+          error={model.permissionFailure}
+        />
+        <Button
+          testID="permission-password-confirm"
+          label={t('confirm')}
+          loading={model.verifyingPermission}
+          onPress={() => void model.verifyPermissionPassword()}
+        />
+      </Sheet>
     </Screen>
   );
 }

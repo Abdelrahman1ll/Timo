@@ -298,7 +298,7 @@ export interface AppUsageTotal {
 export interface DashboardChild {
   id: string;
   name: string;
-  device: { name: string; platform: 'ANDROID' | 'IOS'; lastSeenAt: string; lastSyncAt: string | null; online: boolean } | null;
+  device: { name: string; platform: 'ANDROID' | 'IOS'; lastSeenAt: string; lastSyncAt: string | null; online: boolean; removalProtectionActive?: boolean } | null;
   protectionActive: boolean;
   /** Null when the phone has sent nothing today. */
   screenSec: number | null;

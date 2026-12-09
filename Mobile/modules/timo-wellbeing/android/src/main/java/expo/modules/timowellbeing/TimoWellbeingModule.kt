@@ -90,10 +90,9 @@ class TimoWellbeingModule : Module() {
       MonitorService.reconcile(context)
     }
 
-    // The parent proved who they are: the removal screens stay open for a few minutes.
-    AsyncFunction("unlockGuard") {
-      Store(context).guardUnlockedUntil = System.currentTimeMillis() + Guard.UNLOCK_MINUTES * 60_000L
-      Guard.enforceUninstallProtection(context)
+    // The backend has consumed a parent-authorized, device-bound, one-time grant.
+    AsyncFunction("requestAuthorizedRemoval") {
+      Guard.requestAuthorizedRemoval(appContext.currentActivity ?: context)
     }
 
     AsyncFunction("getInstalledApps") {

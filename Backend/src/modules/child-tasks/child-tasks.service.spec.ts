@@ -4,6 +4,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { TasksService } from '../tasks/tasks.service';
 import { ChildTasksService } from './child-tasks.service';
+import { TtsService } from '../notifications/helpers/tts.service';
 
 describe('ChildTasksService', () => {
   const families = { childOf: jest.fn() };
@@ -15,6 +16,7 @@ describe('ChildTasksService', () => {
       stub(TasksService, tasks),
       stub(SettingsService, { get: jest.fn(async () => ({ timezone: 'UTC', language: 'en' })) }),
       stub(NotificationsService, notifications),
+      stub(TtsService, { speechReference: jest.fn(async () => null) }),
     ]);
   const child = { id: 'c1', sessionId: 's1', deviceId: null };
 

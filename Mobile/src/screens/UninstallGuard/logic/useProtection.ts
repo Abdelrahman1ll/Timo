@@ -4,8 +4,8 @@ import { wellbeing } from '../../../../modules/timo-wellbeing';
 import { useAppSelector } from '../../../shared/store/hooks';
 
 /**
- * On a child's phone, keeps Android asking for the parent's password before Timo can be removed.
- * Once switched on it stays on across sign-outs: only the parent's password opens it.
+ * Enables Android's Device Owner uninstall policy when the child account is active.
+ * Ordinary Device Admin enrollment does not prevent removal.
  */
 export function useProtection() {
   const { t, i18n } = useTranslation('uninstallGuard');
@@ -14,10 +14,6 @@ export function useProtection() {
   useEffect(() => {
     if (!child) return;
     void wellbeing.setGuard(true, {
-      title: t('native.title'),
-      body: t('native.body'),
-      enter: t('native.enter'),
-      home: t('native.home'),
       explain: t('native.explain'),
       warning: t('native.warning'),
     });

@@ -34,6 +34,6 @@ export default {
     lost: 'The connection was lost.',
     timeout: 'The 30 minute limit was reached. Ask again to continue.',
     disconnected: 'This child is no longer connected to your family.',
-    connection: 'The two phones could not connect. This often happens on different networks without a relay server.',
+    connection: 'Unable to connect to the child\'s device. Please try again.',
   },
 };

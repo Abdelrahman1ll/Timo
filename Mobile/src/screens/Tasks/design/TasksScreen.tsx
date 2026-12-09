@@ -6,7 +6,7 @@ import type { Priority } from '../../../shared/api/types';
 import { formatDate } from '../../../shared/domain/dates';
 import type { Occurrence } from '../../../shared/domain/recurrence';
 import { space } from '../../../shared/theme/tokens';
-import { AppText, Chip, IconButton, Segmented } from '../../../shared/ui/controls';
+import { AppText, Button, Chip, IconButton, Segmented } from '../../../shared/ui/controls';
 import { Empty, Sheet } from '../../../shared/ui/feedback';
 import { Row, Screen, Section } from '../../../shared/ui/layout';
 import { AssignedTask } from '../AssignedTask';
@@ -20,7 +20,15 @@ export function TasksScreen() {
   const rtl = i18n.dir() === 'rtl';
   const rows = (items: Occurrence[], showDate?: boolean) =>
     items.map((task) => (
-      <TaskRow key={`${task.id}:${task.occurrenceDate}`} task={task} showDate={showDate} onToggle={() => model.toggle(task)} onPress={() => model.edit(task.id)} />
+      <TaskRow
+        key={`${task.id}:${task.occurrenceDate}`}
+        task={task}
+        showDate={showDate}
+        onToggle={() => model.toggle(task)}
+        onPress={() => model.edit(task.id)}
+        selected={model.selectedIds.has(task.id)}
+        onToggleSelection={() => model.toggleSelection(task.id)}
+      />
     ));
 
   return (
@@ -45,6 +53,12 @@ export function TasksScreen() {
       {model.mode === 'list' ? (
         <>
           <Segmented testID="tasks-status" value={model.status} onChange={model.setStatus} options={[{ value: 'open', label: t('open') }, { value: 'completed', label: t('completed') }]} />
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Button testID="tasks-select-all" kind="plain" label={t('selectAll')} onPress={model.selectAll} />
+            {model.selectedIds.size ? (
+              <Button testID="tasks-delete-selected" kind="danger" label={t('deleteSelected', { count: model.selectedIds.size })} onPress={() => void model.deleteSelected()} />
+            ) : null}
+          </Row>
           <View>
             {model.list.length ? rows(model.list, true) : <Empty icon={ListChecks} message={t('empty')} actionLabel={t('add')} onAction={model.create} />}
           </View>

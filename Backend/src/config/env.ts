@@ -38,6 +38,9 @@ export interface Env extends DatabaseEnv {
   SMTP_USER: string;
   SMTP_PASSWORD: string;
   SMTP_FROM: string;
+  GOOGLE_TTS_API_KEY: string;
+  TTS_VOICE_EN: string;
+  TTS_VOICE_AR: string;
 }
 
 function required(raw: Record<string, unknown>, key: string): string {
@@ -141,5 +144,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     SMTP_USER: text('SMTP_USER'),
     SMTP_PASSWORD: text('SMTP_PASSWORD'),
     SMTP_FROM: text('SMTP_FROM'),
+    GOOGLE_TTS_API_KEY: text('GOOGLE_TTS_API_KEY'),
+    TTS_VOICE_EN: text('TTS_VOICE_EN', 'en-US-Neural2-F'),
+    TTS_VOICE_AR: text('TTS_VOICE_AR', 'ar-XA-Neural2-D'),
   };
 }

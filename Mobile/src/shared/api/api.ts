@@ -60,10 +60,6 @@ export const api = createApi({
     resetPassword: build.mutation<void, { email: string; code: string; password: string }>({
       query: (body) => ({ url: '/auth/reset-password', method: 'POST', body }),
     }),
-    /** A child proves a parent is present: 204 when the password is the parent's, 403 when it is not. */
-    verifyParentPassword: build.mutation<void, { password: string }>({
-      query: (body) => ({ url: '/uninstall-guard/verify', method: 'POST', body }),
-    }),
     logout: build.mutation<void, { refreshToken: string }>({
       query: (body) => ({ url: '/auth/logout', method: 'POST', body }),
     }),
@@ -254,6 +250,20 @@ export const api = createApi({
     childTasks: build.query<ChildProgress, string>({
       query: (childId) => `/child-tasks/${childId}`,
       providesTags: ['Family', 'Server'],
+    }),
+    verifyParentManagementPassword: build.mutation<void, string>({
+      query: (password) => ({ url: '/uninstall-guard/parent/verify', method: 'POST', body: { password } }),
+    }),
+    authorizeChildRemoval: build.mutation<{ expiresAt: string }, { childId: string; password: string }>({
+      query: ({ childId, password }) => ({
+        url: `/uninstall-guard/children/${childId}/authorize-removal`,
+        method: 'POST',
+        body: { password },
+      }),
+      invalidatesTags: ['Family', 'Server'],
+    }),
+    consumeRemovalAuthorization: build.mutation<{ expiresAt: string }, string>({
+      query: (token) => ({ url: '/uninstall-guard/authorization/consume', method: 'POST', body: { token } }),
     }),
     saveChildTask: build.mutation<unknown, { childId: string; taskId?: string; task: AssignedTaskInput }>({
       query: ({ childId, taskId, task }) => ({

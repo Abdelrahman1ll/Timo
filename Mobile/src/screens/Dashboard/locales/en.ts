@@ -21,4 +21,11 @@ export default {
   openApps: 'Apps and limits',
   openTasks: 'Tasks and alarms',
   openReport: 'Reports',
+  removalProtected: 'Android is blocking this app from being uninstalled.',
+  removalNotProtected: 'Uninstall protection requires Android Device Owner enrollment.',
+  authorizeRemoval: 'Authorize app removal',
+  parentPassword: 'Parent password',
+  removalPasswordPrompt: 'Enter your password to release uninstall protection on {{child}}’s phone. This authorization expires in five minutes. Releasing Device Owner is permanent unless the phone is reset and enrolled again. If the child cancels Android’s uninstall dialog, protection will still be off.',
+  removalPasswordFailed: 'The password was incorrect, or the authorization could not be delivered.',
+  removalAuthorized: 'Uninstall protection release was sent to the child’s phone and expires shortly.',
 };

@@ -31,12 +31,7 @@ class Store(context: Context) {
     get() = prefs.getBoolean("guard", false)
     set(value) = prefs.edit().putBoolean("guard", value).apply()
 
-  /** Until this moment (ms) the parent has proven who they are and the removal screens are left alone. */
-  var guardUnlockedUntil: Long
-    get() = prefs.getLong("guardUnlockedUntil", 0)
-    set(value) = prefs.edit().putLong("guardUnlockedUntil", value).apply()
-
-  /** The words of the password prompt, in the user's language, as the app last sent them. */
+  /** Localized Device Admin explanation and deactivation warning. */
   var guardTexts: String?
     get() = prefs.getString("guardTexts", null)
     set(value) = prefs.edit().putString("guardTexts", value).apply()

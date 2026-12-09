@@ -70,7 +70,14 @@ export class ChildReportsService {
       id: member.childId,
       name: member.child!.name,
       device: device
-        ? { name: device.name, platform: device.platform, lastSeenAt: device.lastSeenAt, lastSyncAt: device.lastSyncAt, online }
+        ? {
+            name: device.name,
+            platform: device.platform,
+            lastSeenAt: device.lastSeenAt,
+            lastSyncAt: device.lastSyncAt,
+            online,
+            removalProtectionActive: device.platform === 'ANDROID' && capabilities?.deviceOwner === true && capabilities.uninstallBlocked === true,
+          }
         : null,
       protectionActive: !!(capabilities?.usageAccess && capabilities.overlay && capabilities.monitoring),
       screenSec: todays.length ? todays.reduce((sum, r) => sum + r.durationSec, 0) : null,

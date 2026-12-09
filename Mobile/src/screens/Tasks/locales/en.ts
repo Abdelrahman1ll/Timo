@@ -40,6 +40,9 @@ export default {
   markOpen: 'Mark as not done',
   postpone: 'Move to tomorrow',
   remove: 'Delete task',
+  selectTask: 'Select task',
+  selectAll: 'Select all',
+  deleteSelected: 'Delete selected ({{count}})',
   errors: {
     title: 'Give the task a title.',
     date: 'Choose a start date for the start time and repeats, and a due date for the due time.',
