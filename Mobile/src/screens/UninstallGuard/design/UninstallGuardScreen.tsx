@@ -24,16 +24,18 @@ export function UninstallGuardScreen() {
         <>
           <Card>
             {model.protected ? (
-              <Notice testID="guard-protected" tone="teal" message={t(model.deviceOwner ? 'deviceOwnerProtected' : 'active')} />
+              <Notice testID="guard-protected" tone="teal" message={t(model.ios ? 'iosActive' : model.deviceOwner ? 'deviceOwnerProtected' : 'active')} />
             ) : (
               <>
                 <Notice testID="guard-not-protected" tone="coral" message={t('setup')} />
                 {model.missing.map((kind) => (
                   <Button key={kind} testID={`guard-grant-${kind}`} label={t(kind)} onPress={() => void model.grant(kind)} />
                 ))}
+                {model.grantFailed ? <Notice testID="guard-grant-failed" tone="coral" message={t('iosFamilyNeeded')} /> : null}
               </>
             )}
           </Card>
+          {model.unlocked ? <Notice testID="guard-unlocked" tone="teal" message={t('iosUnlocked')} /> : null}
           <Card>
             <AppText variant="heading">{t('removeTitle')}</AppText>
             <Input

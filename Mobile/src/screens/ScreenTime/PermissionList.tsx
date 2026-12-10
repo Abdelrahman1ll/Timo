@@ -7,7 +7,9 @@ import { AppText, Button } from '../../shared/ui/controls';
 import { ListItem, Section } from '../../shared/ui/layout';
 import { ParentPasswordSheet } from './ParentPasswordSheet';
 
-const ANDROID: [PermissionKind, string][] = [
+/** The removal lock has its own screen; every other permission is listed here. */
+type Listed = Exclude<PermissionKind, 'removalGuard'>;
+const ANDROID: [Listed, string][] = [
   ['usageAccess', 'usageAccess'],
   ['overlay', 'overlay'],
   ['exactAlarms', 'exactAlarms'],
@@ -15,7 +17,7 @@ const ANDROID: [PermissionKind, string][] = [
 ];
 /** Device Administrator is not a security boundary; real uninstall blocking requires Device Owner enrollment. */
 const ANDROID_CHILD = ANDROID;
-const IOS: [PermissionKind, string][] = [['usageAccess', 'familyControls']];
+const IOS: [Listed, string][] = [['usageAccess', 'familyControls']];
 
 export function permissionEntries(platform: string, child = false) {
   return platform === 'ios' ? IOS : child ? ANDROID_CHILD : ANDROID;

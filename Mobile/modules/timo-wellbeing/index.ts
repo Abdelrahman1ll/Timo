@@ -19,7 +19,7 @@ export interface Capabilities {
   deviceAdmin: boolean;
   /** Android only: Android has provisioned this app as the fully managed Device Owner. */
   deviceOwner: boolean;
-  /** Android only: Device Owner policy currently blocks this app's uninstall. */
+  /** Android: Device Owner policy blocks this app's uninstall. iOS: deleting any app is locked. */
   uninstallBlocked: boolean;
   /** Android only: system restrictions against app management, safe boot, debugging and factory reset are active. */
   servicesProtected: boolean;
@@ -29,7 +29,7 @@ export interface Capabilities {
   guard: boolean;
 }
 
-export type PermissionKind = 'usageAccess' | 'overlay' | 'exactAlarms' | 'batteryUnrestricted' | 'deviceAdmin';
+export type PermissionKind = 'usageAccess' | 'overlay' | 'exactAlarms' | 'batteryUnrestricted' | 'deviceAdmin' | 'removalGuard';
 
 /** The words shown in the legacy Device Admin explanation and deactivation warning. */
 export interface GuardTexts {
@@ -154,7 +154,7 @@ export const wellbeing = {
     const request = native?.requestAuthorizedRemoval;
     return request ? request() : Promise.reject(new Error('Android Device Owner removal is unavailable.'));
   },
-  /** Gives up removal protection and opens Android's uninstaller. Call only once the parent's password was accepted. */
+  /** Gives up removal protection; Android also opens its uninstaller. Call only once the parent's password was accepted. */
   removeWithParentApproval: () => native?.removeWithParentApproval?.() ?? Promise.resolve(),
   /** Unlocks the guarded permission screens for a short while. Call only once the parent's password was accepted. */
   allowSettingsChange: () => native?.allowSettingsChange?.() ?? Promise.resolve(),

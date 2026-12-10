@@ -1,8 +1,12 @@
 import ExpoModulesCore
 import FamilyControls
+import ManagedSettings
 import SwiftUI
 
 public class TimoWellbeingModule: Module {
+  /// Its own store, so clearing the app shields never lifts the removal lock.
+  private let removalGuard = ManagedSettingsStore(named: ManagedSettingsStore.Name("removalGuard"))
+
   public func definition() -> ModuleDefinition {
     Name("TimoWellbeing")
 
@@ -17,7 +21,7 @@ public class TimoWellbeingModule: Module {
         "monitoring": ShieldEngine.enabled,
         "deviceAdmin": false,
         "deviceOwner": false,
-        "uninstallBlocked": false,
+        "uninstallBlocked": approved && self.removalGuard.application.denyAppRemoval == true,
         "servicesProtected": false,
         "wholePhoneLimitActive": false,
         "guard": false,
@@ -28,6 +32,17 @@ public class TimoWellbeingModule: Module {
       if kind == "usageAccess" {
         try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
       }
+      if kind == "removalGuard" {
+        // A parent in Family Sharing has to approve this, so the child can't withdraw it alone.
+        try await AuthorizationCenter.shared.requestAuthorization(for: .child)
+        // iOS can't protect one app: this stops every app on the phone from being deleted.
+        self.removalGuard.application.denyAppRemoval = true
+      }
+    }
+
+    // The server has accepted the parent's password.
+    AsyncFunction("removeWithParentApproval") {
+      self.removalGuard.application.denyAppRemoval = nil
     }
 
     AsyncFunction("setRules") { (json: String) throws in

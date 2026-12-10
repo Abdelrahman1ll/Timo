@@ -9,8 +9,11 @@ import { useAppSelector } from '../../../shared/store/hooks';
 /** Administrator access makes Android refuse to uninstall; the other two let Timo guard that access. */
 const NEEDED = ['deviceAdmin', 'usageAccess', 'overlay'] as const;
 
-export const missingForGuard = (capabilities: Capabilities) =>
-  capabilities.deviceOwner && capabilities.uninstallBlocked ? [] : NEEDED.filter((kind) => !capabilities[kind]);
+/** An iPhone has a single switch: the lock on deleting apps. */
+export const missingForGuard = (capabilities: Capabilities): PermissionKind[] => {
+  if (Platform.OS === 'ios') return capabilities.uninstallBlocked ? [] : ['removalGuard'];
+  return capabilities.deviceOwner && capabilities.uninstallBlocked ? [] : NEEDED.filter((kind) => !capabilities[kind]);
+};
 
 export function useUninstallGuard() {
   const { status, user } = useAppSelector((s) => s.session);
@@ -18,14 +21,26 @@ export function useUninstallGuard() {
   const [verify, verifying] = api.useVerifyRemovalPasswordMutation();
   const [password, setPassword] = useState('');
   const [failure, setFailure] = useState<'wrong' | 'offline' | null>(null);
+  const [grantFailed, setGrantFailed] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
   const missing = capabilities ? missingForGuard(capabilities) : null;
   return {
     mode: status !== 'signedIn' ? ('signedOut' as const) : user?.role !== 'CHILD' ? ('notChild' as const) : ('child' as const),
     deviceOwner: capabilities?.deviceOwner === true && capabilities.uninstallBlocked === true,
     protected: missing?.length === 0,
     missing: missing ?? [],
+    ios: Platform.OS === 'ios',
+    grantFailed,
+    unlocked,
     grant: async (kind: PermissionKind) => {
-      await wellbeing.requestPermission(kind);
+      setGrantFailed(false);
+      setUnlocked(false);
+      try {
+        await wellbeing.requestPermission(kind);
+      } catch {
+        // iOS refuses when the phone isn't a child's in Family Sharing, or the parent declines.
+        setGrantFailed(true);
+      }
       refresh();
     },
     password,
@@ -41,7 +56,10 @@ export function useUninstallGuard() {
         return;
       }
       setPassword('');
-      if (Platform.OS === 'android') await wellbeing.removeWithParentApproval();
+      await wellbeing.removeWithParentApproval();
+      // iOS has no uninstaller to open: the parent deletes Timo from the home screen.
+      if (Platform.OS === 'ios') setUnlocked(true);
+      refresh();
     },
     signIn: () => router.replace('/auth'),
     close: () => (router.canGoBack() ? router.back() : router.replace('/')),

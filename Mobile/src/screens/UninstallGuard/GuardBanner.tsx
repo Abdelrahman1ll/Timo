@@ -9,8 +9,8 @@ import { missingForGuard } from './logic/useUninstallGuard';
 export function GuardBanner() {
   const { t } = useTranslation('uninstallGuard');
   const { capabilities } = useCapabilities();
-  // Only Android has this protection.
-  if (!wellbeing.canReadUsage || !capabilities || !missingForGuard(capabilities).length) return null;
+  // Needs the native module: absent on web and in Expo Go.
+  if (!wellbeing.isAvailable || !capabilities || !missingForGuard(capabilities).length) return null;
   return (
     <Notice testID="guard-banner" tone="coral" message={t('banner')} actionLabel={t('bannerAction')} onAction={() => router.push('/uninstall-guard')} />
   );

@@ -1,4 +1,5 @@
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { wellbeing } from '../../../../modules/timo-wellbeing';
 import { renderLogic, signedInStore, signedOutStore, USER } from '../../../shared/testing/app';
 import { sessionActions } from '../../../shared/store/session';
@@ -23,6 +24,7 @@ const all = {
   wholePhoneLimitActive: false,
   guard: true,
 };
+beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
 afterEach(() => jest.restoreAllMocks());
 
 describe('useUninstallGuard', () => {
@@ -43,5 +45,20 @@ describe('useUninstallGuard', () => {
     const { result } = await renderLogic(useUninstallGuard, childStore());
     await waitFor(() => expect(result.current.missing).toEqual(['deviceAdmin', 'overlay']));
     expect(result.current.protected).toBe(false);
+  });
+
+  it('on an iPhone needs only the lock on deleting apps', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue(all);
+    const { result } = await renderLogic(useUninstallGuard, childStore());
+    await waitFor(() => expect(result.current.missing).toEqual(['removalGuard']));
+  });
+
+  it('says so when iOS refuses to turn the lock on', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.spyOn(wellbeing, 'requestPermission').mockRejectedValue(new Error('not a child account'));
+    const { result } = await renderLogic(useUninstallGuard, childStore());
+    await act(async () => result.current.grant('removalGuard'));
+    expect(result.current.grantFailed).toBe(true);
   });
 });
