@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { wellbeing } from '../../../../modules/timo-wellbeing';
 import { api } from '../../../shared/api/api';
 import { renderWithApp } from '../../../shared/testing/app';
 import { ParentPasswordSheet } from '../ParentPasswordSheet';
@@ -16,12 +17,14 @@ const submit = async () => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('ParentPasswordSheet', () => {
-  it('approves once the server accepts the password', async () => {
+  it('unlocks the settings screens and approves once the server accepts the password', async () => {
     answer(Promise.resolve());
+    const unlock = jest.spyOn(wellbeing, 'allowSettingsChange');
     const onApproved = jest.fn();
     await renderWithApp(<ParentPasswordSheet onApproved={onApproved} onClose={jest.fn()} />);
     await submit();
     await waitFor(() => expect(onApproved).toHaveBeenCalled());
+    expect(unlock).toHaveBeenCalled();
   });
 
   it.each([

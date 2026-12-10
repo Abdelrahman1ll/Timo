@@ -138,6 +138,18 @@ object Guard {
     return system && (className.contains("DeviceAdmin") || className.contains("Uninstall"))
   }
 
+  /** The screens that switch off what the removal guard needs: usage access and drawing over other apps. */
+  fun isPermissionScreen(packageName: String?, className: String?): Boolean {
+    if (packageName == null || className == null) return false
+    return packageName.contains("settings") && (className.contains("UsageAccess") || className.contains("Overlay"))
+  }
+
+  /** Called after the server accepted the parent's password: opens those screens to the parent for a while. */
+  fun allowSettingsChange(context: Context) {
+    val store = Store(context)
+    store.removalAllowedUntil = maxOf(store.removalAllowedUntil, System.currentTimeMillis() + SETTINGS_WINDOW_MS)
+  }
+
   fun removalAllowed(context: Context): Boolean = System.currentTimeMillis() < Store(context).removalAllowedUntil
 
   /** Called after the server accepted the parent's password: gives up protection and asks Android to uninstall. */
@@ -156,6 +168,7 @@ object Guard {
   }
 
   private const val REMOVAL_WINDOW_MS = 5 * 60_000L
+  private const val SETTINGS_WINDOW_MS = 2 * 60_000L
 
   /** Called only after the backend has consumed a parent-authorized, device-bound grant. */
   @Suppress("DEPRECATION")

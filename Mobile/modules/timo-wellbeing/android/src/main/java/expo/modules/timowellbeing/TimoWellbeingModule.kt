@@ -101,6 +101,11 @@ class TimoWellbeingModule : Module() {
       Guard.removeWithParentApproval(appContext.currentActivity ?: context)
     }
 
+    // The server has accepted the parent's password.
+    AsyncFunction("allowSettingsChange") {
+      Guard.allowSettingsChange(context)
+    }
+
     AsyncFunction("getInstalledApps") {
       InstalledApps.list(context)
     }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { wellbeing } from '../../../modules/timo-wellbeing';
 import { api } from '../../shared/api/api';
 import { Button, Input } from '../../shared/ui/controls';
 import { Sheet } from '../../shared/ui/feedback';
@@ -19,6 +20,7 @@ export function ParentPasswordSheet({ onApproved, onClose }: { onApproved: () =>
       setFailure((error as { status?: unknown }).status === 403 ? 'parentPasswordWrong' : 'parentPasswordOffline');
       return;
     }
+    await wellbeing.allowSettingsChange();
     onApproved();
   };
 

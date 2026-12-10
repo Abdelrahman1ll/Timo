@@ -101,6 +101,7 @@ interface TimoWellbeingNative {
   setGuard?(enabled: boolean, texts: string): Promise<void>;
   requestAuthorizedRemoval?(): Promise<void>;
   removeWithParentApproval?(): Promise<void>;
+  allowSettingsChange?(): Promise<void>;
   startLiveNotice?(kind: string, title: string, body: string, stop: string): Promise<void>;
   stopLiveNotice?(): Promise<void>;
   addListener?(event: LiveEvent, listener: () => void): { remove(): void };
@@ -155,6 +156,8 @@ export const wellbeing = {
   },
   /** Gives up removal protection and opens Android's uninstaller. Call only once the parent's password was accepted. */
   removeWithParentApproval: () => native?.removeWithParentApproval?.() ?? Promise.resolve(),
+  /** Unlocks the guarded permission screens for a short while. Call only once the parent's password was accepted. */
+  allowSettingsChange: () => native?.allowSettingsChange?.() ?? Promise.resolve(),
   getInstalledApps: () => native?.getInstalledApps?.() ?? Promise.resolve<InstalledApp[]>([]),
   getUsage: (startMs: number, endMs: number) => native?.getUsage?.(startMs, endMs) ?? Promise.resolve<AppUsage[]>([]),
   /** Whether the phone can read reminders aloud while the app is closed. */

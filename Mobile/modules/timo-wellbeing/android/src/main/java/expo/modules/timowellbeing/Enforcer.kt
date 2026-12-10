@@ -78,9 +78,8 @@ class Enforcer(private val context: Context) {
     }
     if ((rules == null && !store.guardEnabled) || !power.isInteractive || keyguard.isKeyguardLocked) return overlay.hide()
     val app = usage.foreground
-    if (store.guardEnabled && Guard.isRemovalScreen(app, usage.foregroundClass) &&
-      Guard.adminActive(context) && !Guard.removalAllowed(context)
-    ) {
+    val guarded = Guard.isRemovalScreen(app, usage.foregroundClass) || Guard.isPermissionScreen(app, usage.foregroundClass)
+    if (store.guardEnabled && guarded && Guard.adminActive(context) && !Guard.removalAllowed(context)) {
       return blockRemoval(moment)
     }
     if (rules == null) {
@@ -134,7 +133,7 @@ class Enforcer(private val context: Context) {
 
   fun stop() = overlay.hide()
 
-  /** Covers the way to removing the app, and offers the parent a place to type their password. */
+  /** Covers the way to removing the app or disarming its guard, and offers the parent a place to type their password. */
   private fun blockRemoval(moment: Moment) {
     val title = store.guardText("blockedTitle")
     val body = store.guardText("blockedBody")
