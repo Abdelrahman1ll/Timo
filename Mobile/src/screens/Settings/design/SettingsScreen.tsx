@@ -5,6 +5,7 @@ import { AppText, Button, Chip, Field, Segmented, Stepper, Toggle } from '../../
 import { Notice } from '../../../shared/ui/feedback';
 import { Card, Screen, Section } from '../../../shared/ui/layout';
 import { NUMBERS, TOGGLES, useSettings } from '../logic/useSettings';
+import { VoiceTest } from '../VoiceTest';
 
 export function SettingsScreen() {
   const { t } = useTranslation('settings');
@@ -37,6 +38,7 @@ export function SettingsScreen() {
             <Toggle key={key} testID={key} label={t(key)} value={settings[key]} onChange={(v) => update({ [key]: v })} />
           ))}
           {steppers(NUMBERS.notifications)}
+          <VoiceTest />
         </Card>
       </Section>
       <Section title={t('focus')}>

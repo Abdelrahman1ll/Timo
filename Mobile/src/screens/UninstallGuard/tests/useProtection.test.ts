@@ -12,7 +12,7 @@ describe('useProtection', () => {
     const store = signedInStore();
     store.dispatch(sessionActions.userUpdated({ ...USER, role: 'CHILD' }));
     await renderLogic(useProtection, store);
-    expect(guard).toHaveBeenCalledWith(true, { explain: en.native.explain, warning: en.native.warning });
+    expect(guard).toHaveBeenCalledWith(true, en.native);
   });
 
   it('leaves a parent’s phone alone', async () => {

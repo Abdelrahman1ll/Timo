@@ -257,6 +257,9 @@ export const api = createApi({
     verifyParentManagementPassword: build.mutation<void, string>({
       query: (password) => ({ url: '/uninstall-guard/parent/verify', method: 'POST', body: { password } }),
     }),
+    verifyRemovalPassword: build.mutation<void, string>({
+      query: (password) => ({ url: '/uninstall-guard/verify', method: 'POST', body: { password } }),
+    }),
     authorizeChildRemoval: build.mutation<{ expiresAt: string }, { childId: string; password: string }>({
       query: ({ childId, password }) => ({
         url: `/uninstall-guard/children/${childId}/authorize-removal`,

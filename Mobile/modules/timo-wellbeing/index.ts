@@ -35,6 +35,11 @@ export type PermissionKind = 'usageAccess' | 'overlay' | 'exactAlarms' | 'batter
 export interface GuardTexts {
   explain: string;
   warning: string;
+  /** The screen that covers an attempt to remove the app. */
+  blockedTitle: string;
+  blockedBody: string;
+  enterPassword: string;
+  back: string;
 }
 
 export interface InstalledApp {
@@ -75,6 +80,9 @@ export interface SpokenItem {
   alarm: boolean;
 }
 
+/** What came of reading something aloud. */
+export type SpeechResult = 'spoken' | 'silent' | 'noVoice';
+
 type LiveEvent = 'onLiveStop' | 'onLiveTick';
 
 interface TimoWellbeingNative {
@@ -88,9 +96,11 @@ interface TimoWellbeingNative {
   setSpeechSchedule?(group: string, json: string): Promise<void>;
   setHeartbeat?(url: string, deviceId: string, token: string): Promise<void>;
   heartbeatDevice?(): Promise<string>;
-  speak?(text: string, language: string): Promise<void>;
+  speak?(text: string, language: string): Promise<SpeechResult>;
+  openVoiceSettings?(): Promise<void>;
   setGuard?(enabled: boolean, texts: string): Promise<void>;
   requestAuthorizedRemoval?(): Promise<void>;
+  removeWithParentApproval?(): Promise<void>;
   startLiveNotice?(kind: string, title: string, body: string, stop: string): Promise<void>;
   stopLiveNotice?(): Promise<void>;
   addListener?(event: LiveEvent, listener: () => void): { remove(): void };
@@ -143,11 +153,14 @@ export const wellbeing = {
     const request = native?.requestAuthorizedRemoval;
     return request ? request() : Promise.reject(new Error('Android Device Owner removal is unavailable.'));
   },
+  /** Gives up removal protection and opens Android's uninstaller. Call only once the parent's password was accepted. */
+  removeWithParentApproval: () => native?.removeWithParentApproval?.() ?? Promise.resolve(),
   getInstalledApps: () => native?.getInstalledApps?.() ?? Promise.resolve<InstalledApp[]>([]),
   getUsage: (startMs: number, endMs: number) => native?.getUsage?.(startMs, endMs) ?? Promise.resolve<AppUsage[]>([]),
   /** Whether the phone can read reminders aloud while the app is closed. */
   canSpeak: native?.speak !== undefined,
-  speak: (text: string, language: string) => native?.speak?.(text, language) ?? Promise.resolve(),
+  speak: (text: string, language: string) => native?.speak?.(text, language) ?? Promise.resolve<SpeechResult>('spoken'),
+  openVoiceSettings: () => native?.openVoiceSettings?.() ?? Promise.resolve(),
   /** Replaces everything one group was going to read. */
   setSpeechSchedule: (group: 'plan' | 'focus', items: SpokenItem[]) =>
     native?.setSpeechSchedule?.(group, JSON.stringify(items)) ?? Promise.resolve(),

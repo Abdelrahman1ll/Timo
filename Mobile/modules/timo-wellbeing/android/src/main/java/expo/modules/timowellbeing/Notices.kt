@@ -31,6 +31,7 @@ object Notices {
     }
     return NotificationCompat.Builder(context, channel)
       .setSmallIcon(R.drawable.ic_timo_notice)
+      .setLargeIcon(android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.timo_notification_large))
       .setColor(Color.parseColor("#2563EB"))
       .setContentTitle(title)
       .setContentText(body)

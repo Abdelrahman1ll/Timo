@@ -14,6 +14,16 @@ describe('UninstallGuardController', () => {
     expect(service.authorizeRemoval).toHaveBeenCalledWith('u1', 'c1', 'secret-1');
   });
 
+  it('checks the parent password for the signed-in child', async () => {
+    const service = { verifyForChild: jest.fn(async () => undefined) };
+    const module = await Test.createTestingModule({
+      controllers: [UninstallGuardController],
+      providers: [{ provide: UninstallGuardService, useValue: service }],
+    }).compile();
+    await module.get(UninstallGuardController).verify({ ...user, id: 'c1' }, { password: 'secret-1' });
+    expect(service.verifyForChild).toHaveBeenCalledWith('c1', 'secret-1');
+  });
+
   it('consumes the grant for the currently authenticated child device', async () => {
     const service = { consumeRemovalAuthorization: jest.fn(async () => ({ expiresAt: new Date() })) };
     const module = await Test.createTestingModule({

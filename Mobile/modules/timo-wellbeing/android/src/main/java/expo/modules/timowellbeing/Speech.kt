@@ -20,31 +20,32 @@ import java.util.Locale
 
 /** Reads text aloud with the phone's own voice: free, offline and without an account. */
 object Speaker {
-  /** [done] is called exactly once, whether the text was read or not. */
-  fun say(context: Context, text: String, language: String, alarm: Boolean, delayMs: Long, done: () -> Unit = {}) {
+  const val SPOKEN = "spoken"
+  /** The phone is on silent or vibrate. */
+  const val SILENT = "silent"
+  /** No speech engine on the phone has a voice for the language. */
+  const val NO_VOICE = "noVoice"
+
+  /** [done] is called exactly once with one of the results above. */
+  fun say(context: Context, text: String, language: String, alarm: Boolean, delayMs: Long, done: (String) -> Unit = {}) {
     val app = context.applicationContext
     val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     // A silenced phone stays silent, except for something set to ring as an alarm.
-    if (text.isBlank() || (!alarm && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL)) return done()
+    if (text.isBlank() || (!alarm && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL)) return done(SILENT)
     val handler = Handler(Looper.getMainLooper())
+    val locale = Locale.forLanguageTag(if (language == "ar") "ar" else "en-US")
     var engine: TextToSpeech? = null
     var finished = false
-    fun finish() = handler.post {
+    fun finish(result: String) = handler.post {
       if (finished) return@post
       finished = true
       runCatching { engine?.shutdown() }
-      done()
+      done(result)
     }
     // A broadcast receiver may only stay alive for about ten seconds.
-    handler.postDelayed({ finish() }, LIMIT_MS)
-    engine = TextToSpeech(app) { status ->
-      val tts = engine
-      if (status != TextToSpeech.SUCCESS || tts == null) {
-        Log.w(TAG, "No speech engine on this phone")
-        finish()
-        return@TextToSpeech
-      }
-      tts.language = Locale.forLanguageTag(if (language == "ar") "ar" else "en-US")
+    handler.postDelayed({ finish(NO_VOICE) }, LIMIT_MS)
+
+    fun speak(tts: TextToSpeech) {
       tts.setAudioAttributes(
         AudioAttributes.Builder()
           .setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
@@ -55,22 +56,53 @@ object Speaker {
         override fun onStart(utteranceId: String?) {}
 
         override fun onDone(utteranceId: String?) {
-          finish()
+          finish(SPOKEN)
         }
 
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) {
-          finish()
+          finish(NO_VOICE)
         }
       })
       // The pause lets the notification's own sound play first.
       handler.postDelayed({
-        if (!finished && tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "timo") != TextToSpeech.SUCCESS) finish()
+        if (!finished && tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "timo") != TextToSpeech.SUCCESS) finish(NO_VOICE)
       }, delayMs)
     }
+
+    /*
+     * Many phones ship with a default engine that cannot read Arabic. Google's is
+     * tried next, which most phones also have.
+     */
+    fun open(engines: List<String?>) {
+      if (engines.isEmpty()) {
+        Log.w(TAG, "No voice for $locale on this phone")
+        finish(NO_VOICE)
+        return
+      }
+      var created: TextToSpeech? = null
+      val ready = TextToSpeech.OnInitListener { status ->
+        // Posted, because a missing engine reports back before the constructor returns.
+        handler.post {
+          val tts = created
+          if (finished || tts == null) return@post
+          if (status == TextToSpeech.SUCCESS && tts.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE) {
+            speak(tts)
+          } else {
+            runCatching { tts.shutdown() }
+            open(engines.drop(1))
+          }
+        }
+      }
+      created = TextToSpeech(app, ready, engines.first())
+      engine = created
+    }
+
+    open(listOf(null, GOOGLE_ENGINE))
   }
 
   private const val TAG = "TimoWellbeing"
+  private const val GOOGLE_ENGINE = "com.google.android.tts"
   private const val LIMIT_MS = 9500L
 }
 
@@ -137,7 +169,7 @@ class SpeechReceiver : BroadcastReceiver() {
       intent.getStringExtra("language") ?: "en",
       intent.getBooleanExtra("alarm", false),
       CHIME_MS,
-    ) { pending.finish() }
+    ) { _ -> pending.finish() }
   }
 
   private companion object {

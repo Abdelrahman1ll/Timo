@@ -96,6 +96,11 @@ class TimoWellbeingModule : Module() {
       Guard.requestAuthorizedRemoval(appContext.currentActivity ?: context)
     }
 
+    // The server has accepted the parent's password.
+    AsyncFunction("removeWithParentApproval") {
+      Guard.removeWithParentApproval(appContext.currentActivity ?: context)
+    }
+
     AsyncFunction("getInstalledApps") {
       InstalledApps.list(context)
     }
@@ -123,7 +128,19 @@ class TimoWellbeingModule : Module() {
     }
 
     AsyncFunction("speak") { text: String, language: String, promise: Promise ->
-      Speaker.say(context, text, language, alarm = false, delayMs = 1200) { promise.resolve() }
+      Speaker.say(context, text, language, alarm = false, delayMs = 1200) { result -> promise.resolve(result) }
+    }
+
+    // Where a missing voice is downloaded or another speech engine chosen.
+    AsyncFunction("openVoiceSettings") {
+      val intent = android.content.Intent("com.android.settings.TTS_SETTINGS")
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+      runCatching { context.startActivity(intent) }.onFailure {
+        context.startActivity(
+          android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+      }
     }
 
     AsyncFunction("drainExceptions") {

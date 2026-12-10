@@ -5,8 +5,14 @@
   android:viewportWidth="24"
   android:viewportHeight="24">
   <!-- Android renders status-bar icons as a one-colour silhouette. This is
-       Timo's T mark, rather than the generic shield used during development. -->
+       Timo's mark from the app icon: an open ring with a dot in the gap. -->
+  <path
+    android:strokeColor="#FFFFFFFF"
+    android:strokeWidth="2.8"
+    android:strokeLineCap="round"
+    android:fillColor="#00000000"
+    android:pathData="M13,3.55 A8.5,8.5 0 1,0 20.45,11.04" />
   <path
     android:fillColor="#FFFFFFFF"
-    android:pathData="M3,3h18v4.2h-6.7V21h-4.6V7.2H3z" />
+    android:pathData="M18,3.4 a2.6,2.6 0 1,0 0.01,0 z" />
 </vector>

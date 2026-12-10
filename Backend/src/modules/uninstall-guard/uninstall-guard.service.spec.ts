@@ -25,6 +25,14 @@ describe('UninstallGuardService', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
+  it('accepts only the parent’s password on the child’s phone', async () => {
+    const { subject, repo } = await setup();
+    await expect(subject.verifyForChild('c1', 'parent-secret')).resolves.toBeUndefined();
+    await expect(subject.verifyForChild('c1', 'guess')).rejects.toThrow(ForbiddenException);
+    repo(FamilyMember).findOne.mockResolvedValue(null);
+    await expect(subject.verifyForChild('c9', 'parent-secret')).rejects.toThrow(ForbiddenException);
+  });
+
   it('rejects invalid parent credentials', async () => {
     const { subject } = await setup();
     await expect(subject.authorizeRemoval('p1', 'c1', 'guess')).rejects.toThrow(ForbiddenException);

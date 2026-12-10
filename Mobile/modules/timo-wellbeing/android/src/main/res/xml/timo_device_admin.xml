@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Device Admin is the fallback enrollment; actual uninstall blocking requires Device Owner. -->
+<!-- While this is on, Android refuses to uninstall the app. Turning it off asks for the parent's password. -->
 <device-admin xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-policies />
 </device-admin>

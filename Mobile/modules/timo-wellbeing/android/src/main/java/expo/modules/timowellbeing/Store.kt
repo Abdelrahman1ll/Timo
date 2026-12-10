@@ -31,6 +31,11 @@ class Store(context: Context) {
     get() = prefs.getBoolean("guard", false)
     set(value) = prefs.edit().putBoolean("guard", value).apply()
 
+  /** Until when the parent's password has opened the way to removing the app. */
+  var removalAllowedUntil: Long
+    get() = prefs.getLong("removalAllowedUntil", 0)
+    set(value) = prefs.edit().putLong("removalAllowedUntil", value).apply()
+
   /** Localized Device Admin explanation and deactivation warning. */
   var guardTexts: String?
     get() = prefs.getString("guardTexts", null)

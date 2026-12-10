@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import type { Capabilities, PermissionKind } from '../../../modules/timo-wellbeing';
 import { space } from '../../shared/theme/tokens';
 import { AppText, Button } from '../../shared/ui/controls';
 import { ListItem, Section } from '../../shared/ui/layout';
+import { ParentPasswordSheet } from './ParentPasswordSheet';
 
 const ANDROID: [PermissionKind, string][] = [
   ['usageAccess', 'usageAccess'],
@@ -23,6 +25,7 @@ export function hasMissingPermissions(platform: string, capabilities: Capabiliti
   return permissionEntries(platform, child).some(([kind]) => !capabilities[kind]);
 }
 
+/** On a child's phone, allowing or changing a permission first asks for the parent's password. */
 export function PermissionList({
   platform,
   capabilities,
@@ -37,6 +40,8 @@ export function PermissionList({
   onGrant: (kind: PermissionKind) => void;
 }) {
   const { t } = useTranslation('screenTime');
+  const [pending, setPending] = useState<PermissionKind | null>(null);
+  const request = (kind: PermissionKind) => (child ? setPending(kind) : onGrant(kind));
   return (
     <Section title={t('permissions')}>
       {permissionEntries(platform, child).map(([kind, key]) => (
@@ -51,7 +56,7 @@ export function PermissionList({
                   <AppText variant="label" tone="teal">
                     {t('granted')}
                   </AppText>
-                  <Button kind="plain" label={t('managePermission')} onPress={() => onGrant(kind)} testID={`manage-${kind}`} />
+                  <Button kind="plain" label={t('managePermission')} onPress={() => request(kind)} testID={`manage-${kind}`} />
                 </View>
               ) : (
                 <AppText variant="label" tone="teal">
@@ -59,17 +64,20 @@ export function PermissionList({
                 </AppText>
               )
             ) : (
-              child ? (
-                <AppText variant="label" tone="coral">
-                  {t('notGranted')}
-                </AppText>
-              ) : (
-                <Button kind="secondary" label={t('grant')} onPress={() => onGrant(kind)} testID={`grant-${kind}`} />
-              )
+              <Button kind="secondary" label={t('grant')} onPress={() => request(kind)} testID={`grant-${kind}`} />
             )
           }
         />
       ))}
+      {pending ? (
+        <ParentPasswordSheet
+          onClose={() => setPending(null)}
+          onApproved={() => {
+            setPending(null);
+            onGrant(pending);
+          }}
+        />
+      ) : null}
     </Section>
   );
 }

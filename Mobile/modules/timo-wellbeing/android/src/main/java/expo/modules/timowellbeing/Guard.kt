@@ -5,6 +5,8 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.telecom.TelecomManager
 import android.os.UserManager
 import android.util.Log
@@ -124,6 +126,36 @@ object Guard {
       }
     }
   }
+
+  /**
+   * The screens that lead to removing the app: turning off its administrator
+   * access (Android refuses to uninstall while that is on) and the uninstaller.
+   */
+  fun isRemovalScreen(packageName: String?, className: String?): Boolean {
+    if (packageName == null || className == null) return false
+    val system = packageName.contains("settings") || packageName.contains("packageinstaller") ||
+      packageName.contains("securitycenter") || packageName.contains("systemmanager")
+    return system && (className.contains("DeviceAdmin") || className.contains("Uninstall"))
+  }
+
+  fun removalAllowed(context: Context): Boolean = System.currentTimeMillis() < Store(context).removalAllowedUntil
+
+  /** Called after the server accepted the parent's password: gives up protection and asks Android to uninstall. */
+  @Suppress("DEPRECATION")
+  fun removeWithParentApproval(context: Context) {
+    Store(context).removalAllowedUntil = System.currentTimeMillis() + REMOVAL_WINDOW_MS
+    if (deviceOwner(context)) return requestAuthorizedRemoval(context)
+    val policy = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    if (policy.isAdminActive(component(context))) policy.removeActiveAdmin(component(context))
+    val uninstall = Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:${context.packageName}"))
+    if (context !is android.app.Activity) uninstall.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    // Giving up administrator access takes a moment, and Android refuses to uninstall until then.
+    Handler(Looper.getMainLooper()).postDelayed({
+      runCatching { context.startActivity(uninstall) }.onFailure { Log.w(TAG, "Could not open the uninstaller", it) }
+    }, 1000)
+  }
+
+  private const val REMOVAL_WINDOW_MS = 5 * 60_000L
 
   /** Called only after the backend has consumed a parent-authorized, device-bound grant. */
   @Suppress("DEPRECATION")

@@ -9,7 +9,7 @@ const childStore = () => {
   store.dispatch(sessionActions.userUpdated({ ...USER, role: 'CHILD' }));
   return store;
 };
-const deviceOwnerCapabilities = {
+const all = {
   usageAccess: true,
   overlay: true,
   exactAlarms: true,
@@ -17,17 +17,13 @@ const deviceOwnerCapabilities = {
   monitoring: true,
   monitoringConfigured: true,
   deviceAdmin: true,
-  deviceOwner: true,
-  uninstallBlocked: true,
-  servicesProtected: true,
+  deviceOwner: false,
+  uninstallBlocked: false,
+  servicesProtected: false,
   wholePhoneLimitActive: false,
   guard: true,
 };
-const original = global.fetch;
-afterEach(() => {
-  global.fetch = original;
-  jest.restoreAllMocks();
-});
+afterEach(() => jest.restoreAllMocks());
 
 describe('useUninstallGuard', () => {
   it('tells apart a child, someone signed out and a parent', async () => {
@@ -36,21 +32,16 @@ describe('useUninstallGuard', () => {
     expect((await renderLogic(useUninstallGuard, signedInStore())).result.current.mode).toBe('notChild');
   });
 
-  it('reports protection only when Android Device Owner and uninstall blocking are both active', async () => {
-    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue(deviceOwnerCapabilities);
+  it('is protected once administrator access and its two guards are on', async () => {
+    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue(all);
     const { result } = await renderLogic(useUninstallGuard, childStore());
     await waitFor(() => expect(result.current.protected).toBe(true));
   });
 
-  it('does not report protection if uninstall blocking is missing', async () => {
-    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue({ ...deviceOwnerCapabilities, uninstallBlocked: false });
+  it('lists what is still missing', async () => {
+    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue({ ...all, deviceAdmin: false, overlay: false });
     const { result } = await renderLogic(useUninstallGuard, childStore());
-    await waitFor(() => expect(result.current.protected).toBe(false));
-  });
-
-  it('does not report protection when the app is not Device Owner', async () => {
-    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue({ ...deviceOwnerCapabilities, deviceOwner: false });
-    const { result } = await renderLogic(useUninstallGuard, childStore());
-    await waitFor(() => expect(result.current.protected).toBe(false));
+    await waitFor(() => expect(result.current.missing).toEqual(['deviceAdmin', 'overlay']));
+    expect(result.current.protected).toBe(false);
   });
 });

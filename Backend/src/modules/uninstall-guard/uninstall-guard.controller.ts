@@ -21,6 +21,13 @@ export class UninstallGuardController {
     return this.guard.verifyParent(user.id, password);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(204)
+  @Post('verify')
+  verify(@CurrentUser() user: AuthUser, @Body() { password }: VerifyPasswordDto) {
+    return this.guard.verifyForChild(user.id, password);
+  }
+
   @Roles(Role.PARENT)
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @Post('children/:childId/authorize-removal')

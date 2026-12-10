@@ -32,6 +32,14 @@ export class UninstallGuardService {
     if (!(await verify(parent.passwordHash, password))) throw new ForbiddenException('Incorrect parent password');
   }
 
+  /** The parent types their password on the child's phone to let Timo be removed from it. */
+  async verifyForChild(childId: string, password: string) {
+    const member = await this.members.findOne({ where: { childId }, relations: { family: true } });
+    const parentId = member?.family?.parentId;
+    if (!parentId) throw new ForbiddenException('Incorrect parent password');
+    await this.verifyParent(parentId, password);
+  }
+
   async authorizeRemoval(parentId: string, childId: string, password: string) {
     await this.verifyParent(parentId, password);
     const member = await this.members.findOne({ where: { childId }, relations: { family: true } });

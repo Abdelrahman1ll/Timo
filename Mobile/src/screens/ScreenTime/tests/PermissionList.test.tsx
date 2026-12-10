@@ -25,6 +25,17 @@ describe('PermissionList', () => {
     expect(onGrant).toHaveBeenCalledWith('overlay');
   });
 
+  it('asks a child for the parent password before allowing or changing anything', async () => {
+    const onGrant = jest.fn();
+    await renderWithApp(<PermissionList platform="android" capabilities={capabilities} child allowManage onGrant={onGrant} />);
+    await fireEvent.press(screen.getByTestId('grant-overlay'));
+    expect(screen.getByTestId('permission-parent-password')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('sheet-close'));
+    await fireEvent.press(screen.getByTestId('manage-usageAccess'));
+    expect(screen.getByTestId('permission-parent-password')).toBeTruthy();
+    expect(onGrant).not.toHaveBeenCalled();
+  });
+
   it('does not present basic Device Administrator as uninstall protection', async () => {
     const onGrant = jest.fn();
     const { rerender } = await renderWithApp(<PermissionList platform="android" capabilities={capabilities} onGrant={onGrant} />);

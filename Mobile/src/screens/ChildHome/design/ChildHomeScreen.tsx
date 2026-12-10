@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Bell } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { GuardBanner } from '../../UninstallGuard/GuardBanner';
 import { splitMinutes } from '../../../shared/domain/dates';
 import { formatDate } from '../../../shared/domain/dates';
 import { dataActions } from '../../../shared/store/data';
@@ -31,6 +32,7 @@ export function ChildHomeScreen() {
       {model.rejected ? (
         <Notice tone="coral" message={model.rejected} actionLabel={t('common:dismiss')} onAction={() => dispatch(dataActions.dismissedRejections())} />
       ) : null}
+      <GuardBanner />
       <TimeLeft model={model} />
       <TodayUsage model={model} />
       <Schedule model={model} />

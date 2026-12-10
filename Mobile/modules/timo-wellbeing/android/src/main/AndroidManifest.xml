@@ -10,6 +10,8 @@
   <!-- Reminders must ring at their minute. Android grants this one to reminder apps without asking. -->
   <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+  <!-- Opens Android's uninstall confirmation once the parent has typed their password. -->
+  <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
   <uses-feature android:name="android.software.device_admin" android:required="false" />
 
   <!-- Live viewing, which the child allows each time. -->
@@ -40,6 +42,16 @@
   </queries>
 
   <application>
+    <!-- Every notification carries Timo's mark in the status bar, and beside the text with its orange dot. -->
+    <meta-data
+      android:name="expo.modules.notifications.default_notification_icon"
+      android:resource="@drawable/ic_timo_notice" />
+    <meta-data
+      android:name="expo.modules.notifications.large_notification_icon"
+      android:resource="@drawable/timo_notification_large" />
+    <meta-data
+      android:name="com.google.firebase.messaging.default_notification_icon"
+      android:resource="@drawable/ic_timo_notice" />
     <activity
       android:name="expo.modules.timowellbeing.ProvisioningActivity"
       android:exported="true"

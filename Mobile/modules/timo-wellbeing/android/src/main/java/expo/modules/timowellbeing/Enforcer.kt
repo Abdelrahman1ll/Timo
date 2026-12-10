@@ -3,6 +3,7 @@ package expo.modules.timowellbeing
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.PowerManager
 import android.telecom.TelecomManager
 
@@ -76,8 +77,17 @@ class Enforcer(private val context: Context) {
       )
     }
     if ((rules == null && !store.guardEnabled) || !power.isInteractive || keyguard.isKeyguardLocked) return overlay.hide()
-    if (rules == null) return overlay.hide()
     val app = usage.foreground
+    if (store.guardEnabled && Guard.isRemovalScreen(app, usage.foregroundClass) &&
+      Guard.adminActive(context) && !Guard.removalAllowed(context)
+    ) {
+      return blockRemoval(moment)
+    }
+    if (rules == null) {
+      // The removal screen was covered and left for the launcher: its message stays until answered.
+      if (app == null || (app in exempt && app != context.packageName)) return
+      return overlay.hide()
+    }
     if (app == null) return
     if (app in exempt) {
       if (app == context.packageName) overlay.hide()
@@ -123,6 +133,32 @@ class Enforcer(private val context: Context) {
   }
 
   fun stop() = overlay.hide()
+
+  /** Covers the way to removing the app, and offers the parent a place to type their password. */
+  private fun blockRemoval(moment: Moment) {
+    val title = store.guardText("blockedTitle")
+    val body = store.guardText("blockedBody")
+    if (!overlay.allowed) {
+      if (store.once("removal", moment.date)) Notices.alert(context, "removal", title, body)
+      return
+    }
+    overlay.show(
+      Block(
+        key = "removal",
+        title = title,
+        body = body,
+        homeLabel = store.guardText("back"),
+        extraLabel = store.guardText("enterPassword"),
+        onExtra = {
+          context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("timo://uninstall-guard"))
+              .setPackage(context.packageName)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+          )
+        },
+      ),
+    )
+  }
 
   private fun block(rules: Rules, key: String, moment: Moment, name: String, bodyKey: String, extra: Rule?) {
     val title = rules.text("blockedTitle", name)

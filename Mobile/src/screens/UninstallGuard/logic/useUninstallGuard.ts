@@ -1,13 +1,48 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
+import { Platform } from 'react-native';
+import { wellbeing, type Capabilities, type PermissionKind } from '../../../../modules/timo-wellbeing';
+import { api } from '../../../shared/api/api';
 import { useCapabilities } from '../../../shared/hooks/useUsage';
 import { useAppSelector } from '../../../shared/store/hooks';
 
+/** Administrator access makes Android refuse to uninstall; the other two let Timo guard that access. */
+const NEEDED = ['deviceAdmin', 'usageAccess', 'overlay'] as const;
+
+export const missingForGuard = (capabilities: Capabilities) =>
+  capabilities.deviceOwner && capabilities.uninstallBlocked ? [] : NEEDED.filter((kind) => !capabilities[kind]);
+
 export function useUninstallGuard() {
   const { status, user } = useAppSelector((s) => s.session);
-  const { capabilities } = useCapabilities();
+  const { capabilities, refresh } = useCapabilities();
+  const [verify, verifying] = api.useVerifyRemovalPasswordMutation();
+  const [password, setPassword] = useState('');
+  const [failure, setFailure] = useState<'wrong' | 'offline' | null>(null);
+  const missing = capabilities ? missingForGuard(capabilities) : null;
   return {
     mode: status !== 'signedIn' ? ('signedOut' as const) : user?.role !== 'CHILD' ? ('notChild' as const) : ('child' as const),
-    protected: capabilities?.deviceOwner === true && capabilities.uninstallBlocked === true,
+    deviceOwner: capabilities?.deviceOwner === true && capabilities.uninstallBlocked === true,
+    protected: missing?.length === 0,
+    missing: missing ?? [],
+    grant: async (kind: PermissionKind) => {
+      await wellbeing.requestPermission(kind);
+      refresh();
+    },
+    password,
+    setPassword,
+    failure,
+    busy: verifying.isLoading,
+    remove: async () => {
+      setFailure(null);
+      try {
+        await verify(password).unwrap();
+      } catch (error) {
+        setFailure((error as { status?: unknown }).status === 403 ? 'wrong' : 'offline');
+        return;
+      }
+      setPassword('');
+      if (Platform.OS === 'android') await wellbeing.removeWithParentApproval();
+    },
     signIn: () => router.replace('/auth'),
     close: () => (router.canGoBack() ? router.back() : router.replace('/')),
   };

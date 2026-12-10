@@ -1,4 +1,10 @@
 export default {
+  voiceTest: 'Test the spoken notification',
+  voiceSample: 'You have an Arabic lesson',
+  voiceOk: 'You should have heard the notification sound, then the voice.',
+  voiceSilent: 'The phone is on silent or vibrate. Turn the ringer on and try again.',
+  voiceMissing: 'This phone has no voice for this language. Install “Speech Services by Google” from the store, then download the voice in the speech settings.',
+  voiceSettings: 'Open speech settings',
   title: 'Settings',
   appearance: 'Appearance',
   theme: { system: 'System', light: 'Light', dark: 'Dark' },
