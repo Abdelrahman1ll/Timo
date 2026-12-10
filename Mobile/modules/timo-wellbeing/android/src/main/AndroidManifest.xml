@@ -65,6 +65,14 @@
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
     </activity>
+    <!-- Takes the place of expo-notifications' own service, which it extends (that one has priority -1). -->
+    <service
+      android:name=".TimoMessagingService"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
     <service
       android:name=".MonitorService"
       android:exported="false"

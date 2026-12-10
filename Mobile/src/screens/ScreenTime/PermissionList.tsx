@@ -15,8 +15,8 @@ const ANDROID: [Listed, string][] = [
   ['exactAlarms', 'exactAlarms'],
   ['batteryUnrestricted', 'battery'],
 ];
-/** Device Administrator is not a security boundary; real uninstall blocking requires Device Owner enrollment. */
-const ANDROID_CHILD = ANDROID;
+/** A child's phone also needs removal protection: Android refuses to uninstall while administrator access is on. */
+const ANDROID_CHILD: [Listed, string][] = [...ANDROID, ['deviceAdmin', 'deviceAdmin']];
 const IOS: [Listed, string][] = [['usageAccess', 'familyControls']];
 
 export function permissionEntries(platform: string, child = false) {

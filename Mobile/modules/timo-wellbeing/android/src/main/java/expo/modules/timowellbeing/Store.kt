@@ -41,6 +41,24 @@ class Store(context: Context) {
     get() = prefs.getString("guardTexts", null)
     set(value) = prefs.edit().putString("guardTexts", value).apply()
 
+  /** Until when the parent's password has lifted the whole-phone lock. */
+  var phoneUnlockedUntil: Long
+    get() = prefs.getLong("phoneUnlockedUntil", 0)
+    set(value) = prefs.edit().putLong("phoneUnlockedUntil", value).apply()
+
+  /** "voice" reads the title aloud; anything else is a sound the notification channel plays. */
+  var notificationSound: String
+    get() = prefs.getString("notificationSound", "voice")!!
+    set(value) = prefs.edit().putString("notificationSound", value).apply()
+
+  /** For each channel the server names, the one carrying the chosen sound. */
+  var notificationChannels: String?
+    get() = prefs.getString("notificationChannels", null)
+    set(value) = prefs.edit().putString("notificationChannels", value).apply()
+
+  fun channelFor(channel: String): String? =
+    notificationChannels?.let { runCatching { JSONObject(it).optString(channel) }.getOrNull() }?.ifEmpty { null }
+
   var suspendedPackages: Set<String>
     get() {
       val array = JSONArray(prefs.getString("wholePhoneSuspendedPackages", "[]"))

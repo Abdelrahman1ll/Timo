@@ -74,7 +74,13 @@ jest.mock('react-native-webrtc', () => {
     connectionState = 'new';
     remoteDescription: unknown = null;
     transceivers = [{ direction: 'sendrecv', receiver: { track: { kind: 'audio' } } }];
-    constructor() {
+    constructor(configuration?: { iceServers?: { urls?: unknown }[] }) {
+      // The real library rewrites `urls` on the objects it is given, which throws on frozen ones.
+      for (const server of configuration?.iceServers ?? []) {
+        const { urls } = server;
+        delete server.urls;
+        server.urls = urls;
+      }
       Peer.last = this;
     }
     addEventListener(type: string, listener: (event: unknown) => void) {

@@ -149,6 +149,7 @@ function nativeStrings(): NativeStrings {
   const keys: (keyof NativeStrings)[] = [
     'blockedTitle', 'limitBody', 'scheduleBody', 'focusBody', 'goHome', 'allowMore',
     'warningTitle', 'warningBody', 'reachedTitle', 'monitorTitle', 'monitorBody', 'wholePhone',
+    'lockTitle', 'lockBody', 'lockUnlock', 'lockCall',
   ];
   // Placeholders such as {name} are filled natively.
   return Object.fromEntries(keys.map((k) => [k, i18n.t(`common:native.${k}`)])) as unknown as NativeStrings;

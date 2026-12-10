@@ -147,7 +147,8 @@ describe('live viewing', () => {
     jest.mocked(global.fetch).mockReset().mockImplementation(async (request) => {
       const url = (request as Request).url;
       if (url.endsWith('/pending')) return reply({ session });
-      if (url.endsWith('/accept')) return reply({ ...session, status: 'ACTIVE', iceServers: [] });
+      // Non-empty, and frozen by RTK Query on arrival, as in the app.
+      if (url.endsWith('/accept')) return reply({ ...session, status: 'ACTIVE', iceServers: [{ urls: 'stun:stun.test:3478' }] });
       return reply({ ...session, status: 'ACTIVE', signals: [] });
     });
 
@@ -176,9 +177,21 @@ describe('live viewing', () => {
     expect(calls()).not.toContain('sessions/s1/accept');
 
     await allowSharing();
-    expect(currentShare().phase).toBe('sharing');
+    expect(currentShare().phase).toBe('establishing_media');
     expect(sharing()).toBe(true);
-    const peer = (webrtc().RTCPeerConnection as unknown as { last: { addTransceiver: jest.Mock; close: jest.Mock } }).last;
+
+    // The server nudges while the phones are still connecting: that must not end the viewing.
+    jest.mocked(global.fetch).mockImplementationOnce(async () => reply({ session: { ...session, status: 'ACTIVE' } }));
+    await checkRequest();
+    expect(calls()).not.toContain('sessions/s1/end');
+    expect(currentShare().phase).toBe('establishing_media');
+
+    const peer = (webrtc().RTCPeerConnection as unknown as {
+      last: { iceConnectionState: string; listeners: Record<string, () => void>; addTransceiver: jest.Mock; close: jest.Mock };
+    }).last;
+    peer.iceConnectionState = 'connected';
+    peer.listeners.iceconnectionstatechange();
+    expect(currentShare().phase).toBe('sharing');
     expect(peer.addTransceiver).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ direction: 'sendonly' }));
     expect(calls()).toContain('sessions/s1/signals');
     await stopSharing();
@@ -192,7 +205,7 @@ describe('live viewing', () => {
     jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue(denied);
     await checkRequest();
     await allowSharing();
-    expect(currentShare()).toMatchObject({ phase: 'idle', problem: 'permission' });
+    expect(currentShare()).toMatchObject({ phase: 'idle', problem: 'cameraPermission' });
     expect(webrtc().mediaDevices.getUserMedia).not.toHaveBeenCalled();
     expect(calls()).toContain('sessions/s1/decline');
   });
@@ -205,7 +218,7 @@ describe('live viewing', () => {
     await allowSharing();
     expect(ask).not.toHaveBeenCalled();
     expect(webrtc().mediaDevices.getUserMedia).toHaveBeenCalled();
-    expect(currentShare().phase).toBe('sharing');
+    expect(currentShare().phase).toBe('establishing_media');
   });
 
   it('shares nothing when iOS refuses the camera', async () => {
@@ -213,7 +226,7 @@ describe('live viewing', () => {
     jest.mocked(webrtc().mediaDevices.getUserMedia).mockRejectedValueOnce(new Error('denied'));
     await checkRequest();
     await allowSharing();
-    expect(currentShare()).toMatchObject({ phase: 'idle', problem: 'permission' });
+    expect(currentShare()).toMatchObject({ phase: 'idle', problem: 'cameraPermission' });
     expect(calls()).toContain('sessions/s1/end');
   });
 

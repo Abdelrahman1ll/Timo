@@ -23,7 +23,8 @@ interface Options {
  */
 export function createLink({ iceServers, send, audioDirection, answerAudio, onState, onIceState, onDiagnostics, onTrack, onError }: Options) {
   const { RTCPeerConnection, RTCIceCandidate, RTCSessionDescription } = webrtc();
-  const peer = new RTCPeerConnection({ iceServers });
+  // Copies: the library rewrites these objects, and the ones from the API are frozen.
+  const peer = new RTCPeerConnection({ iceServers: iceServers.map((server) => ({ ...server })) });
   // The library types its events through a shim TypeScript cannot follow.
   const events = peer as unknown as { addEventListener(type: string, listener: (event: any) => void): void };
   let outgoing: Promise<unknown> = Promise.resolve();

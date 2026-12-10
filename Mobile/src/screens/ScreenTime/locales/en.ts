@@ -40,6 +40,8 @@ export default {
   exactAlarmsHint: 'Lets reminders fire at the exact minute.',
   battery: 'Unrestricted battery use',
   batteryHint: 'Stops the system from pausing monitoring.',
+  deviceAdmin: 'Removal protection',
+  deviceAdminHint: 'Removing Timo will ask for the parent’s password.',
   deviceOwnerProtected: 'Protected by Android Device Owner: Android is blocking Timo from being uninstalled, and app-control, safe-boot, debugging and factory-reset restrictions are active.',
   deviceOwnerRequired: 'Not protected from removal. Strong Android uninstall and service protection requires fully managed Device Owner enrollment before normal setup, usually through an organization or MDM. This also restricts app management, safe boot, debugging and factory reset. A normal app password or administrator prompt cannot provide this protection.',
   familyControls: 'Screen Time access',

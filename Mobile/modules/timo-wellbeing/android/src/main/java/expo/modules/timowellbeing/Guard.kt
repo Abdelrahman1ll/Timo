@@ -138,6 +138,10 @@ object Guard {
     return system && (className.contains("DeviceAdmin") || className.contains("Uninstall"))
   }
 
+  /** The system's "uninstall this app?" dialog. */
+  fun isUninstallScreen(packageName: String?, className: String?): Boolean =
+    isRemovalScreen(packageName, className) && className?.contains("Uninstall") == true
+
   /** The screens that switch off what the removal guard needs: usage access and drawing over other apps. */
   fun isPermissionScreen(packageName: String?, className: String?): Boolean {
     if (packageName == null || className == null) return false

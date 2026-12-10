@@ -16,4 +16,8 @@ android {
 
 dependencies {
   api "androidx.core:core:1.17.0"
+  // Extended so a pushed alert can be read aloud while the app is closed.
+  // Autolinking provides it prebuilt, or as a project when building from source.
+  implementation(findProject(':expo-notifications') ?: 'host.exp.exponent:expo.modules.notifications:+')
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
 }

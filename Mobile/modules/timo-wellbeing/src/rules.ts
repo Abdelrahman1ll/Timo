@@ -14,6 +14,11 @@ export interface NativeStrings {
   monitorTitle: string;
   monitorBody: string;
   wholePhone: string;
+  /** The screen that covers the whole phone once its time is used up. */
+  lockTitle: string;
+  lockBody: string;
+  lockUnlock: string;
+  lockCall: string;
 }
 
 export interface NativeRules {

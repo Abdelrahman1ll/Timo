@@ -17,6 +17,13 @@ appId: com.timo.app
     id: "theme-light"
 - scrollUntilVisible:
     element:
+      id: "sound-save"
+- tapOn:
+    id: "sound-chime"
+- tapOn:
+    id: "sound-save"
+- scrollUntilVisible:
+    element:
       id: "focusMinutes-up"
 - tapOn:
     id: "focusMinutes-up"

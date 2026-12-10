@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { wellbeing } from '../../../modules/timo-wellbeing';
 import type { Settings } from '../api/types';
 import i18n from '../i18n';
+import { localStore } from '../services/secureStorage';
 import type { Channel, PlannedNotification } from './planner';
 
 const PLANNED = 'plan:';
@@ -36,23 +37,54 @@ export async function speak(text: string) {
   }
 }
 
+/** `voice` reads the title aloud instead of ringing; the rest are sounds. The tones ship with the Android app only. */
+export type NotificationSound = 'voice' | 'default' | 'chime' | 'bell' | 'marimba';
+export const soundChoices = (platform: string): NotificationSound[] =>
+  platform === 'android' ? ['voice', 'default', 'chime', 'bell', 'marimba'] : ['voice', 'default'];
+
+const SOUND_KEY = 'notificationSound';
+
+/** Chosen per phone, so it is kept here rather than synced with the account. */
+export const notificationSound = async () => (await localStore.read<NotificationSound>(SOUND_KEY)) ?? 'voice';
+
+export async function saveNotificationSound(choice: NotificationSound) {
+  await localStore.write(SOUND_KEY, choice);
+  await ensureChannels(LOUD);
+}
+
+/** Reads a server message, if the voice is what was chosen. "Time is up" is said even on a silenced phone. */
+export async function readAloud(text: string, type?: unknown, key?: string) {
+  if ((await notificationSound()) !== 'voice') return;
+  if (key && wellbeing.canSpeak) return wellbeing.announce(key, text, type === 'PHONE_LIMIT_REACHED');
+  return speak(text);
+}
+
 type Sound = Pick<Settings, 'soundEnabled' | 'vibrationEnabled'>;
 
 /** Android channels are immutable once created, so each sound/vibration choice gets its own. */
-const channelId = (channel: Channel, sound: Sound) =>
-  `${channel}-s${Number(sound.soundEnabled)}v${Number(sound.vibrationEnabled)}`;
+const channelId = (channel: Channel, sound: Sound, choice: NotificationSound) => {
+  const base = `${channel}-s${Number(sound.soundEnabled)}v${Number(sound.vibrationEnabled)}`;
+  return !sound.soundEnabled || choice === 'default' ? base : `${base}-${choice}`;
+};
+
+/** The voice takes the place of a reminder's sound; an alarm still rings before it is read. */
+const channelSound = (channel: Channel, choice: NotificationSound) => {
+  if (choice === 'default') return 'default';
+  if (choice === 'voice') return channel === 'alarms' ? 'default' : null;
+  return `timo_${choice}.wav`;
+};
 
 /** What a parent's alarm uses, matching the channel the server names. */
 const LOUD: Sound = { soundEnabled: true, vibrationEnabled: true };
 
-async function createChannel(channel: Channel, sound: Sound) {
+async function createChannel(channel: Channel, sound: Sound, choice: NotificationSound) {
   const alarm = channel === 'alarms';
-  await Notifications.setNotificationChannelAsync(channelId(channel, sound), {
+  await Notifications.setNotificationChannelAsync(channelId(channel, sound, choice), {
     name: i18n.t(`common:channel.${channel}`),
     importance: alarm ? AndroidImportance.MAX : AndroidImportance.HIGH,
     // Android persists a channel's sound. Set it explicitly so this never
     // degrades to a banner-only alert on devices with a quiet default channel.
-    sound: sound.soundEnabled ? 'default' : null,
+    sound: sound.soundEnabled ? channelSound(channel, choice) : null,
     enableVibrate: sound.vibrationEnabled,
     vibrationPattern: sound.vibrationEnabled ? (alarm ? [0, 500, 300, 500, 300, 500] : [0, 250, 150, 250]) : null,
   });
@@ -60,9 +92,15 @@ async function createChannel(channel: Channel, sound: Sound) {
 
 export async function ensureChannels(sound: Sound) {
   if (Platform.OS === 'android') {
-    for (const channel of ['reminders', 'alarms'] as const) await createChannel(channel, sound);
-    // Pushed by the server for parents and children, whatever the user's own choice is.
-    for (const channel of ['reminders', 'alarms'] as const) await createChannel(channel, LOUD);
+    const choice = await notificationSound();
+    for (const channel of ['reminders', 'alarms'] as const) await createChannel(channel, sound, choice);
+    // Pushed by the server for parents and children, whatever the user's own switches say.
+    for (const channel of ['reminders', 'alarms'] as const) await createChannel(channel, LOUD, choice);
+    // The server names the default channels; a push is moved to the ones with the chosen sound.
+    await wellbeing.setNotificationSound(choice, {
+      [channelId('reminders', LOUD, 'default')]: channelId('reminders', LOUD, choice),
+      [channelId('alarms', LOUD, 'default')]: channelId('alarms', LOUD, choice),
+    });
   }
   await Notifications.setNotificationCategoryAsync(CATEGORY, [
     { identifier: ACTION_SNOOZE, buttonTitle: i18n.t('common:snooze'), options: { opensAppToForeground: true } },
@@ -76,7 +114,8 @@ export async function notificationsAllowed(request = false): Promise<boolean> {
   return status.granted;
 }
 
-const fingerprint = (n: PlannedNotification, channel: string) => `${n.fireAt}|${n.title}|${n.body}|${n.speech}|${channel}`;
+const fingerprint = (n: PlannedNotification, channel: string, choice: NotificationSound) =>
+  `${n.fireAt}|${n.title}|${n.body}|${channel}|${choice}`;
 
 const spoken = (key: string, at: number, text: string, alarm: boolean) => ({ key, at, text, language: i18n.language, alarm });
 
@@ -89,6 +128,8 @@ const speechData = (text: string) => (wellbeing.canSpeak ? {} : { speechText: te
  */
 export async function applyPlan(plan: PlannedNotification[], sound: Sound) {
   await ensureChannels(sound);
+  const choice = await notificationSound();
+  const voice = choice === 'voice';
   const allowed = await notificationsAllowed();
   const pending = await Notifications.getAllScheduledNotificationsAsync();
   const existing = new Map(
@@ -103,8 +144,8 @@ export async function applyPlan(plan: PlannedNotification[], sound: Sound) {
   }
   for (const [identifier, item] of wanted) {
     const used = item.urgent ? LOUD : sound;
-    const channel = channelId(item.channel, used);
-    const mark = fingerprint(item, channel);
+    const channel = channelId(item.channel, used, choice);
+    const mark = fingerprint(item, channel, choice);
     if (existing.get(identifier) === mark) continue;
     await Notifications.scheduleNotificationAsync({
       identifier,
@@ -120,7 +161,7 @@ export async function applyPlan(plan: PlannedNotification[], sound: Sound) {
           type: item.type,
           sourceId: item.sourceId,
           reminderId: item.reminderId ?? '',
-          ...(used.soundEnabled ? speechData(item.speech) : {}),
+          ...(voice && used.soundEnabled ? speechData(item.title) : {}),
         },
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.fireAt, channelId: channel },
@@ -129,8 +170,8 @@ export async function applyPlan(plan: PlannedNotification[], sound: Sound) {
   await wellbeing.setSpeechSchedule(
     'plan',
     [...wanted.values()]
-      .filter((item) => item.urgent || sound.soundEnabled)
-      .map((item) => spoken(item.key, item.fireAt, item.speech, item.channel === 'alarms')),
+      .filter((item) => voice && (item.urgent || sound.soundEnabled))
+      .map((item) => spoken(item.key, item.fireAt, item.title, item.channel === 'alarms')),
   );
 }
 
@@ -140,31 +181,34 @@ export async function presentNow(
   content: { title: string; body: string; data: Record<string, string> },
   channel: Channel,
 ) {
-  if (Platform.OS === 'android') await createChannel(channel, LOUD);
+  const choice = await notificationSound();
+  if (Platform.OS === 'android') await createChannel(channel, LOUD, choice);
   await Notifications.scheduleNotificationAsync({
     identifier,
     content: { ...content, sound: 'default' },
-    trigger: Platform.OS === 'android' ? { channelId: channelId(channel, LOUD) } : null,
+    trigger: Platform.OS === 'android' ? { channelId: channelId(channel, LOUD, choice) } : null,
   });
 }
 
 export async function scheduleFocusEnd(endsAt: number, title: string, body: string, sound: Sound) {
   await ensureChannels(sound);
+  const choice = await notificationSound();
+  const voice = choice === 'voice' && sound.soundEnabled;
   await Notifications.scheduleNotificationAsync({
     identifier: FOCUS,
     content: {
       title,
       body,
       sound: sound.soundEnabled ? 'default' : false,
-      data: { type: 'FOCUS', ...(sound.soundEnabled ? speechData(title) : {}) },
+      data: { type: 'FOCUS', ...(voice ? speechData(title) : {}) },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: endsAt,
-      channelId: channelId('alarms', sound),
+      channelId: channelId('alarms', sound, choice),
     },
   });
-  await wellbeing.setSpeechSchedule('focus', sound.soundEnabled ? [spoken(FOCUS, endsAt, title, true)] : []);
+  await wellbeing.setSpeechSchedule('focus', voice ? [spoken(FOCUS, endsAt, title, true)] : []);
 }
 
 export async function cancelFocusEnd() {

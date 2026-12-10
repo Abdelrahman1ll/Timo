@@ -92,6 +92,7 @@ function Root() {
             {/* Reachable signed out too: a parent who forgot the password types it on the child's phone. */}
             <Stack.Screen name="forgot-password" />
             <Stack.Screen name="uninstall-guard" />
+            <Stack.Screen name="phone-lock" />
             <Stack.Protected guard={!signedIn}>
               <Stack.Screen name="onboarding" />
               <Stack.Screen name="auth" />

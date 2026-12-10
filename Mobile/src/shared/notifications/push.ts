@@ -9,7 +9,7 @@ import { applyLocally, runSync } from '../services/sync';
 import { dataActions, selectView } from '../store/data';
 import { restoreStore, store } from '../store/store';
 import { confirmRing } from './alarms';
-import { ACTION_DONE, ACTION_SNOOZE, speak } from './scheduler';
+import { ACTION_DONE, ACTION_SNOOZE, readAloud } from './scheduler';
 import { newId } from '../services/device';
 import { flushOutbox } from '../offline/flush';
 import type { Op } from '../offline/ops';
@@ -75,7 +75,7 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(PUSH_TASK, async (
   }
   // A closed app has no one else to read a server message aloud.
   if (typeof incoming.speechText === 'string' && AppState.currentState !== 'active') {
-    await speak(incoming.speechText);
+    await readAloud(incoming.speechText, incoming.type, typeof incoming.key === 'string' ? incoming.key : undefined);
   }
   await runSync();
   // No screen is mounted to react to the new data, so alarms and rules are applied here.
@@ -158,7 +158,7 @@ export function listenForNotifications() {
       if (store.getState().session.user?.role === 'CHILD') void showRemovalPrompt(data.token);
       return;
     }
-    if (data?.speechText) void speak(data.speechText);
+    if (data?.speechText) void readAloud(data.speechText, data.type, notification.request.identifier);
     if (data?.type === 'LIVE') return liveNudge();
     // News about a child, shown to their parent: refresh what the family pages hold.
     if (data?.type === 'FAMILY' || data?.type === 'FAMILY_TASK' || /^(DEVICE_|PHONE_LIMIT)/.test(data?.type ?? '')) {

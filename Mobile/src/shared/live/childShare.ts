@@ -36,8 +36,11 @@ export const useChildShare = () =>
     return () => void subscribers.delete(fn);
   }, currentShare);
 
-/** Whether this phone is sharing, or about to: the app then stays connected in the background. */
-export const sharing = () => share.phase === 'starting' || share.phase === 'sharing';
+/**
+ * Whether this phone is sharing, or on the way there: from the child's Allow until it stops,
+ * including while connecting or reconnecting. The app then stays connected in the background.
+ */
+export const sharing = () => share.phase !== 'idle' && share.phase !== 'requested';
 
 // Everything that exists only while sharing. `run` tells a late step that it was cancelled.
 let run = 0;

@@ -1,0 +1,46 @@
+appId: com.timo.app
+---
+# The screen the phone lock opens. A child nobody supervises has no parent password that works.
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- tapOn:
+    id: "onboarding-skip"
+- tapOn:
+    id: "auth-mode-signUp"
+- tapOn:
+    id: "auth-role-CHILD"
+- evalScript: ${output.email = "child" + Date.now() + "@example.com"}
+- tapOn:
+    id: "auth-name"
+- inputText: "Omar"
+- hideKeyboard
+- tapOn:
+    id: "auth-email"
+- inputText: "${output.email}"
+- hideKeyboard
+- tapOn:
+    id: "auth-password"
+- inputText: "e2e-password-123"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "auth-submit"
+- tapOn:
+    id: "auth-submit"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 20000
+- openLink: "timo://phone-lock"
+- assertVisible:
+    id: "phone-lock-screen"
+- tapOn:
+    id: "phone-lock-password"
+- inputText: "not-the-password"
+- hideKeyboard
+- tapOn:
+    id: "phone-lock-half-hour"
+- assertNotVisible:
+    id: "phone-lock-opened"

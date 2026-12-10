@@ -98,6 +98,10 @@ interface TimoWellbeingNative {
   heartbeatDevice?(): Promise<string>;
   speak?(text: string, language: string): Promise<SpeechResult>;
   openVoiceSettings?(): Promise<void>;
+  announce?(key: string, text: string, urgent: boolean): Promise<void>;
+  setNotificationSound?(sound: string, channels: string): Promise<void>;
+  playSound?(id: string): Promise<SpeechResult>;
+  unlockPhone?(minutes: number): Promise<void>;
   setGuard?(enabled: boolean, texts: string): Promise<void>;
   requestAuthorizedRemoval?(): Promise<void>;
   removeWithParentApproval?(): Promise<void>;
@@ -164,6 +168,15 @@ export const wellbeing = {
   canSpeak: native?.speak !== undefined,
   speak: (text: string, language: string) => native?.speak?.(text, language) ?? Promise.resolve<SpeechResult>('spoken'),
   openVoiceSettings: () => native?.openVoiceSettings?.() ?? Promise.resolve(),
+  /** Android: says a title through the speaker; an urgent one even on silent. Each key is said once. */
+  announce: (key: string, text: string, urgent: boolean) => native?.announce?.(key, text, urgent) ?? Promise.resolve(),
+  /** Android: tells pushed notifications which sound was chosen, and which channel carries it. */
+  setNotificationSound: (sound: string, channels: Record<string, string>) =>
+    native?.setNotificationSound?.(sound, JSON.stringify(channels)) ?? Promise.resolve(),
+  /** Android: plays one of the offered notification sounds. */
+  playSound: (id: string) => native?.playSound?.(id) ?? Promise.resolve<SpeechResult>('spoken'),
+  /** Android: lifts the whole-phone lock for a while. Call only once the parent's password was accepted. */
+  unlockPhone: (minutes: number) => native?.unlockPhone?.(minutes) ?? Promise.resolve(),
   /** Replaces everything one group was going to read. */
   setSpeechSchedule: (group: 'plan' | 'focus', items: SpokenItem[]) =>
     native?.setSpeechSchedule?.(group, JSON.stringify(items)) ?? Promise.resolve(),

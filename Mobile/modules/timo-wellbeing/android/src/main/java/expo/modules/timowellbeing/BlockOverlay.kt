@@ -14,7 +14,16 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
-data class Block(val key: String, val title: String, val body: String, val homeLabel: String, val extraLabel: String?, val onExtra: () -> Unit)
+data class Block(
+  val key: String,
+  val title: String,
+  val body: String,
+  val homeLabel: String,
+  val extraLabel: String?,
+  val onExtra: () -> Unit,
+  /** What the main button does instead of going to the home screen. */
+  val onHome: (() -> Unit)? = null,
+)
 
 /** A full-screen window drawn over a blocked app. Needs "Display over other apps". */
 class BlockOverlay(private val context: Context) {
@@ -23,7 +32,7 @@ class BlockOverlay(private val context: Context) {
   private var shownKey: String? = null
 
   val allowed: Boolean get() = Settings.canDrawOverlays(context)
-  val isShowing: Boolean get() = view != null
+  fun isShowing(key: String) = shownKey == key
 
   fun show(block: Block) {
     if (shownKey == block.key) return
@@ -87,7 +96,11 @@ class BlockOverlay(private val context: Context) {
     }
     root.addView(text(block.title, 26f, 12))
     root.addView(text(block.body, 16f, 24))
-    root.addView(button(block.homeLabel, true) { goHome() })
+    root.addView(button(block.homeLabel, true) {
+      val action = block.onHome ?: return@button goHome()
+      action()
+      hide()
+    })
     block.extraLabel?.let { label ->
       root.addView(button(label, false) {
         block.onExtra()
@@ -97,7 +110,7 @@ class BlockOverlay(private val context: Context) {
     return root
   }
 
-  private fun sendHome() {
+  fun sendHome() {
     context.startActivity(
       Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )

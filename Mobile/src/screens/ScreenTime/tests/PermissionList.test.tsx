@@ -36,12 +36,12 @@ describe('PermissionList', () => {
     expect(onGrant).not.toHaveBeenCalled();
   });
 
-  it('does not present basic Device Administrator as uninstall protection', async () => {
+  it('asks for removal protection on a child’s phone only', async () => {
     const onGrant = jest.fn();
     const { rerender } = await renderWithApp(<PermissionList platform="android" capabilities={capabilities} onGrant={onGrant} />);
     expect(screen.queryByTestId('grant-deviceAdmin')).toBeNull();
     await rerender(<PermissionList platform="android" capabilities={capabilities} child onGrant={onGrant} />);
-    expect(screen.queryByTestId('grant-deviceAdmin')).toBeNull();
+    expect(screen.getByTestId('grant-deviceAdmin')).toBeTruthy();
     expect(screen.queryByTestId('uninstall-protection-status')).toBeNull();
     expect(onGrant).not.toHaveBeenCalled();
   });

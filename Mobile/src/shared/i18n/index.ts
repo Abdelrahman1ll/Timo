@@ -43,6 +43,8 @@ import notificationsAr from '../../screens/Notifications/locales/ar';
 import notificationsEn from '../../screens/Notifications/locales/en';
 import onboardingAr from '../../screens/Onboarding/locales/ar';
 import onboardingEn from '../../screens/Onboarding/locales/en';
+import phoneLockAr from '../../screens/PhoneLock/locales/ar';
+import phoneLockEn from '../../screens/PhoneLock/locales/en';
 import profileAr from '../../screens/Profile/locales/ar';
 import profileEn from '../../screens/Profile/locales/en';
 import routineAr from '../../screens/Routine/locales/ar';
@@ -64,12 +66,12 @@ export type Language = 'en' | 'ar';
 
 export const resources = {
   en: {
-    common: en, admin: adminEn, aiConnect: aiConnectEn, liveShare: liveShareEn, liveView: liveViewEn, childControl: childControlEn, childHome: childHomeEn, childTasks: childTasksEn, childReport: childReportEn, dashboard: dashboardEn, connect: connectEn, family: familyEn, apps: appsEn, auth: authEn, calendar: calendarEn, focus: focusEn, forgotPassword: forgotPasswordEn, uninstallGuard: uninstallGuardEn, habits: habitsEn, home: homeEn,
+    common: en, admin: adminEn, aiConnect: aiConnectEn, liveShare: liveShareEn, liveView: liveViewEn, childControl: childControlEn, childHome: childHomeEn, childTasks: childTasksEn, childReport: childReportEn, dashboard: dashboardEn, connect: connectEn, family: familyEn, apps: appsEn, auth: authEn, calendar: calendarEn, focus: focusEn, forgotPassword: forgotPasswordEn, uninstallGuard: uninstallGuardEn, phoneLock: phoneLockEn, habits: habitsEn, home: homeEn,
     notifications: notificationsEn, onboarding: onboardingEn, profile: profileEn, routine: routineEn,
     screenTime: screenTimeEn, settings: settingsEn, statistics: statisticsEn, tasks: tasksEn,
   },
   ar: {
-    common: ar, admin: adminAr, aiConnect: aiConnectAr, liveShare: liveShareAr, liveView: liveViewAr, childControl: childControlAr, childHome: childHomeAr, childTasks: childTasksAr, childReport: childReportAr, dashboard: dashboardAr, connect: connectAr, family: familyAr, apps: appsAr, auth: authAr, calendar: calendarAr, focus: focusAr, forgotPassword: forgotPasswordAr, uninstallGuard: uninstallGuardAr, habits: habitsAr, home: homeAr,
+    common: ar, admin: adminAr, aiConnect: aiConnectAr, liveShare: liveShareAr, liveView: liveViewAr, childControl: childControlAr, childHome: childHomeAr, childTasks: childTasksAr, childReport: childReportAr, dashboard: dashboardAr, connect: connectAr, family: familyAr, apps: appsAr, auth: authAr, calendar: calendarAr, focus: focusAr, forgotPassword: forgotPasswordAr, uninstallGuard: uninstallGuardAr, phoneLock: phoneLockAr, habits: habitsAr, home: homeAr,
     notifications: notificationsAr, onboarding: onboardingAr, profile: profileAr, routine: routineAr,
     screenTime: screenTimeAr, settings: settingsAr, statistics: statisticsAr, tasks: tasksAr,
   },

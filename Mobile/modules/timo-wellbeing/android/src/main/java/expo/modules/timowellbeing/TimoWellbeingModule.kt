@@ -136,6 +136,26 @@ class TimoWellbeingModule : Module() {
       Speaker.say(context, text, language, alarm = false, delayMs = 1200) { result -> promise.resolve(result) }
     }
 
+    AsyncFunction("announce") { key: String, text: String, urgent: Boolean ->
+      Announcer.say(context, key, text, urgent)
+    }
+
+    AsyncFunction("setNotificationSound") { sound: String, channels: String ->
+      Store(context).let { store ->
+        store.notificationSound = sound
+        store.notificationChannels = channels
+      }
+    }
+
+    AsyncFunction("playSound") { id: String ->
+      Sounds.play(context, id)
+    }
+
+    // The server has accepted the parent's password: lifts the whole-phone lock for a while.
+    AsyncFunction("unlockPhone") { minutes: Int ->
+      Store(context).phoneUnlockedUntil = System.currentTimeMillis() + minutes * 60_000L
+    }
+
     // Where a missing voice is downloaded or another speech engine chosen.
     AsyncFunction("openVoiceSettings") {
       val intent = android.content.Intent("com.android.settings.TTS_SETTINGS")
