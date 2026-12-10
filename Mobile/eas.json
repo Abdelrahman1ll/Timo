@@ -15,6 +15,9 @@
     },
     "preview": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://diligent-seashell-okapi-85.hostingersite.com/api/v1"
+      },
       "android": {
         "buildType": "apk"
       }
