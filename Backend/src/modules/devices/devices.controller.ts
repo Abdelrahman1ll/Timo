@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CurrentUser, type AuthUser } from '../../common/auth';
+import { CurrentUser, Public, type AuthUser } from '../../common/auth';
 import { DeviceInfoDto } from './dto/device-info.dto';
+import { HeartbeatDto } from './dto/heartbeat.dto';
 import { UpdateDeviceDto } from './dto/update-device.dto';
 import { DevicesService } from './devices.service';
 
@@ -19,6 +20,19 @@ export class DevicesController {
   @Post()
   register(@CurrentUser() user: AuthUser, @Body() dto: DeviceInfoDto) {
     return this.devices.register(user.id, dto);
+  }
+
+  /** The phone's background service says it is online. Its own token stands in for a sign-in. */
+  @Public()
+  @Post('heartbeat')
+  @HttpCode(204)
+  heartbeat(@Body() dto: HeartbeatDto) {
+    return this.devices.heartbeat(dto.deviceId, dto.token);
+  }
+
+  @Post(':id/heartbeat-token')
+  heartbeatToken(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.devices.heartbeatToken(user.id, id);
   }
 
   @Patch(':id')

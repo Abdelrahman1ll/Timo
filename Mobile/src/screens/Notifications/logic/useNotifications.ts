@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Linking } from 'react-native';
 import { api } from '../../../shared/api/api';
 import { useNow } from '../../../shared/hooks/useNow';
-import { planNotifications } from '../../../shared/notifications/planner';
+import { planNotifications, planTexts } from '../../../shared/notifications/planner';
 import { notificationsAllowed } from '../../../shared/notifications/scheduler';
 import { useAppSelector, useView } from '../../../shared/store/hooks';
 
@@ -33,7 +33,7 @@ export function useNotifications() {
     upcoming: planNotifications(
       view,
       snoozes,
-      { task: t('common:reminder.task'), taskNow: t('common:reminder.now'), routine: t('common:reminder.routine'), habit: t('common:reminder.habit') },
+      planTexts(t),
       now,
     ).slice(0, 10),
     items: inbox.data?.items ?? [],

@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { formatDate, splitMinutes, toLocalDate, toLocalTime } from '../../../shared/domain/dates';
+import { allowanceFor } from '../../../shared/domain/limits';
 import { AppText, Button, Input, Segmented } from '../../../shared/ui/controls';
 import { Notice, Sheet } from '../../../shared/ui/feedback';
 import { Card, Screen, Section } from '../../../shared/ui/layout';
+import { PhoneTimeCard } from '../../Dashboard/PhoneTimeCard';
 import { AppRow } from '../AppRow';
 import { useChildControl } from '../logic/useChildControl';
 import { RuleEditor } from '../RuleEditor';
@@ -39,6 +41,11 @@ export function ChildControlScreen() {
           </Card>
           <Card>
             <AppText variant="heading">{t('phone')}</AppText>
+            <PhoneTimeCard
+              testID="phone-time"
+              usedSec={data.totalSec}
+              limitMinutes={data.phoneRule ? (data.phoneRule.blocked ? 0 : allowanceFor(data.phoneRule, model.today)) : null}
+            />
             <AppText tone="muted">{t('phoneHint')}</AppText>
             <Button testID="phone-rule" kind="secondary" label={t('edit')} onPress={() => model.open({ appIdentifier: '*', name: t('phone'), rule: data.phoneRule })} />
           </Card>

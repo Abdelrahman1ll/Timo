@@ -110,6 +110,22 @@ class TimoWellbeingModule : Module() {
       }
     }
 
+    AsyncFunction("setHeartbeat") { url: String, deviceId: String, token: String ->
+      Heartbeat.configure(context, url, deviceId, token)
+    }
+
+    AsyncFunction("heartbeatDevice") {
+      Store(context).heartbeat?.let { org.json.JSONObject(it).optString("deviceId") }.orEmpty()
+    }
+
+    AsyncFunction("setSpeechSchedule") { group: String, json: String ->
+      SpeechSchedule.set(context, group, json)
+    }
+
+    AsyncFunction("speak") { text: String, language: String, promise: Promise ->
+      Speaker.say(context, text, language, alarm = false, delayMs = 1200) { promise.resolve() }
+    }
+
     AsyncFunction("drainExceptions") {
       Store(context).drain()
     }

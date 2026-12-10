@@ -45,7 +45,9 @@ class UsageReader(context: Context) {
         RESUMED -> {
           val name = event.packageName
           currentClass = event.className
-          if (current == name) {
+          // Moving between screens of one app pauses it for an instant. Coming back
+          // later is a new visit: the time away was not spent in the app.
+          if (current == name && time - (pausedAt ?: time) < SCREEN_CHANGE_MS) {
             pausedAt = null
           } else {
             close(pausedAt ?: time)
@@ -68,6 +70,7 @@ class UsageReader(context: Context) {
   private companion object {
     const val LOOK_BACK_MS = 3 * 60 * 60 * 1000L
     const val SAME_VISIT_MS = 1000L
+    const val SCREEN_CHANGE_MS = 3000L
     const val RESUMED = 1
     const val PAUSED = 2
     const val SCREEN_OFF = 16

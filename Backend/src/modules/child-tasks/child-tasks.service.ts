@@ -6,7 +6,7 @@ import { SettingsService } from '../settings/settings.service';
 import { TasksService } from '../tasks/tasks.service';
 import type { CreateChildTaskDto, UpdateChildTaskDto } from './dto/child-task.dto';
 import { summarize, taskStatus } from './helpers/progress';
-import { TtsService } from '../notifications/helpers/tts.service';
+import { taskChangeMessage, type TaskChange } from './helpers/task-message';
 
 /** How far back finished tasks still count towards the child's progress. */
 const HISTORY_DAYS = 30;
@@ -20,7 +20,6 @@ export class ChildTasksService {
     private readonly tasks: TasksService,
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
-    private readonly tts: TtsService,
   ) {}
 
   /** The parent's dashboard for one child's assigned tasks. */
@@ -57,29 +56,35 @@ export class ChildTasksService {
   async create(parent: AuthUser, childId: string, dto: CreateChildTaskDto) {
     const { member, child } = await this.acting(parent, childId);
     const task = await this.tasks.create(child, dto, member.id);
-    await this.announce(childId, task);
+    await this.announce(childId, task, 'added');
     return task;
   }
 
   async update(parent: AuthUser, childId: string, taskId: string, dto: UpdateChildTaskDto) {
     const { member, child } = await this.acting(parent, childId);
-    return this.tasks.update(child, taskId, dto, member.id);
+    const task = await this.tasks.update(child, taskId, dto, member.id);
+    await this.announce(childId, task, 'changed');
+    return task;
   }
 
   async remove(parent: AuthUser, childId: string, taskId: string) {
     const { member, child } = await this.acting(parent, childId);
+    const task = await this.tasks.get(childId, taskId);
     await this.tasks.remove(child, taskId, member.id);
+    await this.announce(childId, task, 'removed');
   }
 
-  /** A visible message; the task itself reaches the phone through sync. */
-  private async announce(childId: string, task: { id: string; title: string }) {
+  /** A visible, spoken message; the change itself reaches the phone through sync. */
+  private async announce(childId: string, task: { id: string; title: string }, change: TaskChange) {
     try {
       const { language } = await this.settings.get(childId);
-      const speech = await this.tts.speechReference(task.title, language === 'ar' ? 'ar' : 'en');
+      const { title, spoken } = taskChangeMessage(change, language, task.title);
+      const key = `parent-task:${task.id}:${Date.now()}`;
       await this.notifications.pushToUser(childId, {
-        title: language === 'ar' ? 'مهمة جديدة من ولي أمرك' : 'New task from your parent',
+        title,
         body: task.title,
-        data: { type: 'SYNC', speechText: task.title, speechUrl: speech?.url ?? '' },
+        data: { type: 'SYNC', key, speechText: spoken },
+        reminder: { tag: key, channelId: 'reminders-s1v1', categoryId: 'timo.family', sound: true },
       });
     } catch (error) {
       this.logger.warn(`Announcing task ${task.id} failed: ${(error as Error).message}`);

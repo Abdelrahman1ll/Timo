@@ -1,6 +1,8 @@
 import * as Notifications from 'expo-notifications';
+import * as Speech from 'expo-speech';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
+import { wellbeing } from '../../../modules/timo-wellbeing';
 import type { Settings } from '../api/types';
 import i18n from '../i18n';
 import type { Channel, PlannedNotification } from './planner';
@@ -18,6 +20,21 @@ Notifications.setNotificationHandler({
     return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
   },
 });
+
+let lastSpoken = { text: '', at: 0 };
+
+/** Reads a message aloud in the app's language, with the phone's own voice. */
+export async function speak(text: string) {
+  // The same news can arrive by push and over the open connection; it is read once.
+  if (text === lastSpoken.text && Date.now() - lastSpoken.at < 15_000) return;
+  lastSpoken = { text, at: Date.now() };
+  try {
+    if (wellbeing.canSpeak) await wellbeing.speak(text, i18n.language);
+    else Speech.speak(text, { language: i18n.language === 'ar' ? 'ar' : 'en-US' });
+  } catch (error) {
+    console.warn('Reading aloud failed:', (error as Error).message);
+  }
+}
 
 type Sound = Pick<Settings, 'soundEnabled' | 'vibrationEnabled'>;
 
@@ -59,7 +76,12 @@ export async function notificationsAllowed(request = false): Promise<boolean> {
   return status.granted;
 }
 
-const fingerprint = (n: PlannedNotification, channel: string) => `${n.fireAt}|${n.title}|${n.body}|${channel}`;
+const fingerprint = (n: PlannedNotification, channel: string) => `${n.fireAt}|${n.title}|${n.body}|${n.speech}|${channel}`;
+
+const spoken = (key: string, at: number, text: string, alarm: boolean) => ({ key, at, text, language: i18n.language, alarm });
+
+/** A phone that cannot speak while closed reads the text when the open app receives the notification. */
+const speechData = (text: string) => (wellbeing.canSpeak ? {} : { speechText: text });
 
 /**
  * Makes the pending notifications match the plan: obsolete ones are cancelled,
@@ -98,11 +120,18 @@ export async function applyPlan(plan: PlannedNotification[], sound: Sound) {
           type: item.type,
           sourceId: item.sourceId,
           reminderId: item.reminderId ?? '',
+          ...(used.soundEnabled ? speechData(item.speech) : {}),
         },
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.fireAt, channelId: channel },
     });
   }
+  await wellbeing.setSpeechSchedule(
+    'plan',
+    [...wanted.values()]
+      .filter((item) => item.urgent || sound.soundEnabled)
+      .map((item) => spoken(item.key, item.fireAt, item.speech, item.channel === 'alarms')),
+  );
 }
 
 /** Shows a message from the server at once, under the identifier a push of it would use. */
@@ -123,14 +152,28 @@ export async function scheduleFocusEnd(endsAt: number, title: string, body: stri
   await ensureChannels(sound);
   await Notifications.scheduleNotificationAsync({
     identifier: FOCUS,
-    content: { title, body, sound: sound.soundEnabled ? 'default' : false, data: { type: 'FOCUS' } },
+    content: {
+      title,
+      body,
+      sound: sound.soundEnabled ? 'default' : false,
+      data: { type: 'FOCUS', ...(sound.soundEnabled ? speechData(title) : {}) },
+    },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: endsAt,
       channelId: channelId('alarms', sound),
     },
   });
+  await wellbeing.setSpeechSchedule('focus', sound.soundEnabled ? [spoken(FOCUS, endsAt, title, true)] : []);
 }
 
-export const cancelFocusEnd = () => Notifications.cancelScheduledNotificationAsync(FOCUS);
-export const cancelAll = () => Notifications.cancelAllScheduledNotificationsAsync();
+export async function cancelFocusEnd() {
+  await Notifications.cancelScheduledNotificationAsync(FOCUS);
+  await wellbeing.setSpeechSchedule('focus', []);
+}
+
+export async function cancelAll() {
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  await wellbeing.setSpeechSchedule('plan', []);
+  await wellbeing.setSpeechSchedule('focus', []);
+}

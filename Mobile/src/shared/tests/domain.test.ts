@@ -125,3 +125,21 @@ describe('notification planner', () => {
     expect(planNotifications(off, {}, texts, now)).toEqual([]);
   });
 });
+
+describe('spoken reminders', () => {
+  it('reads the title at the time, and says how soon beforehand', () => {
+    const task = makeTask({
+      title: 'درس عربي',
+      date: '2026-12-20',
+      startTime: '15:00',
+      reminders: [
+        { id: 'at', offsetMinutes: 0, isAlarm: false, snoozedUntil: null },
+        { id: 'before', offsetMinutes: 5, isAlarm: false, snoozedUntil: null },
+      ],
+    });
+    const texts = { task: '{time}', taskNow: '', routine: '', habit: '', speakNow: 'عندك {title}', speakSoon: 'بعد {minutes} دقيقة عندك {title}' };
+    const plan = planNotifications({ ...emptySnapshot, tasks: [task] }, {}, texts, new Date('2026-12-19T00:00:00'));
+    expect(plan.map((n) => n.speech)).toEqual(['بعد 5 دقيقة عندك درس عربي', 'عندك درس عربي']);
+    expect(plan[1].fireAt - plan[0].fireAt).toBe(5 * 60_000);
+  });
+});

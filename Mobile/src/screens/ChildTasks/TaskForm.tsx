@@ -7,7 +7,7 @@ import { newId } from '../../shared/services/device';
 import { space } from '../../shared/theme/tokens';
 import { Button, Chip, Field, Input, PickerField, Toggle, WeekdayPicker } from '../../shared/ui/controls';
 import { Notice } from '../../shared/ui/feedback';
-import { OFFSETS, toggleReminder, validateTask, type TaskError } from '../Tasks/logic/taskForm';
+import { OFFSETS, toggleReminder, validateTask, withTime, type TaskError } from '../Tasks/logic/taskForm';
 
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs } as const;
 const PRIORITIES: Priority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
@@ -36,9 +36,9 @@ export function TaskForm({ initial, isNew, busy, failure, onSave, onDelete }: {
       <Input testID="assign-title" label={t('name')} value={task.title} onChangeText={(title) => set({ title })} maxLength={200} />
       <Input testID="assign-description" label={t('description')} value={task.description ?? ''} onChangeText={(v) => set({ description: v || null })} multiline maxLength={2000} />
       <PickerField testID="assign-start-date" mode="date" label={t('date')} value={task.date} onChange={(date) => set({ date })} />
-      <PickerField testID="assign-start-time" mode="time" label={t('start')} value={task.startTime} onChange={(startTime) => set({ startTime })} />
+      <PickerField testID="assign-start-time" mode="time" label={t('start')} value={task.startTime} onChange={(startTime) => setTask((current) => withTime(current, { startTime }, newId))} />
       <PickerField testID="assign-due-date" mode="date" label={t('dueDate')} value={task.dueDate} onChange={(dueDate) => set({ dueDate })} />
-      <PickerField testID="assign-due" mode="time" label={t('due')} value={task.dueTime} onChange={(dueTime) => set({ dueTime })} />
+      <PickerField testID="assign-due" mode="time" label={t('due')} value={task.dueTime} onChange={(dueTime) => setTask((current) => withTime(current, { dueTime }, newId))} />
       <Field label={t('priority')}>
         <View style={wrap}>
           {PRIORITIES.map((p) => (

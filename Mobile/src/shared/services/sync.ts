@@ -2,11 +2,12 @@ import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
 import { wellbeing, buildRules, type NativeStrings } from '../../../modules/timo-wellbeing';
 import { api } from '../api/api';
+import { env } from '../config/env';
 import { addDays, localInstant, toLocalDate } from '../domain/dates';
 import i18n, { applyLanguage } from '../i18n';
 import { flushOutbox } from '../offline/flush';
 import { showMissedAlarms } from '../notifications/alarms';
-import { planNotifications } from '../notifications/planner';
+import { planNotifications, planTexts } from '../notifications/planner';
 import { applyPlan, cancelAll } from '../notifications/scheduler';
 import { dataActions, emptySnapshot, selectView } from '../store/data';
 import { store } from '../store/store';
@@ -76,6 +77,11 @@ export async function reportToParent(deviceId: string) {
   const pairing = await request.unwrap().finally(() => request.unsubscribe());
   if (pairing.status !== 'CONNECTED') return;
   await store.dispatch(api.endpoints.reconnectChildDevice.initiate()).unwrap();
+  // From now on the phone checks in by itself, so the parent hears when it goes offline.
+  if (wellbeing.canReadUsage && (await wellbeing.heartbeatDevice()) !== deviceId) {
+    const { token } = await store.dispatch(api.endpoints.heartbeatToken.initiate(deviceId)).unwrap();
+    await wellbeing.setHeartbeat(`${env.apiUrl}/devices/heartbeat`, deviceId, token);
+  }
   const capabilities = await wellbeing.getCapabilities();
   await store.dispatch(api.endpoints.updateDevice.initiate({ id: deviceId, capabilities: { ...capabilities } })).unwrap();
   if (!wellbeing.canReadUsage) return;
@@ -155,26 +161,22 @@ export async function applyLocally() {
     await cancelAll();
     // Nothing of the previous account may keep blocking apps.
     await wellbeing.setRules(buildRules(emptySnapshot, null, nativeStrings()));
+    await wellbeing.setHeartbeat('', '', '');
     await wellbeing.setMonitoringSilently(false);
     return;
   }
   const view = selectView(state);
-  // New Android installs begin with app protection on. After the person uses
-  // the switch, the native preference is respected instead of being reset.
-  const capabilities = await wellbeing.getCapabilities();
-  if (wellbeing.canReadUsage && !capabilities.monitoringConfigured) await wellbeing.setMonitoring(true);
   // Before the first pull the settings are only defaults, unless the user just chose a language.
   const chosen = state.data.outbox.some((e) => e.op.type === 'settings.update' && e.op.patch.language);
   // A closed app woken in the background must not try to reload itself.
   const canReload = AppState.currentState !== 'background';
   if (state.data.syncedAt !== null || chosen) await applyLanguage(view.settings.language, canReload);
-  const texts = {
-    task: i18n.t('common:reminder.task'),
-    taskNow: i18n.t('common:reminder.now'),
-    routine: i18n.t('common:reminder.routine'),
-    habit: i18n.t('common:reminder.habit'),
-  };
-  await applyPlan(planNotifications(view, state.data.snoozes, texts), view.settings);
+  // Reminders come first: a monitoring problem must never leave them unscheduled.
+  await applyPlan(planNotifications(view, state.data.snoozes, planTexts((key) => i18n.t(key))), view.settings);
+  // New Android installs begin with app protection on. After the person uses
+  // the switch, the native preference is respected instead of being reset.
+  const capabilities = await wellbeing.getCapabilities();
+  if (wellbeing.canReadUsage && !capabilities.monitoringConfigured) await wellbeing.setMonitoring(true);
   await wellbeing.setRules(buildRules(view, state.data.focus, nativeStrings()));
   if (view.restrictions?.length) await wellbeing.setMonitoring(true);
 }

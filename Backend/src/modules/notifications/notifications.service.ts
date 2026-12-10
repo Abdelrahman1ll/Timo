@@ -65,7 +65,20 @@ export class NotificationsService {
     await insertIfMissing(this.notifications, { userId, ...alert });
     const notification = await this.notifications.findOneByOrFail({ userId, dedupeKey: alert.dedupeKey });
     const { affected } = await this.notifications.update({ id: notification.id, pushedAt: IsNull() }, { pushedAt: new Date() });
-    if (affected) await this.pushToUser(userId, alert, { notificationId: notification.id });
+    if (affected) {
+      const { title, body, data, dedupeKey } = alert;
+      await this.pushToUser(
+        userId,
+        {
+          title,
+          body,
+          // The key is the notification identifier, so push and socket show it once.
+          data: { ...data, key: dedupeKey, speechText: title },
+          reminder: { tag: dedupeKey, channelId: 'reminders-s1v1', categoryId: 'timo.family', sound: true },
+        },
+        { notificationId: notification.id },
+      );
+    }
     return notification;
   }
 

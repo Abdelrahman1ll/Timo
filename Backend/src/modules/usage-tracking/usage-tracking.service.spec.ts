@@ -4,6 +4,7 @@ import { Device } from '../devices/entities/device.entity';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ParentalRule } from '../restrictions/entities/parental-rule.entity';
+import { SettingsService } from '../settings/settings.service';
 import { UsageRecord } from './entities/usage-record.entity';
 import { UsageTrackingService } from './usage-tracking.service';
 
@@ -13,7 +14,10 @@ describe('UsageTrackingService', () => {
     return build(
       UsageTrackingService,
       [UsageRecord, Device, FamilyMember, ParentalRule],
-      [{ provide: NotificationsService, useValue: notifications }],
+      [
+        { provide: NotificationsService, useValue: notifications },
+        { provide: SettingsService, useValue: { get: jest.fn(async () => ({ language: 'ar' })) } },
+      ],
     ).then((built) => ({ ...built, notifications }));
   };
 

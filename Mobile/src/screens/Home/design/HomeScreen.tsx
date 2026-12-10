@@ -44,7 +44,6 @@ function PersonalHome() {
         <Notice tone="coral" message={home.rejected} actionLabel={t('common:dismiss')} onAction={() => dispatch(dataActions.dismissedRejections())} />
       ) : null}
       {home.offline ? <Notice message={t('common:offline')} /> : null}
-      {home.pending ? <Notice tone="primary" message={t('common:pending', { count: home.pending })} /> : null}
 
       <DayHero score={home.score} blocks={home.blocks} nowMinutes={home.nowMinutes} />
 

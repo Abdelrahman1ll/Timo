@@ -1,0 +1,90 @@
+package expo.modules.timowellbeing
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import android.util.Log
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+
+/**
+ * Tells the server a child's phone is online, with the app closed too. When these
+ * stop arriving the parent is told the phone went offline.
+ */
+object Heartbeat {
+  private val worker = Executors.newSingleThreadExecutor()
+
+  @Volatile
+  private var lastAt = 0L
+
+  /** An empty device id switches it off. */
+  fun configure(context: Context, url: String, deviceId: String, token: String) {
+    Store(context).heartbeat =
+      if (deviceId.isEmpty()) null else JSONObject().put("url", url).put("deviceId", deviceId).put("token", token).toString()
+    lastAt = 0
+    schedule(context)
+    MonitorService.reconcile(context)
+  }
+
+  /** At most once a minute, unless the network has just come back. */
+  fun beat(context: Context, force: Boolean = false, done: () -> Unit = {}) {
+    val config = Store(context).heartbeat?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return done()
+    val now = SystemClock.elapsedRealtime()
+    if (!force && lastAt != 0L && now - lastAt < EVERY_MS) return done()
+    lastAt = now
+    val app = context.applicationContext
+    worker.execute {
+      try {
+        val connection = URL(config.getString("url")).openConnection() as HttpURLConnection
+        try {
+          connection.requestMethod = "POST"
+          connection.connectTimeout = 5000
+          connection.readTimeout = 5000
+          connection.doOutput = true
+          connection.setRequestProperty("content-type", "application/json")
+          val body = JSONObject().put("deviceId", config.getString("deviceId")).put("token", config.getString("token"))
+          connection.outputStream.use { it.write(body.toString().toByteArray()) }
+          // A refused token is replaced by the app at its next sync.
+          if (connection.responseCode == HttpURLConnection.HTTP_UNAUTHORIZED) Store(app).heartbeat = null
+        } finally {
+          connection.disconnect()
+        }
+      } catch (error: Exception) {
+        // No network: the silence is what the server notices.
+        Log.d("TimoWellbeing", "Heartbeat not sent: ${error.message}")
+      } finally {
+        done()
+      }
+    }
+  }
+
+  /** A wake-up while the phone sleeps, when the service's own timer stands still. */
+  fun schedule(context: Context) {
+    val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val pending = PendingIntent.getBroadcast(
+      context,
+      0,
+      Intent(context, HeartbeatReceiver::class.java),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+    if (Store(context).heartbeat == null) return alarms.cancel(pending)
+    alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + SLEEPING_MS, pending)
+  }
+
+  private const val EVERY_MS = 60_000L
+  private const val SLEEPING_MS = 5 * 60_000L
+}
+
+class HeartbeatReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    val pending = goAsync()
+    Heartbeat.schedule(context)
+    MonitorService.reconcile(context)
+    Heartbeat.beat(context, force = true) { pending.finish() }
+  }
+}

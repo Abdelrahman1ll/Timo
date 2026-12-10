@@ -65,6 +65,16 @@ export interface IosSelection {
   categories: number;
 }
 
+/** One thing to read aloud, at the moment its notification appears. */
+export interface SpokenItem {
+  key: string;
+  at: number;
+  text: string;
+  language: string;
+  /** Read even when the phone is silenced. */
+  alarm: boolean;
+}
+
 type LiveEvent = 'onLiveStop' | 'onLiveTick';
 
 interface TimoWellbeingNative {
@@ -75,6 +85,10 @@ interface TimoWellbeingNative {
   setMonitoringSilently?(enabled: boolean): Promise<void>;
   drainExceptions(): Promise<GrantedException[]>;
   // Android only
+  setSpeechSchedule?(group: string, json: string): Promise<void>;
+  setHeartbeat?(url: string, deviceId: string, token: string): Promise<void>;
+  heartbeatDevice?(): Promise<string>;
+  speak?(text: string, language: string): Promise<void>;
   setGuard?(enabled: boolean, texts: string): Promise<void>;
   requestAuthorizedRemoval?(): Promise<void>;
   startLiveNotice?(kind: string, title: string, body: string, stop: string): Promise<void>;
@@ -131,6 +145,16 @@ export const wellbeing = {
   },
   getInstalledApps: () => native?.getInstalledApps?.() ?? Promise.resolve<InstalledApp[]>([]),
   getUsage: (startMs: number, endMs: number) => native?.getUsage?.(startMs, endMs) ?? Promise.resolve<AppUsage[]>([]),
+  /** Whether the phone can read reminders aloud while the app is closed. */
+  canSpeak: native?.speak !== undefined,
+  speak: (text: string, language: string) => native?.speak?.(text, language) ?? Promise.resolve(),
+  /** Replaces everything one group was going to read. */
+  setSpeechSchedule: (group: 'plan' | 'focus', items: SpokenItem[]) =>
+    native?.setSpeechSchedule?.(group, JSON.stringify(items)) ?? Promise.resolve(),
+  /** Lets a child's phone check in with the app closed. An empty device id stops it. */
+  setHeartbeat: (url: string, deviceId: string, token: string) => native?.setHeartbeat?.(url, deviceId, token) ?? Promise.resolve(),
+  /** The device already checking in, or empty. */
+  heartbeatDevice: () => native?.heartbeatDevice?.() ?? Promise.resolve(''),
   drainExceptions: () => native?.drainExceptions() ?? Promise.resolve<GrantedException[]>([]),
   pickApps: (selectionId: string, title: string) =>
     native?.pickApps?.(selectionId, title) ?? Promise.resolve<IosSelection | null>(null),

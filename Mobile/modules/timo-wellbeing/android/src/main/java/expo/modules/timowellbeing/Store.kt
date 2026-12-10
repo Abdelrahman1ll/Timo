@@ -57,12 +57,22 @@ class Store(context: Context) {
     get() = prefs.getString("wholePhoneRuleSignature", null)
     set(value) = prefs.edit().putString("wholePhoneRuleSignature", value).apply()
 
+  /** Where a child's phone checks in, with the device and its token; null elsewhere. */
+  var heartbeat: String?
+    get() = prefs.getString("heartbeat", null)
+    set(value) = prefs.edit().putString("heartbeat", value).apply()
+
+  /** What is to be read aloud and when, kept to re-arm it after a restart. */
+  fun speech(group: String): String = prefs.getString("speech.$group", "[]")!!
+
+  fun setSpeech(group: String, json: String) = prefs.edit().putString("speech.$group", json).apply()
+
   fun guardText(key: String): String =
     guardTexts?.let { runCatching { JSONObject(it).optString(key) }.getOrNull() }.orEmpty()
 
-  /** The monitor is needed for limits the user switched on, the guard, and any running focus session. */
+  /** The monitor is needed for limits the user switched on, the guard, a child's phone checking in, and any running focus session. */
   val wanted: Boolean
-    get() = enabled || guardEnabled || rulesJson?.let { runCatching { Rules.parse(it) }.getOrNull() }?.focusRunning() == true
+    get() = enabled || guardEnabled || heartbeat != null || rulesJson?.let { runCatching { Rules.parse(it) }.getOrNull() }?.focusRunning() == true
 
   /** True the first time a key is seen, so each notice is shown once. */
   @Synchronized

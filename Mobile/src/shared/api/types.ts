@@ -305,6 +305,8 @@ export interface DashboardChild {
     lastSyncAt: string | null;
     online: boolean;
     status: 'ACTIVE' | 'TEMPORARILY_OFFLINE' | 'UNREACHABLE';
+    /** Set while the phone has stopped checking in. */
+    offlineSince?: string | null;
     removalProtectionActive?: boolean;
   } | null;
   protectionActive: boolean;

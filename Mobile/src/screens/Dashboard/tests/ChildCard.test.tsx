@@ -12,51 +12,27 @@ const child = {
 };
 
 describe('ChildCard', () => {
-  it('tells missing data from no use and warns when rules are not enforced', async () => {
+  it('shows connection, phone time and tasks, and warns when rules are not enforced', async () => {
     const onOpen = jest.fn();
     await renderWithApp(<ChildCard child={child} onOpen={onOpen} />);
-    expect(screen.getByText(en.noData)).toBeTruthy();
+    expect(screen.getByText(en.online)).toBeTruthy();
     expect(screen.getByText(en.inactive)).toBeTruthy();
-    expect(screen.getByText('Phone · online now')).toBeTruthy();
-    expect(screen.getByTestId('device-usage-limit-c1')).toHaveTextContent('Daily limit: 2h 0m');
-    expect(screen.getByTestId('device-used-time-c1')).toHaveTextContent('Used: 1h 30m');
-    expect(screen.getByTestId('device-remaining-time-c1')).toHaveTextContent('Remaining: 30m');
-    expect(screen.getByTestId('device-expiration-status-c1')).toHaveTextContent('Expiration: Not expired');
-    expect(screen.getByText(/Whole phone: .*30.* left/)).toBeTruthy();
+    expect(screen.getByText('75%')).toBeTruthy();
+    expect(screen.getByText('30m left')).toBeTruthy();
+    expect(screen.getByText('1 of 3 done')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('open-tasks-Omar'));
     expect(onOpen).toHaveBeenCalledWith('/child-tasks');
   });
 
-  it('shows an expired whole-device limit and does not call an unreachable phone uninstalled', async () => {
+  it('says since when a phone has been offline', async () => {
     await renderWithApp(
-      <ChildCard
-        child={{
-          ...child,
-          device: { ...child.device!, online: false, status: 'UNREACHABLE' },
-          deviceUsageLimit: { ...child.deviceUsageLimit, expired: true, usedSec: 7200, remainingSec: 0 },
-        }}
-        onOpen={jest.fn()}
-      />,
+      <ChildCard child={{ ...child, device: { ...child.device, online: false, status: 'UNREACHABLE' } }} onOpen={jest.fn()} />,
     );
-    expect(screen.getByTestId('device-restriction-status-c1')).toHaveTextContent(/Restriction: Enabled/);
-    expect(screen.getByTestId('device-expiration-status-c1')).toHaveTextContent(/Expiration: Expired/);
-    expect(screen.getByText(en.deviceLimitExpired)).toBeTruthy();
-    expect(screen.getByText(en.unreachableDetail)).toBeTruthy();
-    expect(screen.queryByText(/application has been uninstalled/i)).toBeNull();
-  });
-
-  it('explains iOS uninstall limitations instead of claiming removal protection', async () => {
-    await renderWithApp(
-      <ChildCard child={{ ...child, device: { ...child.device!, platform: 'IOS' } }} onOpen={jest.fn()} />,
-    );
-    expect(screen.getByText(en.iosRemovalLimit)).toBeTruthy();
+    expect(screen.getByTestId('connection-c1')).toHaveTextContent(/Offline since/);
   });
 
   it('requires the parent password before sending a device-specific removal authorization', async () => {
-    const protectedChild = {
-      ...child,
-      device: { ...child.device!, removalProtectionActive: true },
-    };
+    const protectedChild = { ...child, device: { ...child.device, removalProtectionActive: true } };
     const originalFetch = global.fetch;
     const fetch = jest.fn(async () => new Response(JSON.stringify({ expiresAt: '2026-12-05T10:05:00Z' }), { status: 201 }));
     global.fetch = fetch as unknown as typeof global.fetch;

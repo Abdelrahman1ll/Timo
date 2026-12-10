@@ -36,7 +36,7 @@ export function Progress({ value, tone = 'primary' }: { value: number; tone?: To
   const { colors } = useTheme();
   const ratio = Math.max(0, Math.min(1, value));
   return (
-    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }} style={[styles.track, { backgroundColor: colors.raised }]}>
+    <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }} style={[styles.track, { backgroundColor: colors.raised }]}>
       <View style={[styles.fill, { width: `${ratio * 100}%`, backgroundColor: colors[tone] }]} />
     </View>
   );

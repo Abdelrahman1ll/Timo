@@ -19,7 +19,6 @@ export function useChildHome() {
   const { now, today } = useNow();
   const name = useAppSelector((s) => s.session.user?.name ?? '');
   const syncedAt = useAppSelector((s) => s.data.syncedAt);
-  const pending = useAppSelector((s) => s.data.outbox.length);
   const rejected = useAppSelector((s) => s.data.rejected);
   const snoozes = useAppSelector((s) => s.data.snoozes);
   const status = api.usePairingStatusQuery();
@@ -58,8 +57,7 @@ export function useChildHome() {
     connection: status.data,
     unreachable: status.isError,
     syncedAt,
-    pending,
-    rejected: rejected.length ? t('common:rejected', { message: rejected[rejected.length - 1] }) : null,
+    rejected: rejected.length ? t('common:rejected') : null,
     rules,
     phoneBlocked: !!phone?.blocked,
     phoneTime,

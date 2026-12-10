@@ -9,7 +9,7 @@ describe('AlarmList', () => {
   });
 
   it('lists the next ring', async () => {
-    const ring = { key: 'alarm:a1:0', type: 'ALARM' as const, title: 'Dinner', body: 'Come', fireAt: Date.now(), channel: 'alarms' as const, sourceId: 'a1' };
+    const ring = { key: 'alarm:a1:0', type: 'ALARM' as const, title: 'Dinner', body: 'Come', speech: '', fireAt: Date.now(), channel: 'alarms' as const, sourceId: 'a1' };
     await renderWithApp(<AlarmList alarms={[ring]} recent={[]} />);
     expect(screen.getByTestId('child-alarm-Dinner')).toBeTruthy();
   });

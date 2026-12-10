@@ -10,9 +10,11 @@ import { Device } from '../devices/entities/device.entity';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ParentalRule, WHOLE_PHONE } from '../restrictions/entities/parental-rule.entity';
+import { SettingsService } from '../settings/settings.service';
 import type { UsageBatchDto } from './dto/usage-batch.dto';
 import type { UsageQueryDto } from './dto/usage-query.dto';
 import { UsageRecord } from './entities/usage-record.entity';
+import { limitMessage } from './helpers/limit-message';
 
 @Injectable()
 export class UsageTrackingService {
@@ -23,6 +25,7 @@ export class UsageTrackingService {
     @InjectRepository(ParentalRule) private readonly rules: Repository<ParentalRule>,
     @InjectDataSource() private readonly database: DataSource,
     private readonly notifications: NotificationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** Records carry the day's running total, so re-uploading replaces instead of adding. */
@@ -77,10 +80,10 @@ export class UsageTrackingService {
     const usedSec = usage.reduce((total, record) => total + record.durationSec, 0);
     if (usedSec < allowance * 60) return;
 
+    const { language } = await this.settings.get(member.family.parentId);
     await this.notifications.alert(member.family.parentId, {
       type: 'LIMIT_REACHED',
-      title: 'Daily phone usage limit reached',
-      body: `${member.child?.name ?? 'Your child'} reached the daily phone usage limit.`,
+      ...limitMessage(language, member.child!.name),
       data: { type: 'PHONE_LIMIT_REACHED', childId: userId, deviceId, localDate },
       dedupeKey: `phone-limit:${rule.id}:${rule.updatedAt.toISOString()}:${localDate}`,
     });

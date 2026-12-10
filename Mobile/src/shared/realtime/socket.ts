@@ -12,8 +12,11 @@ import { store } from '../store/store';
 export interface ServerMessage {
   title: string;
   body: string;
-  data?: { type?: string; version?: string; key?: string };
+  data?: { type?: string; version?: string; key?: string; speechText?: string };
 }
+
+/** News about a child's phone, for the parent. */
+const CHILD_ALERTS = ['DEVICE_OFFLINE', 'DEVICE_ONLINE', 'DEVICE_UNREACHABLE', 'DEVICE_PROTECTION', 'PHONE_LIMIT_REACHED'];
 
 const FIRST_RETRY_MS = 2_000;
 const LAST_RETRY_MS = 60_000;
@@ -22,10 +25,15 @@ export async function handleMessage({ title, body, data }: ServerMessage) {
   if (data?.type === 'FAMILY') return void store.dispatch(api.util.invalidateTags(['Family']));
   if (data?.type === 'LIVE') return liveNudge();
   store.dispatch(api.util.invalidateTags(['Notifications']));
-  if (data?.type === 'FAMILY_TASK' && data.key) {
+  const { type, key, speechText } = data ?? {};
+  const show = () =>
+    presentNow(key!, { title, body, data: { type: type!, ...(speechText ? { speechText } : {}) } }, 'reminders');
+  if (key && type && (type === 'FAMILY_TASK' || CHILD_ALERTS.includes(type))) {
     store.dispatch(api.util.invalidateTags(['Family']));
-    return presentNow(data.key, { title, body, data: { type: data.type } }, 'reminders');
+    return show();
   }
+  // A parent's change to the child's tasks is announced, then fetched.
+  if (type === 'SYNC' && key && title) await show();
   // An alarm is shown by the sync that fetches it, so it rings once however it arrived.
   if (data?.type !== 'SYNC' && data?.type !== 'ANNOUNCEMENT' && data?.type !== 'ALARM') return;
   await runSync();

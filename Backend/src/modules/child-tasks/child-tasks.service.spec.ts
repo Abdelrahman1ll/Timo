@@ -4,11 +4,10 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { TasksService } from '../tasks/tasks.service';
 import { ChildTasksService } from './child-tasks.service';
-import { TtsService } from '../notifications/helpers/tts.service';
 
 describe('ChildTasksService', () => {
   const families = { childOf: jest.fn() };
-  const tasks = { assigned: jest.fn(), create: jest.fn(), update: jest.fn(), remove: jest.fn() };
+  const tasks = { assigned: jest.fn(), create: jest.fn(), update: jest.fn(), remove: jest.fn(), get: jest.fn() };
   const notifications = { pushToUser: jest.fn() };
   const setup = () =>
     build(ChildTasksService, [], [
@@ -16,7 +15,6 @@ describe('ChildTasksService', () => {
       stub(TasksService, tasks),
       stub(SettingsService, { get: jest.fn(async () => ({ timezone: 'UTC', language: 'en' })) }),
       stub(NotificationsService, notifications),
-      stub(TtsService, { speechReference: jest.fn(async () => null) }),
     ]);
   const child = { id: 'c1', sessionId: 's1', deviceId: null };
 
@@ -24,9 +22,11 @@ describe('ChildTasksService', () => {
     jest.clearAllMocks();
     families.childOf.mockResolvedValue({ id: 'm1', child: { name: 'Omar' } });
     tasks.create.mockResolvedValue({ id: 't1', title: 'Homework' });
+    tasks.update.mockResolvedValue({ id: 't1', title: 'Reading' });
+    tasks.get.mockResolvedValue({ id: 't1', title: 'Reading' });
   });
 
-  it('writes tasks into the child\u2019s account and announces new ones', async () => {
+  it('writes tasks into the child\u2019s account and announces every change', async () => {
     const { subject } = await setup();
     const dto = { title: 'Homework', date: '2026-12-05' };
     await subject.create(user, 'c1', dto);
@@ -36,7 +36,11 @@ describe('ChildTasksService', () => {
     expect(tasks.create).toHaveBeenCalledWith(child, dto, 'm1');
     expect(tasks.update).toHaveBeenCalledWith(child, 't1', { title: 'x' }, 'm1');
     expect(tasks.remove).toHaveBeenCalledWith(child, 't1', 'm1');
-    expect(notifications.pushToUser).toHaveBeenCalledWith('c1', expect.objectContaining({ body: 'Homework' }));
+    expect(notifications.pushToUser.mock.calls.map(([, message]) => message.data.speechText)).toEqual([
+      'New task: Homework',
+      'Task changed: Reading',
+      'Task removed: Reading',
+    ]);
   });
 
   it('touches nothing for another parent\u2019s child', async () => {

@@ -6,6 +6,7 @@ import { addDays, dateRange, todayIn, zonedToUtc } from '../../common/time';
 import { ParentAlarm } from '../alarms/entities/parent-alarm.entity';
 import { allowanceFor } from '../app-limits/helpers/limit-rules';
 import { ChildTasksService } from '../child-tasks/child-tasks.service';
+import { OFFLINE_AFTER_MS } from '../devices/devices.service';
 import { FamiliesService } from '../families/families.service';
 import type { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -58,12 +59,16 @@ export class ChildReportsService {
   private async summary(parentId: string, member: FamilyMember) {
     const { today, since, rules } = await this.context(member);
     const weekStart = [addDays(today, -6), since].sort()[1];
-    const [week, { summary: tasks }, alarms, online] = await Promise.all([
+    const [week, { summary: tasks }, alarms, connected] = await Promise.all([
       this.records(member, weekStart, today),
       this.childTasks.overview(parentId, member.childId),
       this.alarms.findBy({ memberId: member.id }),
       member.deviceId ? this.notifications.isOnline(member.childId, member.deviceId) : false,
     ]);
+    const heartbeat = member.device?.lastHeartbeatAt;
+    const beating = !!heartbeat && !member.device?.offlineSince && Date.now() - heartbeat.getTime() < OFFLINE_AFTER_MS;
+    // The app may be closed while the phone is online, which its background service reports.
+    const online = connected || beating;
     const todays = week.filter((r) => r.localDate === today);
     const { device } = member;
     const capabilities = device?.capabilities ?? null;
@@ -101,6 +106,7 @@ export class ChildReportsService {
             lastSeenAt: device.lastSeenAt,
             lastSyncAt: device.lastSyncAt,
             online,
+            offlineSince: online ? null : (device.offlineSince ?? null),
             status: online ? 'ACTIVE' : Date.now() - device.lastSeenAt.getTime() >= 60 * 60_000 ? 'UNREACHABLE' : 'TEMPORARILY_OFFLINE',
             removalProtectionActive: device.platform === 'ANDROID' && capabilities?.deviceOwner === true && capabilities.uninstallBlocked === true,
           }

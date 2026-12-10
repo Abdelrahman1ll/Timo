@@ -72,6 +72,9 @@ export const api = createApi({
     updateDevice: build.mutation<unknown, { id: string; pushToken?: string; capabilities?: Record<string, boolean> }>({
       query: ({ id, ...body }) => ({ url: `/devices/${id}`, method: 'PATCH', body }),
     }),
+    heartbeatToken: build.mutation<{ token: string }, string>({
+      query: (deviceId) => ({ url: `/devices/${deviceId}/heartbeat-token`, method: 'POST' }),
+    }),
     uploadUsage: build.mutation<unknown, { deviceId: string; records: object[] }>({
       query: (body) => ({ url: '/usage/batch', method: 'POST', body }),
     }),

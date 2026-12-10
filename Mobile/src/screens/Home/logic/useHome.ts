@@ -11,6 +11,7 @@ import { planNotifications } from '../../../shared/notifications/planner';
 import { useAppSelector, useCommit, useView } from '../../../shared/store/hooks';
 import { useTheme } from '../../../shared/theme/useTheme';
 import type { RibbonBlock } from '../../../shared/ui/charts';
+import { dayScore } from './score';
 
 export function useHome() {
   const view = useView();
@@ -19,7 +20,6 @@ export function useHome() {
   const { colors } = useTheme();
   const { now, today } = useNow();
   const name = useAppSelector((s) => s.session.user?.name ?? '');
-  const pending = useAppSelector((s) => s.data.outbox.length);
   const rejected = useAppSelector((s) => s.data.rejected);
   const snoozes = useAppSelector((s) => s.data.snoozes);
   const dashboard = api.useDashboardQuery(today);
@@ -72,6 +72,19 @@ export function useHome() {
       }))
     : (dashboard.data?.topApps ?? []).slice(0, 4).map((a) => ({ key: a.appIdentifier, name: a.appName, minutes: Math.round(a.durationSec / 60) }));
 
+  // Worked out here so it never waits for the server; only focus time comes from it.
+  const focusMinutes = dashboard.data?.today.focusMinutes ?? 0;
+  const score = dayScore({
+    tasksDone: tasks.filter((x) => x.completed).length,
+    tasksTotal: tasks.length,
+    habitsDone: habits.filter((h) => h.progress.done).length,
+    habitsTotal: habits.length,
+    focusMinutes,
+    focusGoalMinutes: view.settings.dailyFocusGoalMinutes,
+    screenMinutes,
+    screenGoalMinutes: view.settings.dailyScreenGoalMinutes,
+  });
+
   return {
     name,
     today,
@@ -81,16 +94,15 @@ export function useHome() {
     overdue: overdueTasks(view.tasks, today, now).length,
     habitsDone: habits.filter((h) => h.progress.done).length,
     habitsTotal: habits.length,
-    score: dashboard.data?.today.score ?? null,
-    focusMinutes: dashboard.data?.today.focusMinutes ?? 0,
+    score,
+    focusMinutes,
     week: dashboard.data?.week ?? [],
     screenMinutes,
     topApps,
     limits: usage.granted ? limitStatuses(view, usage.byPackage, today) : [],
     upcoming,
     offline: dashboard.isError,
-    pending,
-    rejected: rejected.length ? t('common:rejected', { message: rejected[rejected.length - 1] }) : null,
+    rejected: rejected.length ? t('common:rejected') : null,
     accent: colors.primary,
     toggle: (id: string, completed: boolean) => commit({ type: 'task.complete', id, date: today, completed }),
   };

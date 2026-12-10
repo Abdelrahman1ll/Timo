@@ -1,16 +1,23 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Not, Repository } from 'typeorm';
+import { IsNull, LessThan, Not, Repository } from 'typeorm';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { found } from '../../common/ownership';
 import { deleteRow, updateRow, upsertRow } from '../../database/queries';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SettingsService } from '../settings/settings.service';
 import type { DeviceInfoDto } from './dto/device-info.dto';
 import type { UpdateDeviceDto } from './dto/update-device.dto';
 import { Device } from './entities/device.entity';
+import { deviceMessage } from './helpers/messages';
 
 const UNREACHABLE_AFTER_MS = 60 * 60_000;
+/** Heartbeats come every minute; Android may hold them back for a while when the screen is off. */
+export const OFFLINE_AFTER_MS = 10 * 60_000;
+
+const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 @Injectable()
 export class DevicesService {
@@ -18,6 +25,7 @@ export class DevicesService {
     @InjectRepository(Device) private readonly devices: Repository<Device>,
     @InjectRepository(FamilyMember) private readonly members: Repository<FamilyMember>,
     private readonly notifications: NotificationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   async register(userId: string, { installationId, name, platform, osVersion, appVersion }: DeviceInfoDto) {
@@ -36,39 +44,75 @@ export class DevicesService {
     if (dto.pushToken) await this.devices.update({ pushToken: dto.pushToken, id: Not(id) }, { pushToken: null });
     const monitored = ['usageAccess', 'overlay', 'monitoring', 'deviceOwner', 'uninstallBlocked', 'servicesProtected', 'guard'];
     const lost = monitored.filter((key) => current.capabilities?.[key] === true && dto.capabilities?.[key] === false);
-    if (lost.length) await this.reportProtectionLoss(id, current.name, current.lastSeenAt.toISOString(), lost);
+    if (lost.length) await this.reportProtectionLoss(id, current.lastSeenAt.toISOString(), lost);
+    if (current.offlineSince) await this.cameBack(id, current.offlineSince);
     const updated = await updateRow(this.devices, { id, userId }, { ...dto, lastSeenAt: new Date() }, 'Device');
     return updated;
   }
 
-  @Cron(CronExpression.EVERY_5_MINUTES)
-  async alertUnreachableDevices() {
-    const cutoff = new Date(Date.now() - UNREACHABLE_AFTER_MS);
-    const stale = await this.devices.find({ where: { lastSeenAt: LessThan(cutoff) } });
-    for (const device of stale) {
-      const member = await this.members.findOne({ where: { deviceId: device.id }, relations: { family: true, child: true } });
-      if (!member?.family?.parentId) continue;
-      const lastSeen = device.lastSeenAt.toISOString();
-      await this.notifications.alert(member.family.parentId, {
-        type: 'SYSTEM',
-        title: 'Child device is unreachable',
-        body: `${member.child?.name ?? device.name}'s device (${device.name}) has not checked in since ${lastSeen}. This does not confirm that the app was uninstalled.`,
-        data: { type: 'DEVICE_UNREACHABLE', childId: member.childId, deviceId: device.id, lastSeenAt: lastSeen },
-        dedupeKey: `device-unreachable:${device.id}:${lastSeen}`,
-      });
+  /** A new token each time, so an old installation stops being able to check in. */
+  async heartbeatToken(userId: string, id: string) {
+    const token = randomBytes(32).toString('base64url');
+    await updateRow(this.devices, { id, userId }, { heartbeatTokenHash: hash(token) }, 'Device');
+    return { token };
+  }
+
+  async heartbeat(id: string, token: string) {
+    const device = await this.devices.findOne({
+      where: { id },
+      select: { id: true, offlineSince: true, heartbeatTokenHash: true },
+    });
+    const expected = device?.heartbeatTokenHash;
+    if (!expected || !timingSafeEqual(Buffer.from(hash(token)), Buffer.from(expected))) throw new UnauthorizedException();
+    const now = new Date();
+    await this.devices.update({ id }, { lastHeartbeatAt: now, lastSeenAt: now });
+    if (device.offlineSince) await this.cameBack(id, device.offlineSince);
+  }
+
+  /** Phones with a background service: silence for a few minutes means no internet. */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async alertOfflineDevices() {
+    const cutoff = new Date(Date.now() - OFFLINE_AFTER_MS);
+    const silent = await this.devices.find({
+      where: { lastHeartbeatAt: LessThan(cutoff), lastSeenAt: LessThan(cutoff), offlineSince: IsNull() },
+    });
+    for (const device of silent) {
+      // One conditional statement claims it, even with several servers.
+      const { affected } = await this.devices.update({ id: device.id, offlineSince: IsNull() }, { offlineSince: device.lastSeenAt });
+      if (affected) await this.tellParent(device.id, 'offline', 'DEVICE_OFFLINE', `device-offline:${device.id}:${device.lastSeenAt.getTime()}`);
     }
   }
 
-  private async reportProtectionLoss(deviceId: string, deviceName: string, previousCheckIn: string, lost: string[]) {
+  private async cameBack(id: string, since: Date) {
+    const { affected } = await this.devices.update({ id, offlineSince: Not(IsNull()) }, { offlineSince: null });
+    if (affected) await this.tellParent(id, 'online', 'DEVICE_ONLINE', `device-online:${id}:${since.getTime()}`);
+  }
+
+  /** Phones that have never sent a heartbeat only check in when the app runs, so they get an hour. */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async alertUnreachableDevices() {
+    const cutoff = new Date(Date.now() - UNREACHABLE_AFTER_MS);
+    const stale = await this.devices.find({ where: { lastSeenAt: LessThan(cutoff), lastHeartbeatAt: IsNull() } });
+    for (const device of stale) {
+      await this.tellParent(device.id, 'unreachable', 'DEVICE_UNREACHABLE', `device-unreachable:${device.id}:${device.lastSeenAt.toISOString()}`);
+    }
+  }
+
+  private reportProtectionLoss(deviceId: string, previousCheckIn: string, lost: string[]) {
+    return this.tellParent(deviceId, 'protection', 'DEVICE_PROTECTION', `device-protection:${deviceId}:${previousCheckIn}:${lost.sort().join(',')}`);
+  }
+
+  /** Nothing is sent about a device that is not a connected child's phone. */
+  private async tellParent(deviceId: string, kind: Parameters<typeof deviceMessage>[0], type: string, dedupeKey: string) {
     const member = await this.members.findOne({ where: { deviceId }, relations: { family: true, child: true } });
-    if (!member?.family?.parentId) return;
-    const detectedAt = new Date().toISOString();
-    await this.notifications.alert(member.family.parentId, {
+    const parentId = member?.family?.parentId;
+    if (!parentId) return;
+    const { language } = await this.settings.get(parentId);
+    await this.notifications.alert(parentId, {
       type: 'SYSTEM',
-      title: 'Child protection changed',
-      body: `A protection capability (${lost.join(', ')}) is no longer active on ${member.child?.name ?? deviceName}'s device.`,
-      data: { type: 'DEVICE_PROTECTION', childId: member.childId, deviceId, detectedAt },
-      dedupeKey: `device-protection:${deviceId}:${previousCheckIn}:${lost.sort().join(',')}`,
+      ...deviceMessage(kind, language, member.child!.name),
+      data: { type, childId: member.childId, deviceId },
+      dedupeKey,
     });
   }
 

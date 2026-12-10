@@ -31,6 +31,15 @@ describe('DevicesController', () => {
     expect(service.update).toHaveBeenCalledWith('u1', 'd9', {});
   });
 
+  it('passes a heartbeat and its token on', async () => {
+    Object.assign(service, { heartbeat: jest.fn(), heartbeatToken: jest.fn() });
+    const calls = service as unknown as { heartbeat: jest.Mock; heartbeatToken: jest.Mock };
+    await controller.heartbeat({ deviceId: 'd9', token: 't' });
+    await controller.heartbeatToken(user, 'd9');
+    expect(calls.heartbeat).toHaveBeenCalledWith('d9', 't');
+    expect(calls.heartbeatToken).toHaveBeenCalledWith('u1', 'd9');
+  });
+
   it('removes a device', async () => {
     await controller.remove(user, 'd9');
     expect(service.remove).toHaveBeenCalledWith('u1', 'd9');

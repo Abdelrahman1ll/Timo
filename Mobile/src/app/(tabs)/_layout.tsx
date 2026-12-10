@@ -3,6 +3,7 @@ import { Hourglass, House, ListChecks, Timer, UserRound } from 'lucide-react-nat
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PermissionsPrompt } from '../../screens/ScreenTime/PermissionsPrompt';
+import { useAppSelector } from '../../shared/store/hooks';
 import { fonts } from '../../shared/theme/fonts';
 import { useTheme } from '../../shared/theme/useTheme';
 
@@ -19,6 +20,7 @@ export default function TabsLayout() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 10);
+  const focusing = useAppSelector((s) => !!s.data.focus);
   return (
     <>
       <Tabs
@@ -44,6 +46,8 @@ export default function TabsLayout() {
               title: t(`common:tabs.${key}`),
               tabBarButtonTestID: `tab-${name}`,
               tabBarIcon: ({ color, size }) => <Icon color={String(color)} size={size} />,
+              // A running focus session takes the whole screen.
+              ...(name === 'focus' && focusing ? { tabBarStyle: { display: 'none' as const } } : null),
             }}
           />
         ))}

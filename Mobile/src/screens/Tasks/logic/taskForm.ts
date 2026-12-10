@@ -49,6 +49,20 @@ export function validateTask(task: TaskInput): TaskError | null {
   return null;
 }
 
+/**
+ * Giving a task its first time also asks to be reminded at that time, so a timed
+ * task is never silent by accident. Removing every time removes the reminders.
+ */
+export function withTime(task: TaskInput, patch: Partial<TaskInput>, newId: () => string): TaskInput {
+  const next = { ...task, ...patch };
+  const had = !!(task.startTime || task.dueTime);
+  const has = !!(next.startTime || next.dueTime);
+  if (had && !has) return { ...next, reminders: [] };
+  // A due time needs a due date, which is the day of the task unless another is chosen.
+  const dated = patch.dueTime && !next.dueDate ? { ...next, dueDate: next.date } : next;
+  return !had && has && !dated.reminders.length ? toggleReminder(dated, 0, newId) : dated;
+}
+
 export function toggleReminder(task: TaskInput, offsetMinutes: number, newId: () => string): TaskInput {
   const exists = task.reminders.some((r) => r.offsetMinutes === offsetMinutes);
   return {

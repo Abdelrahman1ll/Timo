@@ -4,6 +4,12 @@ import type { ActiveFocus } from '../../../shared/store/data';
 
 export const PRESETS = [25, 50, 90] as const;
 
+/** About a minute of rest for every five of work, in steps of five. */
+export const suggestedBreak = (minutes: number) => Math.min(30, Math.max(5, Math.round(minutes / 25) * 5));
+
+/** The breaks offered for a session of this length, the suggested one among them. */
+export const breakOptions = (minutes: number) => [...new Set([0, 5, 10, 15, suggestedBreak(minutes)])].sort((a, b) => a - b);
+
 export function startFocus(clientId: string, plannedMinutes: number, breakMinutes: number, blockedApps: string[], completedInCycle: number, now = Date.now()): ActiveFocus {
   return { clientId, phase: 'focus', startedAt: now, endsAt: now + plannedMinutes * 60_000, plannedMinutes, breakMinutes, completedInCycle, blockedApps };
 }

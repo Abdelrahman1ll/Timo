@@ -32,6 +32,12 @@ export function flushOutbox() {
             dispatch(dataActions.accepted(entry.key));
             continue;
           }
+          // Usage totals are sent again by the next sync. Keeping a failed upload
+          // would hold back the person's own changes queued behind it.
+          if (entry.op.type === 'usage.upload') {
+            dispatch(dataActions.accepted(entry.key));
+            continue;
+          }
           const status = (result.error as { status?: number | string }).status;
           if (typeof status !== 'number' || status >= 500 || status === 401 || status === 429) {
             dispatch(dataActions.deferred({

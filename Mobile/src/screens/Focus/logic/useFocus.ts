@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Linking, Platform } from 'react-native';
 import { api } from '../../../shared/api/api';
 import { addDays } from '../../../shared/domain/dates';
 import { useNow } from '../../../shared/hooks/useNow';
@@ -8,7 +9,7 @@ import { newId } from '../../../shared/services/device';
 import { dataActions } from '../../../shared/store/data';
 import { useAppDispatch, useAppSelector, useCommit, useView } from '../../../shared/store/hooks';
 import { wellbeing } from '../../../../modules/timo-wellbeing';
-import { sessionRecord, startFocus } from './session';
+import { sessionRecord, startFocus, suggestedBreak } from './session';
 
 export function useFocus() {
   const view = useView();
@@ -21,17 +22,23 @@ export function useFocus() {
   const { capabilities } = useCapabilities();
   const [minutes, setMinutes] = useState(view.settings.focusMinutes);
   const [custom, setCustom] = useState(![25, 50, 90].includes(view.settings.focusMinutes));
-  const [breakMinutes, setBreakMinutes] = useState(view.settings.shortBreakMinutes);
+  // Until one is chosen, the break follows the length of the session.
+  const [chosenBreak, setBreakMinutes] = useState<number | null>(null);
+  const breakMinutes =
+    chosenBreak ?? (minutes === view.settings.focusMinutes ? view.settings.shortBreakMinutes : suggestedBreak(minutes));
+  const [airplane, setAirplane] = useState(false);
   const blocked = view.applications.filter((a) => a.blockInFocus && !view.settings.focusAllowedApps.includes(a.appIdentifier));
 
   const start = () => {
     const cycle = focus?.completedInCycle ?? 0;
-    const long = cycle > 0 && (cycle + 1) % view.settings.sessionsBeforeLong === 0;
+    const long = chosenBreak === null && cycle > 0 && (cycle + 1) % view.settings.sessionsBeforeLong === 0;
     dispatch(
       dataActions.focusChanged(
         startFocus(newId(), minutes, long ? view.settings.longBreakMinutes : breakMinutes, blocked.map((a) => a.appIdentifier), cycle),
       ),
     );
+    // Android lets no app switch airplane mode itself, so this opens its switch.
+    if (airplane) void Linking.sendIntent('android.settings.AIRPLANE_MODE_SETTINGS').catch(() => {});
   };
 
   const stop = () => {
@@ -49,6 +56,9 @@ export function useFocus() {
     setCustom,
     breakMinutes,
     setBreakMinutes,
+    airplane,
+    setAirplane,
+    canOpenAirplane: Platform.OS === 'android',
     blocked,
     canBlock: !wellbeing.isAvailable ? false : !!capabilities?.usageAccess && (!wellbeing.canReadUsage || capabilities.overlay),
     stats: stats.data,

@@ -2,12 +2,17 @@ import { NotFoundException } from '@nestjs/common';
 import { build, stub } from '../../../test/support/mocks';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SettingsService } from '../settings/settings.service';
 import { DevicesService } from './devices.service';
 import { Device } from './entities/device.entity';
 
 describe('DevicesService', () => {
   const notifications = { alert: jest.fn(async () => undefined) };
-  const setup = () => build(DevicesService, [Device, FamilyMember], [stub(NotificationsService, notifications)]);
+  const setup = () =>
+    build(DevicesService, [Device, FamilyMember], [
+      stub(NotificationsService, notifications),
+      stub(SettingsService, { get: jest.fn(async () => ({ language: 'ar' })) }),
+    ]);
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -56,6 +61,7 @@ describe('DevicesService', () => {
     repo(Device).find.mockResolvedValue([{
       id: 'd1', name: 'Phone', lastSeenAt: new Date(Date.now() - 3_600_000),
     }]);
+
     repo(FamilyMember).findOne.mockResolvedValue({
       childId: 'c1', family: { parentId: 'p1' }, child: { name: 'Omar' },
     });
@@ -64,7 +70,35 @@ describe('DevicesService', () => {
 
     expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({
       data: expect.objectContaining({ type: 'DEVICE_UNREACHABLE', childId: 'c1', deviceId: 'd1' }),
-      body: expect.stringContaining('does not confirm that the app was uninstalled'),
+      title: 'لا يمكن الوصول إلى هاتف Omar',
     }));
+  });
+
+  const member = { childId: 'c1', family: { parentId: 'p1' }, child: { name: 'عمر' } };
+
+  it('tells the parent when a child phone stops checking in', async () => {
+    const { subject, repo } = await setup();
+    repo(Device).find.mockResolvedValue([{ id: 'd1', lastSeenAt: new Date(Date.now() - 900_000) }]);
+    repo(FamilyMember).findOne.mockResolvedValue(member);
+    await subject.alertOfflineDevices();
+    expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({
+      title: 'عمر غير متصل بالإنترنت',
+      data: { type: 'DEVICE_OFFLINE', childId: 'c1', deviceId: 'd1' },
+    }));
+  });
+
+  it('accepts a heartbeat only with the token it issued, and reports the phone back online', async () => {
+    const { subject, repo } = await setup();
+    repo(Device).findOne.mockResolvedValue({ id: 'd1' });
+    repo(Device).findOneBy.mockResolvedValue({ id: 'd1' });
+    const { token } = await subject.heartbeatToken('c1', 'd1');
+    const stored = repo(Device).update.mock.calls[0][1].heartbeatTokenHash;
+    repo(Device).findOne.mockResolvedValue({ id: 'd1', heartbeatTokenHash: stored, offlineSince: new Date() });
+    repo(FamilyMember).findOne.mockResolvedValue(member);
+
+    await expect(subject.heartbeat('d1', 'guess')).rejects.toThrow('Unauthorized');
+    expect(notifications.alert).not.toHaveBeenCalled();
+    await subject.heartbeat('d1', token);
+    expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({ title: 'عمر رجع متصلًا بالإنترنت' }));
   });
 });

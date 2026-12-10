@@ -31,7 +31,6 @@ export function ChildHomeScreen() {
       {model.rejected ? (
         <Notice tone="coral" message={model.rejected} actionLabel={t('common:dismiss')} onAction={() => dispatch(dataActions.dismissedRejections())} />
       ) : null}
-      {model.pending ? <Notice tone="primary" message={t('common:pending', { count: model.pending })} /> : null}
       <TimeLeft model={model} />
       <TodayUsage model={model} />
       <Schedule model={model} />

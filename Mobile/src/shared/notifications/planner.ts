@@ -11,6 +11,8 @@ export interface PlannedNotification {
   type: 'TASK' | 'ROUTINE' | 'HABIT' | 'ALARM';
   title: string;
   body: string;
+  /** What is read aloud after the notification sound. */
+  speech: string;
   fireAt: number;
   channel: Channel;
   sourceId: string;
@@ -24,14 +26,30 @@ export interface PlanTexts {
   taskNow: string;
   routine: string;
   habit: string;
+  /** Spoken sentences; without them only the title is read. */
+  speakNow?: string;
+  speakSoon?: string;
 }
+
+/** The words of this language, for every place that plans notifications. */
+export const planTexts = (t: (key: string) => string): PlanTexts => ({
+  task: t('common:reminder.task'),
+  taskNow: t('common:reminder.now'),
+  routine: t('common:reminder.routine'),
+  habit: t('common:reminder.habit'),
+  speakNow: t('common:reminder.speakNow'),
+  speakSoon: t('common:reminder.speakSoon'),
+});
+
+const sentence = (template: string | undefined, title: string, minutes = 0, time = '') =>
+  (template ?? '{title}').replace('{title}', title).replace('{minutes}', String(minutes)).replace('{time}', time);
 
 /** iOS keeps at most 64 pending local notifications; leave room for focus alerts. */
 export const MAX_PENDING = 60;
 const HORIZON_DAYS = 14;
 
 /** The rings still ahead of a parent's alarms, so they sound without a connection. */
-function parentAlarms(data: SnapshotData): PlannedNotification[] {
+function parentAlarms(data: SnapshotData, texts: PlanTexts): PlannedNotification[] {
   return (data.alarms ?? []).flatMap((alarm) => {
     if (!alarm.nextAt) return [];
     const task = data.tasks.find((t) => t.id === alarm.taskId);
@@ -41,6 +59,7 @@ function parentAlarms(data: SnapshotData): PlannedNotification[] {
       type: 'ALARM',
       title: alarm.title,
       body: alarm.body,
+      speech: sentence(texts.speakNow, alarm.title),
       fireAt: Date.parse(alarm.nextAt!) + i * (alarm.repeatMinutes ?? 0) * 60_000,
       channel: 'alarms',
       sourceId: alarm.id,
@@ -68,7 +87,7 @@ export function planNotifications(
   now = new Date(),
 ): PlannedNotification[] {
   const { settings } = data;
-  const alarms = parentAlarms(data);
+  const alarms = parentAlarms(data, texts);
   if (!settings.notificationsEnabled) return upcoming(alarms, now);
   const today = toLocalDate(now);
   const days = dateRange(today, addDays(today, HORIZON_DAYS));
@@ -89,6 +108,7 @@ export function planNotifications(
           reminderId: reminder.id,
         };
         const body = reminder.offsetMinutes ? texts.task.replace('{time}', time) : texts.taskNow;
+        const speech = sentence(reminder.offsetMinutes ? texts.speakSoon : texts.speakNow, task.title, reminder.offsetMinutes, time);
         const ahead = Math.ceil(reminder.offsetMinutes / 1440);
         const occurrenceFrom = addDays(today, -dueDateOffset);
         const occurrenceTo = addDays(today, HORIZON_DAYS + ahead - dueDateOffset);
@@ -96,10 +116,11 @@ export function planNotifications(
           if (!occursOn(task, day) || task.completions.some((c) => c.localDate === day)) continue;
           const reminderDate = !task.startTime && task.date ? addDays(day, dueDateOffset) : day;
           const fireAt = localInstant(reminderDate, time).getTime() - reminder.offsetMinutes * 60_000;
-          plan.push({ ...base, key: `task:${reminder.id}:${day}`, body, fireAt });
+          plan.push({ ...base, key: `task:${reminder.id}:${day}`, body, speech, fireAt });
         }
         if (reminder.snoozedUntil) {
-          plan.push({ ...base, key: `snooze:${reminder.id}`, body: texts.taskNow, fireAt: Date.parse(reminder.snoozedUntil) });
+          const again = sentence(texts.speakNow, task.title);
+          plan.push({ ...base, key: `snooze:${reminder.id}`, body: texts.taskNow, speech: again, fireAt: Date.parse(reminder.snoozedUntil) });
         }
       }
     }
@@ -116,6 +137,7 @@ export function planNotifications(
             type: 'ROUTINE',
             title: item.title,
             body: texts.routine.replace('{time}', item.startTime),
+            speech: sentence(item.reminderOffset ? texts.speakSoon : texts.speakNow, item.title, item.reminderOffset, item.startTime),
             fireAt: localInstant(day, item.startTime).getTime() - item.reminderOffset * 60_000,
             channel: 'reminders',
             sourceId: item.id,
@@ -133,6 +155,7 @@ export function planNotifications(
           type: 'HABIT',
           title: habit.title,
           body: texts.habit,
+          speech: sentence(texts.speakNow, habit.title),
           fireAt: localInstant(day, habit.reminderTime).getTime(),
           channel: 'reminders',
           sourceId: habit.id,
@@ -147,6 +170,7 @@ export function planNotifications(
       type: key.startsWith('habit') ? 'HABIT' : 'ROUTINE',
       title: snooze.title,
       body: texts.taskNow,
+      speech: sentence(texts.speakNow, snooze.title),
       fireAt: Date.parse(snooze.fireAt),
       channel: 'reminders',
       sourceId: key,

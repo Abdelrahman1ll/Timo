@@ -3,6 +3,7 @@ import { user } from '../../../test/support/mocks';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import { AdminKeyGuard } from './helpers/admin-key.guard';
+import { TtsService } from './helpers/tts.service';
 
 describe('NotificationsController', () => {
   const service = { announce: jest.fn(async () => 'ok'), list: jest.fn(async () => 'ok'), markAllRead: jest.fn(async () => 'ok'), markRead: jest.fn(async () => 'ok'), remove: jest.fn(async () => 'ok'), reportDeliveries: jest.fn(async () => 'ok') };
@@ -12,7 +13,7 @@ describe('NotificationsController', () => {
     jest.clearAllMocks();
     const builder = Test.createTestingModule({
       controllers: [NotificationsController],
-      providers: [{ provide: NotificationsService, useValue: service }],
+      providers: [{ provide: NotificationsService, useValue: service }, { provide: TtsService, useValue: {} }],
     });
     builder.overrideGuard(AdminKeyGuard).useValue({ canActivate: () => true });
     controller = (await builder.compile()).get(NotificationsController);

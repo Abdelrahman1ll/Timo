@@ -4,6 +4,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -18,6 +20,7 @@ class MonitorService : Service() {
 
   private val loop = object : Runnable {
     override fun run() {
+      Heartbeat.beat(this@MonitorService)
       val wanted = runCatching { enforcer.tick() }
         .onFailure { Log.w(TAG, "Monitoring tick failed", it) }
         .getOrDefault(true)
@@ -26,11 +29,22 @@ class MonitorService : Service() {
     }
   }
 
+  /** The internet coming back is reported at once, not at the next minute. */
+  private val network = object : ConnectivityManager.NetworkCallback() {
+    override fun onAvailable(available: Network) {
+      handler.postDelayed({ Heartbeat.beat(this@MonitorService, force = true) }, 2000)
+    }
+  }
+
   override fun onCreate() {
     super.onCreate()
     enforcer = Enforcer(this)
     running = true
+    runCatching { connectivity().registerDefaultNetworkCallback(network) }
+      .onFailure { Log.w(TAG, "Cannot watch the network", it) }
   }
+
+  private fun connectivity() = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val rules = enforcer.rules()
@@ -51,7 +65,8 @@ class MonitorService : Service() {
   }
 
   override fun onDestroy() {
-    handler.removeCallbacks(loop)
+    handler.removeCallbacksAndMessages(null)
+    runCatching { connectivity().unregisterNetworkCallback(network) }
     enforcer.stop()
     running = false
     super.onDestroy()

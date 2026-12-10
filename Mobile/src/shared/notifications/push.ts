@@ -9,14 +9,12 @@ import { applyLocally, runSync } from '../services/sync';
 import { dataActions, selectView } from '../store/data';
 import { restoreStore, store } from '../store/store';
 import { confirmRing } from './alarms';
-import { ACTION_DONE, ACTION_SNOOZE } from './scheduler';
+import { ACTION_DONE, ACTION_SNOOZE, speak } from './scheduler';
 import { newId } from '../services/device';
 import { flushOutbox } from '../offline/flush';
 import type { Op } from '../offline/ops';
 import { toLocalDate } from '../domain/dates';
-import * as Speech from 'expo-speech';
-import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
-import { env } from '../config/env';
+import i18n from '../i18n';
 import { wellbeing } from '../../../modules/timo-wellbeing';
 
 const PUSH_TASK = 'timo.push';
@@ -27,8 +25,8 @@ async function showRemovalPrompt(token: string) {
   await SecureStore.setItemAsync(PENDING_REMOVAL_KEY, token);
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: 'Removal authorized',
-      body: 'Your parent authorized app removal. Tap to continue.',
+      title: i18n.t('common:removalPrompt.title'),
+      body: i18n.t('common:removalPrompt.body'),
       data: { type: 'UNINSTALL_AUTH_PROMPT' },
     },
     trigger: null,
@@ -52,7 +50,7 @@ async function consumeRemovalAuthorization(token: string) {
 
 function notificationData(payload: Notifications.NotificationTaskPayload): Record<string, unknown> {
   if ('actionIdentifier' in payload) return payload.notification.request.content.data as Record<string, unknown>;
-  const raw = payload.data as Record<string, unknown>;
+  const raw = (payload.data ?? {}) as Record<string, unknown>;
   if (typeof raw.dataString === 'string') {
     try {
       return { ...raw, ...JSON.parse(raw.dataString) as Record<string, unknown> };
@@ -74,6 +72,10 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(PUSH_TASK, async (
   const token = incoming.type === 'UNINSTALL_AUTHORIZATION' && typeof incoming.token === 'string' ? incoming.token : null;
   if (token && AppState.currentState !== 'active' && store.getState().session.user?.role === 'CHILD') {
     await showRemovalPrompt(token);
+  }
+  // A closed app has no one else to read a server message aloud.
+  if (typeof incoming.speechText === 'string' && AppState.currentState !== 'active') {
+    await speak(incoming.speechText);
   }
   await runSync();
   // No screen is mounted to react to the new data, so alarms and rules are applied here.
@@ -151,31 +153,16 @@ export function listenForNotifications() {
   }
   const response = Notifications.addNotificationResponseReceivedListener(handleResponse);
   const received = Notifications.addNotificationReceivedListener((notification) => {
-    const data = notification.request.content.data as { type?: string; token?: string; speechText?: string; speechUrl?: string };
+    const data = notification.request.content.data as { type?: string; token?: string; speechText?: string };
     if (data?.type === 'UNINSTALL_AUTHORIZATION' && typeof data.token === 'string') {
       if (store.getState().session.user?.role === 'CHILD') void showRemovalPrompt(data.token);
       return;
     }
-    if (data?.speechText) {
-      void (async () => {
-        try {
-          await setAudioModeAsync({ playsInSilentMode: true });
-          if (data.speechUrl) {
-            const base = env.apiUrl.replace(/\/api\/v1\/?$/, '');
-            const player = createAudioPlayer(`${base}${data.speechUrl}`);
-            player.play();
-          } else {
-            Speech.speak(data.speechText!, { language: 'en-US' });
-          }
-        } catch {
-          Speech.speak(data.speechText!, { language: 'en-US' });
-        }
-      })();
-    }
+    if (data?.speechText) void speak(data.speechText);
     if (data?.type === 'LIVE') return liveNudge();
     // News about a child, shown to their parent: refresh what the family pages hold.
-    if (data?.type === 'FAMILY' || data?.type === 'FAMILY_TASK') {
-      store.dispatch(api.util.invalidateTags(['Family']));
+    if (data?.type === 'FAMILY' || data?.type === 'FAMILY_TASK' || /^(DEVICE_|PHONE_LIMIT)/.test(data?.type ?? '')) {
+      store.dispatch(api.util.invalidateTags(['Family', 'Notifications']));
       return;
     }
     if (data?.type === 'SYNC' || data?.type === 'ANNOUNCEMENT') {

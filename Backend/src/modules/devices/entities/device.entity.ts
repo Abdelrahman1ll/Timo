@@ -21,6 +21,12 @@ export class Device {
   @Column({ type: 'int', default: 0 }) syncedVersion!: number;
   @Column({ ...timestamp, nullable: true }) lastSyncAt!: Date | null;
   @Column({ ...timestamp, default: currentTimestamp }) lastSeenAt!: Date;
+  /** When the phone's background service last said it is online; null if it never has. */
+  @Column({ ...timestamp, nullable: true }) lastHeartbeatAt!: Date | null;
+  /** Set while the parent has been told the phone is offline. */
+  @Column({ ...timestamp, nullable: true }) offlineSince!: Date | null;
+  /** Lets the background service check in without the account's sign-in. */
+  @Column({ ...varchar(64), nullable: true, select: false }) heartbeatTokenHash?: string | null;
   /** Permission and capability snapshot reported by the device. */
   @Column({ type: 'json', nullable: true }) capabilities!: Record<string, boolean> | null;
   @Created() createdAt!: Date;
