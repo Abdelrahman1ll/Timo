@@ -71,6 +71,7 @@ export function useChildHome() {
     work: parentWork(view.tasks, today),
     overdue: overdueTasks(view.tasks, today, now),
     alarms: alarms.slice(0, SHOWN_ALARMS),
+    unread: inbox.data?.unread ?? 0,
     recent: (inbox.data?.items ?? []).filter((n) => n.type === 'ALARM').slice(0, SHOWN_ALARMS),
     toggle: (task: Occurrence) =>
       commit({ type: 'task.complete', id: task.id, date: task.occurrenceDate, completed: !task.completed }),

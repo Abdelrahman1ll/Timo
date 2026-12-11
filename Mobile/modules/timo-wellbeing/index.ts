@@ -85,6 +85,9 @@ export type SpeechResult = 'spoken' | 'silent' | 'noVoice';
 
 type LiveEvent = 'onLiveStop' | 'onLiveTick';
 
+/** Empty when the child has not answered outside the app. */
+export type LiveAnswer = 'allow' | 'decline' | '';
+
 interface TimoWellbeingNative {
   getCapabilities(): Promise<Capabilities>;
   requestPermission(kind: PermissionKind): Promise<void>;
@@ -108,6 +111,7 @@ interface TimoWellbeingNative {
   allowSettingsChange?(): Promise<void>;
   startLiveNotice?(kind: string, title: string, body: string, stop: string): Promise<void>;
   stopLiveNotice?(): Promise<void>;
+  takeLiveAnswer?(sessionId: string): Promise<LiveAnswer>;
   addListener?(event: LiveEvent, listener: () => void): { remove(): void };
   getInstalledApps?(): Promise<InstalledApp[]>;
   getUsage?(startMs: number, endMs: number): Promise<AppUsage[]>;
@@ -148,6 +152,8 @@ export const wellbeing = {
   startLiveNotice: (kind: string, title: string, body: string, stop: string) =>
     native?.startLiveNotice?.(kind, title, body, stop) ?? Promise.resolve(),
   stopLiveNotice: () => native?.stopLiveNotice?.() ?? Promise.resolve(),
+  /** Android: closes the request window shown over other apps and returns what the child tapped there. */
+  takeLiveAnswer: (sessionId: string) => native?.takeLiveAnswer?.(sessionId) ?? Promise.resolve<LiveAnswer>(''),
   onLive: (event: LiveEvent, listener: () => void): (() => void) => {
     const subscription = native?.addListener?.(event, listener);
     return () => subscription?.remove();

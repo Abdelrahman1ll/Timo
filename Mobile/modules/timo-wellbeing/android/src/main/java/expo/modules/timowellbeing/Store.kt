@@ -85,6 +85,11 @@ class Store(context: Context) {
     get() = prefs.getString("heartbeat", null)
     set(value) = prefs.edit().putString("heartbeat", value).apply()
 
+  /** What the child tapped in the window over other apps, until the app picks it up. */
+  var liveAnswer: String?
+    get() = prefs.getString("liveAnswer", null)
+    set(value) = prefs.edit().putString("liveAnswer", value).apply()
+
   /** What is to be read aloud and when, kept to re-arm it after a restart. */
   fun speech(group: String): String = prefs.getString("speech.$group", "[]")!!
 

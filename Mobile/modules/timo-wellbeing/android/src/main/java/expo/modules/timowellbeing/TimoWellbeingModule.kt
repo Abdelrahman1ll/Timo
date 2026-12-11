@@ -40,6 +40,10 @@ class TimoWellbeingModule : Module() {
       LiveService.stop(context)
     }
 
+    AsyncFunction("takeLiveAnswer") { sessionId: String ->
+      LiveAsk.take(context, sessionId)
+    }
+
     AsyncFunction("getCapabilities") {
       mapOf(
         "usageAccess" to Permissions.usageAccess(context),

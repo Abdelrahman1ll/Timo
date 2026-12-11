@@ -27,7 +27,7 @@ export function ChildHomeScreen() {
       testID="home-screen"
       title={t('greeting', { name: model.name })}
       subtitle={formatDate(model.today, i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })}
-      action={<IconButton icon={Bell} label={t('notifications')} onPress={() => router.push('/notifications')} testID="home-notifications" />}
+      action={<IconButton icon={Bell} label={t('notifications')} onPress={() => router.push('/notifications')} testID="home-notifications" count={model.unread} />}
     >
       {model.rejected ? (
         <Notice tone="coral" message={model.rejected} actionLabel={t('common:dismiss')} onAction={() => dispatch(dataActions.dismissedRejections())} />

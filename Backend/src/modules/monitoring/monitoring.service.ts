@@ -15,7 +15,7 @@ import { iceServers } from './helpers/ice-servers';
 import { view, type Facing, type LiveSession, type Party } from './helpers/live-session';
 import { requestText } from './helpers/request-text';
 import { cameraAnswer, childOffer, receivesOnly } from './helpers/sdp';
-import { SessionStore } from './helpers/session-store';
+import { ANSWER_MS, SessionStore } from './helpers/session-store';
 
 const MOST_SIGNALS = 200;
 
@@ -63,7 +63,14 @@ export class MonitoringService {
     };
     this.store.add(session);
     const childOnline = await this.notifications.isOnline(childId, device.id);
-    await this.notifications.pushToUser(childId, { ...requestText(language, parentName, kind), data: { type: 'LIVE' } });
+    const { title, body, ask, allow, decline } = requestText(language, parentName, kind);
+    // Sent the way reminders are, so Android runs the app's own code even when it is closed.
+    await this.notifications.pushToUser(childId, {
+      title,
+      body,
+      data: { type: 'LIVE', sessionId: session.id, title, ask, allow, decline },
+      reminder: { tag: `live:${session.id}`, channelId: 'reminders-s1v1', categoryId: 'timo.family', sound: true, ttlSeconds: ANSWER_MS / 1000 },
+    });
     this.logger.log(JSON.stringify({ type: 'live_audit', action: 'started', sessionId: session.id, kind, parentId: user.id, childId, childOnline }));
     return { ...view(session), childOnline, iceServers: this.iceFor(session.id) };
   }

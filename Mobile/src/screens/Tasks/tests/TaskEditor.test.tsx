@@ -17,6 +17,18 @@ describe('TaskEditor', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: 'Call mum', priority: 'URGENT' }));
   });
 
+  it('spins only the button that was pressed', async () => {
+    const editor = (busy: boolean) => (
+      <TaskEditor {...props} isNew={false} busy={busy} initial={{ ...emptyTask('t', null), title: 'Call mum' }} onSave={jest.fn()} />
+    );
+    const view = await renderWithApp(editor(false));
+    await fireEvent.press(screen.getByTestId('task-save'));
+    await view.rerender(editor(true));
+    expect(screen.getByTestId('task-save').props.accessibilityState.busy).toBe(true);
+    expect(screen.getByTestId('task-postpone').props.accessibilityState.busy).toBe(false);
+    expect(screen.getByTestId('task-delete').props.accessibilityState.busy).toBe(false);
+  });
+
   it('shows independent start and due date/time pickers', async () => {
     await renderWithApp(<TaskEditor {...props} initial={emptyTask('t', '2026-12-08')} onSave={jest.fn()} />);
     expect(screen.getByTestId('task-start-date')).toBeTruthy();

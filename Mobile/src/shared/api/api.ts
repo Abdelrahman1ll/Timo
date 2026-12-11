@@ -163,7 +163,8 @@ export const api = createApi({
 
     notifications: build.query<{ items: NotificationItem[]; unread: number }, void>({
       query: () => '/notifications?limit=50',
-      providesTags: ['Notifications'],
+      // Also tagged Server, so the count on the bell is fresh after every sync.
+      providesTags: ['Notifications', 'Server'],
     }),
     markRead: build.mutation<void, string>({
       query: (id) => ({ url: `/notifications/${id}/read`, method: 'POST' }),

@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { api } from '../../../shared/api/api';
 import { toLocalDate } from '../../../shared/domain/dates';
 import { makeTask, renderWithApp, signedInStore, USER } from '../../../shared/testing/app';
 import { sessionActions } from '../../../shared/store/session';
@@ -11,6 +12,13 @@ describe('HomeScreen', () => {
     expect(screen.getByTestId('home-task-Write report')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-notifications'));
     expect(router.push).toHaveBeenCalledWith('/notifications');
+  });
+
+  it('counts unread notifications on the bell', async () => {
+    jest.spyOn(api, 'useNotificationsQuery').mockReturnValue({ data: { items: [], unread: 3 }, refetch: jest.fn() } as never);
+    await renderWithApp(<HomeScreen />, signedInStore());
+    expect(screen.getByText('3')).toBeTruthy();
+    jest.restoreAllMocks();
   });
 
   it('gives a child the same home dashboard layout', async () => {

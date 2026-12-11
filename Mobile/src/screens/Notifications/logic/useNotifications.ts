@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking } from 'react-native';
 import { api } from '../../../shared/api/api';
@@ -23,6 +23,16 @@ export function useNotifications() {
   }), []);
   useEffect(() => void check(false), [check]);
 
+  // Having looked at them is reading them. Done on the way out, so the new ones stay marked while on screen.
+  const unread = inbox.data?.unread ?? 0;
+  const leaving = useRef(() => {});
+  useEffect(() => {
+    leaving.current = () => {
+      if (unread) void markAll();
+    };
+  }, [unread, markAll]);
+  useEffect(() => () => leaving.current(), []);
+
   return {
     allowed,
     enabled: view.settings.notificationsEnabled,
@@ -37,7 +47,7 @@ export function useNotifications() {
       now,
     ).slice(0, 10),
     items: inbox.data?.items ?? [],
-    unread: inbox.data?.unread ?? 0,
+    unread,
     offline: inbox.isError,
     markRead: (id: string) => void markRead(id),
     markAll: () => void markAll(),

@@ -13,7 +13,7 @@ export interface PushMessage {
   body?: string;
   data: Record<string, string>;
   /** A reminder that must look and behave like the app's own local notification. */
-  reminder?: { tag: string; channelId: string; categoryId: string; sound: boolean };
+  reminder?: { tag: string; channelId: string; categoryId: string; sound: boolean; ttlSeconds?: number };
 }
 
 /** A reminder delivered much later than this is only noise. */
@@ -34,7 +34,7 @@ export function fcmMessage({ title, body, data, reminder }: PushMessage) {
         categoryId: reminder.categoryId,
         body: JSON.stringify(data),
       },
-      android: { priority: 'high' as const, ttl: REMINDER_TTL_SECONDS * 1000 },
+      android: { priority: 'high' as const, ttl: (reminder.ttlSeconds ?? REMINDER_TTL_SECONDS) * 1000 },
     };
   }
   return { data, ...(title ? { notification: { title, body } } : {}), android: { priority: 'high' as const } };
@@ -53,7 +53,7 @@ export function apnsRequest({ title, body, data, reminder }: PushMessage, nowMs 
     'apns-push-type': silent ? 'background' : 'alert',
     'apns-priority': silent ? '5' : '10',
     ...(reminder
-      ? { 'apns-collapse-id': reminder.tag, 'apns-expiration': String(Math.floor(nowMs / 1000) + REMINDER_TTL_SECONDS) }
+      ? { 'apns-collapse-id': reminder.tag, 'apns-expiration': String(Math.floor(nowMs / 1000) + (reminder.ttlSeconds ?? REMINDER_TTL_SECONDS)) }
       : {}),
   };
   // expo-notifications exposes `body` as the notification data.

@@ -62,7 +62,7 @@ const dateFilter = (from?: string, to?: string) =>
 
 const addReminders = async (manager: EntityManager, taskId: string, reminders: Pick<ReminderInputDto, 'offsetMinutes' | 'isAlarm'>[]) => {
   const repo = manager.getRepository(TaskReminder);
-  for (const { offsetMinutes, isAlarm } of reminders) await repo.insert({ taskId, offsetMinutes, isAlarm: isAlarm ?? false });
+  for (const { offsetMinutes, isAlarm } of reminders) await repo.insert({ taskId, offsetMinutes, isAlarm: isAlarm ?? true });
 };
 
 @Injectable()

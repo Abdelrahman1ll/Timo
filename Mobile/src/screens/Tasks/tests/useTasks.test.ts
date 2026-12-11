@@ -1,4 +1,5 @@
-import { act } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
+import * as Notifications from 'expo-notifications';
 import { router, useLocalSearchParams } from 'expo-router';
 import { addDays, toLocalDate } from '../../../shared/domain/dates';
 import { makeTask, queued, renderLogic, signedInStore, USER } from '../../../shared/testing/app';
@@ -28,6 +29,18 @@ describe('useTasks', () => {
     await act(async () => result.current.remove('new'));
     expect(result.current.list.map((t) => t.id)).not.toContain('new');
     expect(queued(store)).toEqual([]);
+  });
+
+  it('notifies after a save', async () => {
+    jest.mocked(Notifications.scheduleNotificationAsync).mockClear();
+    const { result } = await renderLogic(useTasks, signedInStore());
+    await act(async () => result.current.create());
+    await act(async () => result.current.save({ ...emptyTask('new', today), title: 'Plan' }));
+    await waitFor(() =>
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ content: expect.objectContaining({ title: 'Task added', body: 'Plan' }) }),
+      ),
+    );
   });
 
   it('opens a parent\u2019s task to read, not to edit', async () => {

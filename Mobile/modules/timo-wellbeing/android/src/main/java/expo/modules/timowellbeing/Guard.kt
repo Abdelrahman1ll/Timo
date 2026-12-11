@@ -5,6 +5,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.telecom.TelecomManager
@@ -36,6 +37,11 @@ class GuardAdminReceiver : DeviceAdminReceiver() {
 
 object Guard {
   private const val TAG = "TimoWellbeing"
+  private val DEVICE_RESTRICTIONS = listOf(
+    UserManager.DISALLOW_SAFE_BOOT,
+    UserManager.DISALLOW_DEBUGGING_FEATURES,
+    UserManager.DISALLOW_FACTORY_RESET,
+  )
 
   fun component(context: Context) = ComponentName(context, GuardAdminReceiver::class.java)
 
@@ -55,12 +61,7 @@ object Guard {
     val policy = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
     if (!policy.isDeviceOwnerApp(context.packageName)) return false
     val restrictions = policy.getUserRestrictions(component(context))
-    return listOf(
-      UserManager.DISALLOW_APPS_CONTROL,
-      UserManager.DISALLOW_SAFE_BOOT,
-      UserManager.DISALLOW_DEBUGGING_FEATURES,
-      UserManager.DISALLOW_FACTORY_RESET,
-    ).all(restrictions::getBoolean)
+    return DEVICE_RESTRICTIONS.all(restrictions::getBoolean)
   }
 
   fun wholePhoneLimitActive(context: Context): Boolean =
@@ -113,12 +114,12 @@ object Guard {
       policy.setUninstallBlocked(component(context), context.packageName, blocked)
     }
     val restrictions = policy.getUserRestrictions(component(context))
-    listOf(
-      UserManager.DISALLOW_APPS_CONTROL,
-      UserManager.DISALLOW_SAFE_BOOT,
-      UserManager.DISALLOW_DEBUGGING_FEATURES,
-      UserManager.DISALLOW_FACTORY_RESET,
-    ).forEach { restriction ->
+    // Earlier versions set this, which stopped every app on the phone being uninstalled.
+    if (restrictions.getBoolean(UserManager.DISALLOW_APPS_CONTROL)) {
+      policy.clearUserRestriction(component(context), UserManager.DISALLOW_APPS_CONTROL)
+    }
+    protectFromForceStop(context, blocked)
+    DEVICE_RESTRICTIONS.forEach { restriction ->
       val active = restrictions.getBoolean(restriction)
       if (active != blocked) {
         if (blocked) policy.addUserRestriction(component(context), restriction)
@@ -127,20 +128,26 @@ object Guard {
     }
   }
 
+  /** Stops force-stop and clear-data for Timo alone. Device Owner only; Android 11 and later. */
+  private fun protectFromForceStop(context: Context, protect: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    val policy = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    val packages = if (protect) listOf(context.packageName) else emptyList()
+    if (policy.getUserControlDisabledPackages(component(context)) != packages) {
+      policy.setUserControlDisabledPackages(component(context), packages)
+    }
+  }
+
   /**
-   * The screens that lead to removing the app: turning off its administrator
-   * access (Android refuses to uninstall while that is on) and the uninstaller.
+   * The screens that turn off administrator access, which is what stops Android uninstalling Timo.
+   * The uninstaller is deliberately not one of them: it cannot be told apart per app.
    */
-  fun isRemovalScreen(packageName: String?, className: String?): Boolean {
+  fun isAdminScreen(packageName: String?, className: String?): Boolean {
     if (packageName == null || className == null) return false
     val system = packageName.contains("settings") || packageName.contains("packageinstaller") ||
       packageName.contains("securitycenter") || packageName.contains("systemmanager")
-    return system && (className.contains("DeviceAdmin") || className.contains("Uninstall"))
+    return system && className.contains("DeviceAdmin")
   }
-
-  /** The system's "uninstall this app?" dialog. */
-  fun isUninstallScreen(packageName: String?, className: String?): Boolean =
-    isRemovalScreen(packageName, className) && className?.contains("Uninstall") == true
 
   /** The screens that switch off what the removal guard needs: usage access and drawing over other apps. */
   fun isPermissionScreen(packageName: String?, className: String?): Boolean {
@@ -188,12 +195,9 @@ object Guard {
     enforceWholePhoneLimit(context, false)
     Store(context).guardEnabled = false
     policy.setUninstallBlocked(component(context), context.packageName, false)
-    listOf(
-      UserManager.DISALLOW_APPS_CONTROL,
-      UserManager.DISALLOW_SAFE_BOOT,
-      UserManager.DISALLOW_DEBUGGING_FEATURES,
-      UserManager.DISALLOW_FACTORY_RESET,
-    ).forEach { policy.clearUserRestriction(component(context), it) }
+    protectFromForceStop(context, false)
+    (DEVICE_RESTRICTIONS + UserManager.DISALLOW_APPS_CONTROL)
+      .forEach { policy.clearUserRestriction(component(context), it) }
     policy.clearDeviceOwnerApp(context.packageName)
     activity.startActivity(uninstallIntent)
   }

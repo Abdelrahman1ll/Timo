@@ -91,6 +91,11 @@ export async function checkRequest() {
   if (sharing()) return;
   if (session?.status === 'REQUESTED') {
     if (share.phase !== 'requested' || share.session?.id !== session.id) set({ phase: 'requested', session, problem: null });
+    // Capture may only start with the app on screen, so an answer given outside it is acted on here.
+    if (AppState.currentState !== 'active') return;
+    const answer = await wellbeing.takeLiveAnswer(session.id);
+    if (answer === 'allow') await allowSharing();
+    else if (answer === 'decline') await declineSharing();
     return;
   }
   if (session) {

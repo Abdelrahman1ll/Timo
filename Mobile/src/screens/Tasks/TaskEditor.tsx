@@ -38,11 +38,14 @@ export function TaskEditor({
   const [task, setTask] = useState(initial);
   const [categoryName, setCategoryName] = useState('');
   const [error, setError] = useState<TaskError | null>(null);
+  // Only the button that was pressed spins; the others stay as they are.
+  const [pressed, setPressed] = useState<'save' | 'postpone' | 'delete' | 'category' | null>(null);
   const set = (patch: Partial<TaskInput>) => setTask((current) => ({ ...current, ...patch }));
 
   const addCategory = async () => {
     const name = categoryName.trim();
     if (!name) return;
+    setPressed('category');
     const existing = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
     const categoryId = existing?.id ?? await onCreateCategory(name, categoryColors[categories.length % categoryColors.length]);
     if (!categoryId) return;
@@ -53,7 +56,9 @@ export function TaskEditor({
   const save = () => {
     const problem = validateTask(task);
     setError(problem);
-    if (!problem) onSave(task);
+    if (problem) return;
+    setPressed('save');
+    onSave(task);
   };
 
   return (
@@ -80,7 +85,7 @@ export function TaskEditor({
         </View>
       </Field>
       <Input label={t('newCategory')} value={categoryName} onChangeText={setCategoryName} onSubmitEditing={() => void addCategory()} maxLength={60} />
-      {categoryName.trim() ? <Button kind="secondary" label={t('addCategory')} onPress={() => void addCategory()} loading={busy} /> : null}
+      {categoryName.trim() ? <Button kind="secondary" label={t('addCategory')} onPress={() => void addCategory()} loading={busy && pressed === 'category'} /> : null}
       <Field label={t('repeat')}>
         <View style={wrap}>
           {RECURRENCES.map((r) => (
@@ -109,11 +114,29 @@ export function TaskEditor({
       <Input label={t('notes')} value={task.notes ?? ''} onChangeText={(v) => set({ notes: v || null })} multiline />
       {error ? <Notice testID="task-error" tone="coral" message={t(`errors.${error}`)} /> : null}
       {failure ? <Notice testID="task-save-error" tone="coral" message={failure} /> : null}
-      <Button testID="task-save" label={t('common:save')} onPress={save} loading={busy} />
+      <Button testID="task-save" label={t('common:save')} onPress={save} loading={busy && pressed === 'save'} />
       {!isNew ? (
         <>
-          <Button testID="task-postpone" kind="secondary" label={t('postpone')} onPress={() => void onPostpone(task.id)} loading={busy} />
-          <Button testID="task-delete" kind="danger" label={t('remove')} onPress={() => void onDelete(task.id)} loading={busy} />
+          <Button
+            testID="task-postpone"
+            kind="secondary"
+            label={t('postpone')}
+            onPress={() => {
+              setPressed('postpone');
+              void onPostpone(task.id);
+            }}
+            loading={busy && pressed === 'postpone'}
+          />
+          <Button
+            testID="task-delete"
+            kind="danger"
+            label={t('remove')}
+            onPress={() => {
+              setPressed('delete');
+              void onDelete(task.id);
+            }}
+            loading={busy && pressed === 'delete'}
+          />
         </>
       ) : null}
     </View>

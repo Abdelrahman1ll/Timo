@@ -38,7 +38,7 @@ function PersonalHome() {
       testID="home-screen"
       title={t('greeting', { name: home.name })}
       subtitle={formatDate(home.today, i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })}
-      action={<IconButton icon={Bell} label={t('upcoming')} onPress={() => router.push('/notifications')} testID="home-notifications" />}
+      action={<IconButton icon={Bell} label={t('upcoming')} onPress={() => router.push('/notifications')} testID="home-notifications" count={home.unread} />}
     >
       {home.rejected ? (
         <Notice tone="coral" message={home.rejected} actionLabel={t('common:dismiss')} onAction={() => dispatch(dataActions.dismissedRejections())} />

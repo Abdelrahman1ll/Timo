@@ -50,7 +50,13 @@ describe('MonitoringService', () => {
 
   it('asks the child and shares nothing before they agree', async () => {
     const { service, id } = await open();
-    expect(notifications.pushToUser).toHaveBeenCalledWith('c1', expect.objectContaining({ data: { type: 'LIVE' } }));
+    expect(notifications.pushToUser).toHaveBeenCalledWith(
+      'c1',
+      expect.objectContaining({
+        data: expect.objectContaining({ type: 'LIVE', sessionId: id }),
+        reminder: expect.objectContaining({ ttlSeconds: 120 }),
+      }),
+    );
     expect(service.pending(child).session).toMatchObject({ id, status: 'REQUESTED', parentName: 'Mona' });
     await expect(service.signal(child, id, { type: 'offer', sdp: 'x' })).rejects.toThrow(ConflictException);
     await expect(service.accept(parent, id)).rejects.toThrow(NotFoundException);

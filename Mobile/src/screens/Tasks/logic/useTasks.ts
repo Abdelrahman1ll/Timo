@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Priority } from '../../../shared/api/types';
 import { addDays } from '../../../shared/domain/dates';
 import { occurrencesOn, overdueTasks, type Occurrence } from '../../../shared/domain/recurrence';
 import { useNow } from '../../../shared/hooks/useNow';
+import { confirmChange } from '../../../shared/notifications/scheduler';
 import type { TaskInput } from '../../../shared/offline/ops';
 import { newId } from '../../../shared/services/device';
 import { useAppSelector, useCommit, useFormCommit, useView } from '../../../shared/store/hooks';
@@ -19,6 +21,7 @@ export interface Editing {
 }
 
 export function useTasks() {
+  const { t: translate } = useTranslation('tasks');
   const view = useView();
   const canSelectTasks = useAppSelector((state) => state.session.user?.role === 'PARENT');
   const commit = useCommit();
@@ -153,13 +156,20 @@ export function useTasks() {
         key: editing.submissionKey,
         op: { type: 'task.save', task: { ...task, title: task.title.trim() }, isNew: editing.isNew },
       }]);
-      if (saved) setEditing(null);
+      if (saved) {
+        setEditing(null);
+        void confirmChange(translate(editing.isNew ? 'notice.added' : 'notice.saved'), task.title.trim());
+      }
       return saved;
     },
     remove: async (id: string) => {
       if (!editing) return false;
+      const { title } = editing.task;
       const removed = await formCommit.submit([{ key: `${editing.submissionKey}:delete`, op: { type: 'task.delete', id } }]);
-      if (removed) setEditing(null);
+      if (removed) {
+        setEditing(null);
+        void confirmChange(translate('notice.removed'), title);
+      }
       return removed;
     },
     postpone: async (id: string) => {
@@ -170,7 +180,10 @@ export function useTasks() {
         key: `${editing.submissionKey}:postpone`,
         op: { type: 'task.postpone', id, occurrenceDate, date: addDays(occurrenceDate > today ? occurrenceDate : today, 1), copyId: newId() },
       }]);
-      if (postponed) setEditing(null);
+      if (postponed) {
+        setEditing(null);
+        void confirmChange(translate('notice.postponed'), task.title);
+      }
       return postponed;
     },
     toggle: (task: Occurrence) => {

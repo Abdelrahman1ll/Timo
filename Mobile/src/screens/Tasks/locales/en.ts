@@ -40,6 +40,7 @@ export default {
   markOpen: 'Mark as not done',
   postpone: 'Move to tomorrow',
   remove: 'Delete task',
+  notice: { added: 'Task added', saved: 'Task saved', postponed: 'Task moved to tomorrow', removed: 'Task deleted' },
   selectTask: 'Select task',
   deselectTask: 'Deselect task',
   selectAll: 'Select all',

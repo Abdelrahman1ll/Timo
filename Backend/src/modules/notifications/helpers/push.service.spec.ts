@@ -21,6 +21,12 @@ describe('push payloads', () => {
     expect(JSON.parse(payload).aps).toMatchObject({ alert: { title: 'Report' }, sound: 'default', category: 'timo.reminder' });
   });
 
+  it('lets a short-lived message expire sooner', () => {
+    const brief = { ...reminder, reminder: { ...reminder.reminder, ttlSeconds: 120 } };
+    expect(fcmMessage(brief).android).toMatchObject({ ttl: 120_000 });
+    expect(apnsRequest(brief, 0).headers['apns-expiration']).toBe('120');
+  });
+
   it('keeps sync messages silent', () => {
     const silent = { data: { type: 'SYNC' } };
     expect(fcmMessage(silent)).not.toHaveProperty('notification');

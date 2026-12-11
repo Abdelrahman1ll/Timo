@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { AppState, PermissionsAndroid, Platform, type AppStateStatus } from 'react-native';
 import { io } from 'socket.io-client';
+import { wellbeing } from '../../../modules/timo-wellbeing';
 import { api } from '../api/api';
 import { allowSharing, checkRequest, currentShare, sharing, stopSharing } from '../live/childShare';
 import { createLink, webrtc } from '../live/peer';
@@ -152,6 +153,11 @@ describe('live viewing', () => {
       return reply({ ...session, status: 'ACTIVE', signals: [] });
     });
 
+  // The test preset defines `currentState` as a mock function, so it is overwritten and put back.
+  const originalState = AppState.currentState;
+  const appIs = (state: AppStateStatus) => void (AppState.currentState = state);
+  afterEach(() => void (AppState.currentState = originalState));
+
   beforeEach(async () => {
     await tokenStore.set({ accessToken: 'a', refreshToken: 'r' });
     const user = { id: 'c1', role: 'CHILD' } as Parameters<typeof sessionActions.signedIn>[0]['user'];
@@ -197,6 +203,30 @@ describe('live viewing', () => {
     await stopSharing();
     expect(peer.close).toHaveBeenCalled();
     expect(calls()).toContain('sessions/s1/end');
+  });
+
+  it('carries out what the child tapped over another app, once Timo is on screen', async () => {
+    const take = jest.spyOn(wellbeing, 'takeLiveAnswer').mockResolvedValue('allow');
+    appIs('background');
+    await checkRequest();
+    expect(take).not.toHaveBeenCalled();
+    expect(currentShare().phase).toBe('requested');
+
+    appIs('active');
+    await checkRequest();
+    expect(take).toHaveBeenCalledWith('s1');
+    expect(currentShare().phase).toBe('establishing_media');
+    take.mockRestore();
+  });
+
+  it('declines when the child tapped Decline over another app', async () => {
+    const take = jest.spyOn(wellbeing, 'takeLiveAnswer').mockResolvedValue('decline');
+    appIs('active');
+    await checkRequest();
+    expect(calls()).toContain('sessions/s1/decline');
+    expect(currentShare().phase).toBe('idle');
+    expect(webrtc().mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    take.mockRestore();
   });
 
   it('shares nothing when the child refuses camera permission', async () => {

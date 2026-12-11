@@ -32,8 +32,9 @@ class TimoMessagingService : ExpoFirebaseMessagingService() {
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     val store = Store(this)
     super.onMessageReceived(withChosenChannel(remoteMessage, store))
-    if (store.notificationSound != "voice") return
     val data = remoteMessage.data["body"]?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+    if (data.optString("type") == "LIVE") LiveAsk.show(this, data)
+    if (store.notificationSound != "voice") return
     val text = data.optString("speechText")
     if (text.isEmpty()) return
     val key = data.optString("key").ifEmpty { remoteMessage.data["tag"] ?: text }

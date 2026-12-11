@@ -5,6 +5,7 @@ import { api } from '../../../shared/api/api';
 import { errorMessage } from '../../../shared/api/baseQuery';
 import type { AssignedTask } from '../../../shared/api/types';
 import { useNow } from '../../../shared/hooks/useNow';
+import { confirmChange } from '../../../shared/notifications/scheduler';
 import type { TaskInput } from '../../../shared/offline/ops';
 import { newId } from '../../../shared/services/device';
 import { emptyTask } from '../../Tasks/logic/taskForm';
@@ -75,10 +76,15 @@ export function useChildTasks() {
       if (!date) return setFailure(t('errors.due'));
       const body = toAssigned({ ...task, date });
       const taskId = editing?.isNew ? undefined : task.id;
-      if (await attempt(() => saveTask({ childId, taskId, task: body }).unwrap())) setEditing(null);
+      if (!(await attempt(() => saveTask({ childId, taskId, task: body }).unwrap()))) return;
+      setEditing(null);
+      void confirmChange(t(taskId ? 'tasks:notice.saved' : 'tasks:notice.added'), body.title);
     },
     removeTask: async (taskId: string) => {
-      if (await attempt(() => removeTask({ childId, taskId }).unwrap())) setEditing(null);
+      const title = editing?.task.title ?? '';
+      if (!(await attempt(() => removeTask({ childId, taskId }).unwrap()))) return;
+      setEditing(null);
+      void confirmChange(t('tasks:notice.removed'), title);
     },
     sendAlarm: async (draft: AlarmDraft) => {
       const result = toAlarm(draft);

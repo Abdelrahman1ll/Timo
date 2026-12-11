@@ -69,6 +69,6 @@ export function toggleReminder(task: TaskInput, offsetMinutes: number, newId: ()
     ...task,
     reminders: exists
       ? task.reminders.filter((r) => r.offsetMinutes !== offsetMinutes)
-      : [...task.reminders, { id: newId(), offsetMinutes, isAlarm: task.reminders[0]?.isAlarm ?? false, snoozedUntil: null }],
+      : [...task.reminders, { id: newId(), offsetMinutes, isAlarm: task.reminders[0]?.isAlarm ?? true, snoozedUntil: null }],
   };
 }

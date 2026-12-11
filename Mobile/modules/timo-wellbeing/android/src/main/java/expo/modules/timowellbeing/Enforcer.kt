@@ -98,12 +98,11 @@ class Enforcer(private val context: Context) {
     if (wholePhoneBlocked && !Guard.removalAllowed(context)) return lockPhone(rules!!, app)
     // The lock screen sits over the launcher, so nothing else would take it away once the time is back.
     if (overlay.isShowing(PHONE_LOCK)) overlay.hide()
-    // The uninstaller is always covered. The administrator and permission screens only once
-    // protection is on, or it could never be switched on.
-    val guarded = Guard.isUninstallScreen(app, usage.foregroundClass) || (
-      Guard.adminActive(context) &&
-        (Guard.isRemovalScreen(app, usage.foregroundClass) || Guard.isPermissionScreen(app, usage.foregroundClass))
-      )
+    // Android itself refuses to uninstall Timo while it is an administrator, so the uninstaller is
+    // left alone: other apps can be removed freely. Only the ways to switch that protection off are
+    // covered, and only once it is on, or it could never be switched on.
+    val guarded = Guard.adminActive(context) &&
+      (Guard.isAdminScreen(app, usage.foregroundClass) || Guard.isPermissionScreen(app, usage.foregroundClass))
     if (store.guardEnabled && guarded && !Guard.removalAllowed(context)) return blockRemoval(moment)
     if (rules == null) {
       // The removal screen was covered and left for the launcher: its message stays until answered.

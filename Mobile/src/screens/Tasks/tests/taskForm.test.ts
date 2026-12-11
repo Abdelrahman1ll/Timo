@@ -6,7 +6,7 @@ const base = emptyTask('t', '2026-12-05');
 describe('taskForm', () => {
   it('reminds at the time as soon as a task gets one, and forgets it with the time', () => {
     const timed = withTime(base, { startTime: '09:00' }, () => 'r');
-    expect(timed.reminders).toEqual([{ id: 'r', offsetMinutes: 0, isAlarm: false, snoozedUntil: null }]);
+    expect(timed.reminders).toEqual([{ id: 'r', offsetMinutes: 0, isAlarm: true, snoozedUntil: null }]);
     // A reminder the person removed stays removed when the time changes.
     expect(withTime({ ...timed, reminders: [] }, { startTime: '10:00' }, () => 'x').reminders).toEqual([]);
     expect(withTime(timed, { startTime: null }, () => 'x').reminders).toEqual([]);

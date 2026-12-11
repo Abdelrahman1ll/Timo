@@ -23,6 +23,7 @@ export function useHome() {
   const rejected = useAppSelector((s) => s.data.rejected);
   const snoozes = useAppSelector((s) => s.data.snoozes);
   const dashboard = api.useDashboardQuery(today);
+  const inbox = api.useNotificationsQuery();
   const usage = useDeviceUsage(localInstant(today, '00:00').getTime(), localInstant(addDays(today, 1), '00:00').getTime());
 
   const tasks = useMemo(() => occurrencesOn(view.tasks, today), [view.tasks, today]);
@@ -101,6 +102,7 @@ export function useHome() {
     topApps,
     limits: usage.granted ? limitStatuses(view, usage.byPackage, today) : [],
     upcoming,
+    unread: inbox.data?.unread ?? 0,
     offline: dashboard.isError,
     rejected: rejected.length ? t('common:rejected') : null,
     accent: colors.primary,

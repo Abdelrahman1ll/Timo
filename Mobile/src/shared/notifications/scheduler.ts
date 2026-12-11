@@ -190,6 +190,20 @@ export async function presentNow(
   });
 }
 
+/**
+ * Confirms on this phone something the person just did, read aloud if that is the choice.
+ * It has no type, so it is not added to the notifications page. Never fails the action it reports.
+ */
+export async function confirmChange(title: string, body: string) {
+  try {
+    if (!(await notificationsAllowed())) return;
+    const key = `change:${Date.now()}`;
+    await presentNow(key, { title, body, data: { key, speechText: `${title}: ${body}` } }, 'reminders');
+  } catch (error) {
+    console.warn('Confirming a change failed:', (error as Error).message);
+  }
+}
+
 export async function scheduleFocusEnd(endsAt: number, title: string, body: string, sound: Sound) {
   await ensureChannels(sound);
   const choice = await notificationSound();

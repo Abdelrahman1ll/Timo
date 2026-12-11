@@ -94,12 +94,15 @@ export function IconButton({
   onPress,
   tone = 'ink',
   testID,
+  count = 0,
 }: {
   icon: LucideIcon;
   label: string;
   onPress: () => void;
   tone?: Tone;
   testID?: string;
+  /** Shown in a red circle over the icon; hidden at zero. */
+  count?: number;
 }) {
   const { colors } = useTheme();
   return (
@@ -112,6 +115,11 @@ export function IconButton({
       style={({ pressed }) => [styles.icon, { opacity: pressed ? 0.6 : 1 }]}
     >
       <Icon size={22} color={colors[tone]} />
+      {count > 0 ? (
+        <View testID={testID ? `${testID}-count` : undefined} pointerEvents="none" style={styles.count}>
+          <Text allowFontScaling={false} style={styles.countText}>{count > 99 ? '99+' : count}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -324,34 +332,58 @@ export function Stepper({
   const [draft, setDraft] = useState(String(value));
   const [invalid, setInvalid] = useState(false);
   const editingRef = useRef(false);
+  /** The value before typing began, and the last one reported while typing. */
+  const startRef = useRef(value);
+  const sentRef = useRef(value);
   useEffect(() => {
     if (!editingRef.current) setDraft(String(value));
   }, [value]);
+  const report = (v: number) => {
+    if (v === sentRef.current) return;
+    sentRef.current = v;
+    onChange(v);
+  };
+  const parse = (text: string) => {
+    const parsed = Number(text);
+    return /^\d+$/.test(text) && parsed >= min && parsed <= max ? parsed : null;
+  };
   const beginEditing = () => {
     editingRef.current = true;
+    startRef.current = value;
+    sentRef.current = value;
     setDraft(String(value));
     setInvalid(false);
     setEditing(true);
   };
-  const finishEditing = (next: string) => {
+  // Reported on every keystroke: pressing Save does not blur the field first.
+  const type = (text: string) => {
+    setDraft(text);
+    const parsed = parse(text);
+    setInvalid(parsed === null && Number(text) > max);
+    report(parsed ?? startRef.current);
+  };
+  const finishEditing = () => {
     if (!editingRef.current) return;
     editingRef.current = false;
-    const parsed = Number(next);
-    if (!/^\d+$/.test(next) || !Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
-      setDraft(String(value));
-      setInvalid(true);
-    } else {
-      setDraft(String(parsed));
-      setInvalid(false);
-      onChange(clamp(parsed));
-    }
+    const parsed = parse(draft);
+    setDraft(String(parsed ?? startRef.current));
+    setInvalid(parsed === null);
+    report(parsed ?? startRef.current);
     setEditing(false);
+  };
+  const nudge = (by: number) => {
+    const next = clamp(value + by);
+    startRef.current = next;
+    sentRef.current = next;
+    setDraft(String(next));
+    setInvalid(false);
+    onChange(next);
   };
   return (
     <View>
       <View style={styles.toggle}>
         <AppText style={{ flex: 1 }}>{label}</AppText>
-        <IconButton icon={Minus} label={`${label} −`} onPress={() => onChange(clamp(value - step))} testID={testID && `${testID}-down`} />
+        <IconButton icon={Minus} label={`${label} −`} onPress={() => nudge(-step)} testID={testID && `${testID}-down`} />
         {editable && editing ? (
           <TextInput
             testID={testID && `${testID}-input`}
@@ -361,9 +393,9 @@ export function Stepper({
             returnKeyType="done"
             selectTextOnFocus
             value={draft}
-            onChangeText={setDraft}
-            onSubmitEditing={() => finishEditing(draft)}
-            onBlur={() => finishEditing(draft)}
+            onChangeText={type}
+            onSubmitEditing={finishEditing}
+            onBlur={finishEditing}
             style={[
               styles.stepValueInput,
               { color: colors.ink, backgroundColor: colors.raised, borderColor: invalid ? colors.coral : colors.line },
@@ -384,7 +416,7 @@ export function Stepper({
             {format(value)}
           </AppText>
         )}
-        <IconButton icon={Plus} label={`${label} +`} onPress={() => onChange(clamp(value + step))} testID={testID && `${testID}-up`} />
+        <IconButton icon={Plus} label={`${label} +`} onPress={() => nudge(step)} testID={testID && `${testID}-up`} />
       </View>
       {editable && invalid && invalidMessage ? (
         <AppText variant="caption" tone="coral" accessibilityLiveRegion="polite">
@@ -472,6 +504,8 @@ export function WeekdayPicker({ value, onChange }: { value: number[]; onChange: 
 const styles = StyleSheet.create({
   button: { minHeight: 48, borderRadius: radius.control, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   icon: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  count: { position: 'absolute', top: 2, end: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DC2626' },
+  countText: { color: '#FFFFFF', fontFamily: fonts.body, fontSize: 11, lineHeight: 14 },
   chip: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center' },
   segmented: { flexDirection: 'row', borderRadius: radius.control, padding: 4, gap: 4 },
   segment: { flex: 1, minHeight: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs },

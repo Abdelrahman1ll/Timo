@@ -42,6 +42,7 @@ const ar: typeof en = {
   markOpen: 'لم تتم بعد',
   postpone: 'تأجيل إلى الغد',
   remove: 'حذف المهمة',
+  notice: { added: 'تمت إضافة مهمة', saved: 'تم حفظ المهمة', postponed: 'تم تأجيل المهمة إلى الغد', removed: 'تم حذف المهمة' },
   selectTask: 'تحديد المهمة',
   deselectTask: 'إلغاء تحديد المهمة',
   selectAll: 'تحديد الكل',

@@ -95,6 +95,8 @@ const slice = createSlice({
       if (existing) {
         existing.op = action.payload.op;
         delete existing.failure;
+        // Pressing Save again sends now, without waiting out the pause after a failure.
+        delete existing.nextAttemptAt;
       } else {
         state.outbox.push(action.payload);
       }
