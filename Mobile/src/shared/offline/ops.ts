@@ -80,14 +80,16 @@ export function applyOp(data: SnapshotData, op: Op): SnapshotData {
     }
     case 'task.delete':
       return tasks(without(data.tasks, op.id));
-    case 'task.complete':
+    case 'task.complete': {
+      const finishing = op.completed && data.tasks.some((t) => t.id === op.id && t.recurrence === 'NONE' && !t.completedAt);
       return tasks(
         patch(data.tasks, op.id, (t) => {
           if (t.recurrence === 'NONE') return { ...t, completedAt: op.completed ? `${op.date}T12:00:00Z` : null };
           const others = t.completions.filter((c) => c.localDate !== op.date);
           return { ...t, completions: op.completed ? [...others, { localDate: op.date, skipped: false }] : others };
-        }),
+        }).map((t) => (finishing && t.afterTaskId === op.id ? { ...t, afterTaskId: null, date: op.date } : t)),
       );
+    }
     case 'task.postpone': {
       const task = data.tasks.find((t) => t.id === op.id);
       if (!task) return data;

@@ -38,6 +38,9 @@ yarn-error.*
 
 example
 
+# The Arabic voice, downloaded by scripts/fetch-voice.js
+/modules/timo-wellbeing/android/voice/
+
 # generated native folders
 /ios
 /android

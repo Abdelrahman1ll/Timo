@@ -279,6 +279,53 @@ Before release: change the `com.timo.app` identifiers if they are not yours (als
 `modules/timo-wellbeing/ios/shield/ShieldEngine.swift`), replace the generated icons if you have a brand,
 write a privacy policy covering app usage data and live viewing, and complete the store declarations above.
 
+## Updates from the backend
+
+Two kinds, both handed out by the server a few phones at a time: the first at once, then one more every
+5 minutes, faster when there are more than 288 phones so that all are reached within a day.
+
+| | `npm run update` | `npm run release` |
+| --- | --- | --- |
+| Carries | JavaScript, images, fonts | a whole new APK, native code included |
+| On the phone | downloads behind the loading screen, no taps | downloads by itself, then asks to install |
+
+A phone asks when the app opens with internet, when the connection comes back, and in the periodic
+background task.
+
+One-time setup:
+
+1. Set `ADMIN_API_KEY` (a long random string) in the server's environment and deploy the backend.
+2. Put the same value in `Mobile/.env.local` as `TIMO_ADMIN_KEY=...`.
+3. Install an APK that contains the updater on each phone by hand, once. If `android/` already exists,
+   regenerate it before building:
+
+   ```powershell
+   npx expo prebuild --platform android
+   ```
+
+   ```powershell
+   npm run build
+   ```
+
+For a change to JavaScript:
+
+```powershell
+npm run update -- "what changed"
+```
+
+For a change to native code, `app.json`, native packages or the `scripts` in `package.json` (all of which
+change the app's fingerprint, so older apps no longer take JavaScript updates):
+
+```powershell
+npm run release -- "what changed"
+```
+
+It raises `android.versionCode`, rebuilds and uploads. The first time, Android asks the person to allow
+Timo to install apps; a Device Owner phone installs without asking.
+
+Both take `--every 2` (minutes between phones), `--all` (everyone at once) and `--list` (how far each has
+reached). To undo a bad version, publish the fixed code again.
+
 ## Not included
 
 - Password reset and email verification.

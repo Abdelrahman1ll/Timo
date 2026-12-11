@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { act } from '@testing-library/react-native';
 import { errorMessage } from '../api/baseQuery';
 import { confirmRing, showMissedAlarms } from '../notifications/alarms';
+import { ensureChannels } from '../notifications/scheduler';
 import { flushOutbox } from '../offline/flush';
 import { applyOp } from '../offline/ops';
 import { toRequest } from '../offline/requests';
@@ -117,6 +118,7 @@ describe('offline changes', () => {
       dueTime: task.dueTime,
       priority: task.priority,
       categoryId: task.categoryId,
+      afterTaskId: null,
       recurrence: task.recurrence,
       recurrenceDays: task.recurrenceDays,
       recurrenceEnd: task.recurrenceEnd,
@@ -217,5 +219,44 @@ describe('a parent\u2019s alarm on the child\u2019s phone', () => {
   it('ignores anything that is not a ring', async () => {
     await confirmRing('task:r:2026-12-05');
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('notification sounds', () => {
+  it('rings even with the voice chosen, and rings alarms at alarm volume', async () => {
+    jest.replaceProperty(require('react-native').Platform, 'OS', 'android');
+    await ensureChannels({ soundEnabled: true, vibrationEnabled: true });
+    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
+      'reminders-s1v1-voice-loud',
+      expect.objectContaining({ sound: 'timo_chime.wav' }),
+    );
+    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
+      'alarms-s1v1-voice-loud',
+      expect.objectContaining({ sound: 'timo_alarm.wav', audioAttributes: expect.objectContaining({ usage: 4 }) }),
+    );
+  });
+});
+
+describe('tasks that wait for another', () => {
+  const parent = makeTask({ id: 'p', date: '2026-12-09' });
+  const child = makeTask({ id: 'c', afterTaskId: 'p' });
+  const start = { ...emptySnapshot, tasks: [parent, child] };
+
+  it('brings the waiting task onto the day its task is finished', () => {
+    const done = applyOp(start, { type: 'task.complete', id: 'p', date: '2026-12-11', completed: true });
+    expect(done.tasks.find((t) => t.id === 'c')).toMatchObject({ afterTaskId: null, date: '2026-12-11' });
+    expect(done.tasks.find((t) => t.id === 'p')?.completedAt).not.toBeNull();
+  });
+
+  it('keeps waiting when the task is reopened or finished again', () => {
+    const done = applyOp(start, { type: 'task.complete', id: 'p', date: '2026-12-11', completed: true });
+    const later = applyOp(done, { type: 'task.complete', id: 'p', date: '2026-12-12', completed: true });
+    expect(later.tasks.find((t) => t.id === 'c')?.date).toBe('2026-12-11');
+    expect(applyOp(start, { type: 'task.complete', id: 'p', date: '2026-12-11', completed: false }).tasks[1].afterTaskId).toBe('p');
+  });
+
+  it('sends the task it waits for to the server', () => {
+    const request = toRequest({ type: 'task.save', isNew: true, task: { ...makeTask({ id: 'n' }), afterTaskId: 'p' } });
+    expect(request.body).toMatchObject({ afterTaskId: 'p' });
   });
 });

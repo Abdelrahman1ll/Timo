@@ -4,6 +4,14 @@
     "slug": "timo",
     "version": "1.0.0",
     "orientation": "portrait",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://diligent-seashell-okapi-85.hostingersite.com/api/v1/updates/manifest",
+      "checkAutomatically": "ON_ERROR_RECOVERY",
+      "fallbackToCacheTimeout": 0
+    },
     "icon": "./assets/images/icon.png",
     "scheme": "timo",
     "userInterfaceStyle": "automatic",

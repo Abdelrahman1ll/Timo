@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { QueryFailedError } from 'typeorm';
@@ -15,11 +15,17 @@ import { RefreshToken } from './entities/refresh-token.entity';
 import { MailerService } from './helpers/mailer.service';
 
 describe('AuthService', () => {
+  const devices = {
+    register: jest.fn(),
+    refuseOtherAccount: jest.fn(async () => undefined),
+    tellParentOfChild: jest.fn(async () => undefined),
+  };
+  beforeEach(() => jest.clearAllMocks());
   const setup = () =>
     build(AuthService, [User, RefreshToken, Device, UserSettings, SyncState, PasswordReset], [
       stub(JwtService, { signAsync: jest.fn(async () => 'access') }),
       stub(ConfigService, { get: () => 30 }),
-      stub(DevicesService, { register: jest.fn() }),
+      stub(DevicesService, devices),
       stub(MailerService, { sendResetCode: jest.fn(async () => undefined) }),
     ]);
 
@@ -44,6 +50,39 @@ describe('AuthService', () => {
       { revokedAt: expect.any(Date) },
     );
     expect(repo(RefreshToken).insert).not.toHaveBeenCalled();
+  });
+
+  describe('parent alerts', () => {
+    it('tells the parent when a child signs out', async () => {
+      const { subject, repo } = await setup();
+      repo(RefreshToken).findOneBy.mockResolvedValue({ userId: 'c1', familyId: 'f', deviceId: 'd1', revokedAt: null });
+      await subject.logout('token');
+      expect(devices.tellParentOfChild).toHaveBeenCalledWith('c1', 'loggedOut', 'CHILD_LOGGED_OUT');
+    });
+
+    it('does not repeat the alert for a session that was already ended', async () => {
+      const { subject, repo } = await setup();
+      repo(RefreshToken).findOneBy.mockResolvedValue({ userId: 'c1', familyId: 'f', deviceId: 'd1', revokedAt: new Date() });
+      await subject.logout('token');
+      expect(devices.tellParentOfChild).not.toHaveBeenCalled();
+    });
+
+    it('refuses a new account on a phone linked to a child before creating anything', async () => {
+      const { subject, repo } = await setup();
+      devices.refuseOtherAccount.mockRejectedValueOnce(new ForbiddenException());
+      await expect(
+        subject.register({ email: 'a@b.c', password: 'password-1', name: 'A', device: { installationId: 'install-1', name: 'P', platform: 'ANDROID' } }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repo(User).insert).not.toHaveBeenCalled();
+    });
+
+    it('tells the parent when a session runs out', async () => {
+      const { subject, repo } = await setup();
+      repo(RefreshToken).find.mockResolvedValue([{ userId: 'c1' }, { userId: 'c1' }]);
+      await subject.pruneExpired();
+      expect(devices.tellParentOfChild).toHaveBeenCalledTimes(1);
+      expect(devices.tellParentOfChild).toHaveBeenCalledWith('c1', 'sessionExpired', 'CHILD_SESSION_EXPIRED');
+    });
   });
 
   describe('password reset', () => {

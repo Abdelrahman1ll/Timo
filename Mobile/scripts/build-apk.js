@@ -41,6 +41,11 @@ if (!existsSync(androidDir)) {
   }
 }
 
+const voice = spawnSync(process.execPath, [join(__dirname, 'fetch-voice.js')], { stdio: 'inherit' });
+if (voice.status !== 0) {
+  process.exit(voice.status ?? 1);
+}
+
 const gradleCmd = isWindows ? 'gradlew.bat' : './gradlew';
 const gradleTask = `assemble${buildType[0].toUpperCase()}${buildType.slice(1)}`;
 const result = spawnSync(gradleCmd, [gradleTask], {

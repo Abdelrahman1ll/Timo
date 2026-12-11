@@ -24,6 +24,11 @@ export class Task {
   @Column({ ...uuid, nullable: true }) categoryId!: string | null;
   /** Set when a parent gave this task. The child may complete it but not change or delete it. */
   @Column({ ...uuid, nullable: true }) assignedMemberId!: string | null;
+  /**
+   * The task this one waits for. While that task is open this one has no time; finishing it
+   * releases this one onto the day it was finished.
+   */
+  @Column({ ...uuid, nullable: true }) afterTaskId!: string | null;
   @Column({ type: 'text' }) title!: string;
   @Column({ type: 'text', nullable: true }) description!: string | null;
   @Column({ type: 'text', nullable: true }) notes!: string | null;
@@ -52,6 +57,11 @@ export class Task {
   @ManyToOne(() => FamilyMember, { onDelete: 'SET NULL' })
   @JoinColumn({ name: 'assignedMemberId' })
   assignedMember?: Relation<FamilyMember> | null;
+
+  /** Deleting the task it waited for leaves this one as an ordinary task. */
+  @ManyToOne(() => Task, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'afterTaskId' })
+  afterTask?: Relation<Task> | null;
 
   @OneToMany(() => TaskReminder, (reminder) => reminder.task)
   reminders?: Relation<TaskReminder>[];

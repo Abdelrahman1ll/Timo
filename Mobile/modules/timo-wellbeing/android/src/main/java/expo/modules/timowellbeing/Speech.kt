@@ -18,7 +18,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-/** Reads text aloud with the phone's own voice: free, offline and without an account. */
+/**
+ * Reads text aloud: Arabic with the voice inside the app, anything else (and Arabic,
+ * should that fail) with the phone's own. Free, offline and without an account.
+ */
 object Speaker {
   const val SPOKEN = "spoken"
   /** The phone is on silent or vibrate. */
@@ -33,9 +36,17 @@ object Speaker {
     // A silenced phone stays silent, except for something set to ring as an alarm.
     if (text.isBlank() || (!alarm && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL)) return done(SILENT)
     val handler = Handler(Looper.getMainLooper())
-    val locale = Locale.forLanguageTag(if (language == "ar") "ar" else "en-US")
+    // The words decide, not the app's language: an Arabic title is read in Arabic either way.
+    val arabic = text.any { it in '\u0600'..'\u06FF' } || (language == "ar" && text.none { it.isLetter() })
+    val locale = Locale.forLanguageTag(if (arabic) "ar" else "en-US")
+    val attributes = AudioAttributes.Builder()
+      // Media volume is usually set much higher than notification volume.
+      .setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA)
+      .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+      .build()
     var engine: TextToSpeech? = null
     var finished = false
+    var started = false
     fun finish(result: String) = handler.post {
       if (finished) return@post
       finished = true
@@ -43,17 +54,14 @@ object Speaker {
       done(result)
     }
     // A broadcast receiver may only stay alive for about ten seconds.
-    handler.postDelayed({ finish(NO_VOICE) }, LIMIT_MS)
+    handler.postDelayed({ finish(if (started) SPOKEN else NO_VOICE) }, LIMIT_MS)
 
     fun speak(tts: TextToSpeech) {
-      tts.setAudioAttributes(
-        AudioAttributes.Builder()
-          .setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
-          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-          .build(),
-      )
+      tts.setAudioAttributes(attributes)
       tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-        override fun onStart(utteranceId: String?) {}
+        override fun onStart(utteranceId: String?) {
+          started = true
+        }
 
         override fun onDone(utteranceId: String?) {
           finish(SPOKEN)
@@ -98,7 +106,11 @@ object Speaker {
       engine = created
     }
 
-    open(listOf(null, GOOGLE_ENGINE))
+    val phoneEngines = listOf(null, GOOGLE_ENGINE)
+    if (!arabic) return open(phoneEngines)
+    BuiltInVoice.say(app, text, attributes, delayMs, started = { handler.post { started = true } }) { said ->
+      if (said) finish(SPOKEN) else handler.post { if (!finished) open(phoneEngines) }
+    }
   }
 
   private const val TAG = "TimoWellbeing"
@@ -136,6 +148,12 @@ object SpeechSchedule {
     return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
   }
 
+  /** What tapping the alarm icon in the status bar opens. */
+  private fun openApp(context: Context): PendingIntent? =
+    context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+      PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
   private fun cancel(context: Context, group: String, json: String) {
     val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val items = JSONArray(json)
@@ -151,7 +169,9 @@ object SpeechSchedule {
       if (at <= now) continue
       val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
       val pending = intent(context, group, item)
-      if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+      // An alarm-clock alarm fires on the minute. Some phones hold the other kinds back for
+      // minutes, and an idle phone lets only one of them through at a time.
+      if (exact) alarms.setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp(context)), pending)
       else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
     }
   }
@@ -162,17 +182,23 @@ object SpeechSchedule {
 class SpeechReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val text = intent.getStringExtra("text") ?: return
+    val alarm = intent.getBooleanExtra("alarm", false)
     val pending = goAsync()
     Speaker.say(
       context,
       text,
       intent.getStringExtra("language") ?: "en",
-      intent.getBooleanExtra("alarm", false),
-      CHIME_MS,
-    ) { _ -> pending.finish() }
+      alarm,
+      if (alarm) ALARM_MS else CHIME_MS,
+    ) { result ->
+      if (result != Speaker.SPOKEN) Log.w("TimoWellbeing", "Reminder was not read aloud: $result")
+      pending.finish()
+    }
   }
 
   private companion object {
+    // The notification's own sound plays out first.
     const val CHIME_MS = 1500L
+    const val ALARM_MS = 2800L
   }
 }

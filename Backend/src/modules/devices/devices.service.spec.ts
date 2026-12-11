@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { build, stub } from '../../../test/support/mocks';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -100,5 +100,39 @@ describe('DevicesService', () => {
     expect(notifications.alert).not.toHaveBeenCalled();
     await subject.heartbeat('d1', token);
     expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({ title: 'عمر رجع متصلًا بالإنترنت' }));
+  });
+
+  describe('a phone linked to a child', () => {
+    const device = { installationId: 'install-1', name: 'Phone', platform: 'ANDROID' as const };
+
+    it('refuses another account and tells the parent', async () => {
+      const { subject, repo } = await setup();
+      repo(Device).find.mockResolvedValue([{ id: 'd1' }]);
+      repo(FamilyMember).findOne.mockResolvedValue({ childId: 'c1', deviceId: 'd1', family: { parentId: 'p1' }, child: { name: 'Omar' } });
+      await expect(subject.refuseOtherAccount(device, 'someone-else')).rejects.toThrow(ForbiddenException);
+      expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({
+        data: expect.objectContaining({ type: 'CHILD_OTHER_ACCOUNT', childId: 'c1' }),
+      }));
+    });
+
+    it('lets the child sign in again and ignores phones nobody supervises', async () => {
+      const { subject, repo } = await setup();
+      repo(Device).find.mockResolvedValue([{ id: 'd1' }]);
+      repo(FamilyMember).findOne.mockResolvedValue({ childId: 'c1', deviceId: 'd1' });
+      await expect(subject.refuseOtherAccount(device, 'c1')).resolves.toBeUndefined();
+      repo(FamilyMember).findOne.mockResolvedValue(null);
+      await expect(subject.refuseOtherAccount(device, 'x')).resolves.toBeUndefined();
+      expect(notifications.alert).not.toHaveBeenCalled();
+    });
+
+    it('tells the parent when the child removes the phone', async () => {
+      const { subject, repo } = await setup();
+      repo(Device).delete.mockResolvedValue({ affected: 1 });
+      repo(FamilyMember).findOne.mockResolvedValue({ childId: 'c1', family: { parentId: 'p1' }, child: { name: 'Omar' } });
+      await subject.remove('c1', 'd1');
+      expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({
+        data: expect.objectContaining({ type: 'CHILD_DEVICE_REMOVED' }),
+      }));
+    });
   });
 });

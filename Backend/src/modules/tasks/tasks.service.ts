@@ -174,6 +174,19 @@ export class TasksService {
     if (categoryId) found((await this.taskCategories.existsBy({ id: categoryId, userId })) || null, 'Category');
   }
 
+  /** The task waited for must be the user's own, open, one-off, and not itself waiting on this one. */
+  private async assertAfter(userId: string, afterTaskId?: string | null, selfId?: string) {
+    if (!afterTaskId) return;
+    if (afterTaskId === selfId) throw new BadRequestException('A task cannot wait for itself');
+    const parent = found(await this.tasks.findOne({ where: { id: afterTaskId, userId } }), 'Task');
+    if (parent.recurrence !== 'NONE') throw new BadRequestException('A repeating task cannot be waited for');
+    if (parent.completedAt) throw new BadRequestException('That task is already done');
+    for (let next = parent.afterTaskId, hops = 0; next && selfId && hops < 50; hops++) {
+      if (next === selfId) throw new BadRequestException('These tasks would wait for each other');
+      next = (await this.tasks.findOne({ where: { id: next, userId } }))?.afterTaskId ?? null;
+    }
+  }
+
   async create(user: AuthUser, { reminders = [], ...dto }: CreateTaskDto, assignedBy?: string) {
     if (dto.id) {
       const existing = await this.tasks.findOneBy({ id: dto.id });
@@ -185,6 +198,7 @@ export class TasksService {
       }
     }
     await this.assertCategory(user.id, dto.categoryId);
+    await this.assertAfter(user.id, dto.afterTaskId);
     const dueDate = dto.dueDate === undefined && dto.dueTime ? (dto.date ?? null) : (dto.dueDate ?? null);
     const values = { ...dto, dueDate };
     assertSchedule(
@@ -196,6 +210,7 @@ export class TasksService {
         recurrence: values.recurrence ?? 'NONE',
         recurrenceDays: values.recurrenceDays ?? [],
         recurrenceEnd: values.recurrenceEnd ?? null,
+        afterTaskId: values.afterTaskId ?? null,
       },
       reminders.length,
     );
@@ -211,6 +226,7 @@ export class TasksService {
   async update(user: AuthUser, id: string, { reminders, ...dto }: UpdateTaskDto, assignedBy?: string) {
     const current = await this.editable(user.id, id, assignedBy);
     await this.assertCategory(user.id, dto.categoryId);
+    if (dto.afterTaskId !== current.afterTaskId) await this.assertAfter(user.id, dto.afterTaskId, id);
     const changes = defined(dto);
     const legacyDueDate = changes.date !== undefined ? changes.date : current.date;
     const normalizedChanges =
@@ -259,6 +275,7 @@ export class TasksService {
     const wasCompleted = localDate === null ? task.completedAt !== null : occurrenceOf(task, localDate).completed;
     if (localDate === null) {
       await this.tasks.update({ id, userId: user.id }, { completedAt: completed ? (task.completedAt ?? new Date()) : null });
+      if (completed && !wasCompleted) await this.release(user.id, id);
     } else if (completed) {
       await upsertRow(this.completions, { taskId: id, localDate, skipped: false }, ['taskId', 'localDate']);
     } else {
@@ -269,6 +286,12 @@ export class TasksService {
       await this.completionNotifier.completed(task.assignedMemberId, task, localDate);
     }
     return this.get(user.id, id);
+  }
+
+  /** Tasks waiting for this one become ordinary tasks of the day it was finished. */
+  private async release(userId: string, id: string) {
+    const { timezone } = await this.settings.get(userId);
+    await this.tasks.update({ userId, afterTaskId: id }, { afterTaskId: null, date: todayIn(timezone, new Date()) });
   }
 
   /**

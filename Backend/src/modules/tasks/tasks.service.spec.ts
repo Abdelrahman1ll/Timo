@@ -203,4 +203,46 @@ describe('TasksService', () => {
     await expect(check('2026-12-09T03:59:00Z')).resolves.toHaveLength(0);
     await expect(check('2026-12-09T04:01:00Z')).resolves.toHaveLength(1);
   });
+
+  describe('tasks that wait for another', () => {
+    const open = { ...assigned, userId: user.id, assignedMemberId: null, afterTaskId: null, dueDate: null, startTime: null, dueTime: null, recurrenceDays: [], recurrenceEnd: null, category: null };
+
+    it('refuses to wait for itself, a repeating task, a finished task or a missing one', async () => {
+      const { subject, repo } = await setup();
+      repo(Task).findOne.mockResolvedValue({ ...open, id: 'p1', recurrence: 'DAILY' });
+      await expect(subject.create(user, { title: 'Buy', afterTaskId: 'p1' })).rejects.toThrow('repeating');
+      repo(Task).findOne.mockResolvedValue({ ...open, id: 'p1', completedAt: new Date() });
+      await expect(subject.create(user, { title: 'Buy', afterTaskId: 'p1' })).rejects.toThrow('already done');
+      repo(Task).findOne.mockResolvedValue(null);
+      await expect(subject.create(user, { title: 'Buy', afterTaskId: 'p1' })).rejects.toThrow(NotFoundException);
+      await expect(subject.update(user, 't1', { afterTaskId: 't1' })).rejects.toThrow();
+      expect(repo(Task).insert).not.toHaveBeenCalled();
+    });
+
+    it('refuses a chain that loops back', async () => {
+      const { subject, repo } = await setup();
+      const byId: Record<string, object> = {
+        t1: { ...open, id: 't1', reminders: [], completions: [] },
+        p1: { ...open, id: 'p1', afterTaskId: 't1' },
+      };
+      repo(Task).findOne.mockImplementation(async ({ where }: any) => byId[where.id] ?? null);
+      await expect(subject.update(user, 't1', { afterTaskId: 'p1' })).rejects.toThrow('wait for each other');
+    });
+
+    it('refuses a date for a task that is waiting', async () => {
+      const { subject } = await setup();
+      await expect(subject.create(user, { title: 'Buy', afterTaskId: 'p1', date: '2026-12-09' })).rejects.toThrow();
+    });
+
+    it('releases the waiting tasks onto today when their task is finished, once', async () => {
+      const { subject, repo } = await setup();
+      repo(Task).findOne.mockResolvedValue({ ...open, id: 'p1', reminders: [], completions: [] });
+      await subject.setCompleted(user, 'p1', true);
+      expect(repo(Task).update).toHaveBeenCalledWith({ userId: user.id, afterTaskId: 'p1' }, { afterTaskId: null, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+      repo(Task).update.mockClear();
+      repo(Task).findOne.mockResolvedValue({ ...open, id: 'p1', completedAt: new Date(), reminders: [], completions: [] });
+      await subject.setCompleted(user, 'p1', true);
+      expect(repo(Task).update).not.toHaveBeenCalledWith(expect.objectContaining({ afterTaskId: 'p1' }), expect.anything());
+    });
+  });
 });

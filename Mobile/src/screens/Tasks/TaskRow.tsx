@@ -6,7 +6,7 @@ import { useTheme } from '../../shared/theme/useTheme';
 import { CheckCircle } from '../../shared/ui/feedback';
 import { ListItem } from '../../shared/ui/layout';
 
-export function TaskRow({ task, showDate, onToggle, onPress, selected = false, onLongPress }: { task: Occurrence; showDate?: boolean; onToggle: () => void; onPress: () => void; selected?: boolean; onLongPress?: () => void }) {
+export function TaskRow({ task, showDate, onToggle, onPress, selected = false, onLongPress, afterTitle }: { afterTitle?: string; task: Occurrence; showDate?: boolean; onToggle: () => void; onPress: () => void; selected?: boolean; onLongPress?: () => void }) {
   const { t, i18n } = useTranslation('tasks');
   const { colors } = useTheme();
   const flag = { LOW: colors.line, MEDIUM: colors.primary, HIGH: colors.sun, URGENT: colors.coral }[task.priority];
@@ -33,6 +33,7 @@ export function TaskRow({ task, showDate, onToggle, onPress, selected = false, o
     schedule,
     task.recurrence !== 'NONE' ? t(`repeats.${task.recurrence}`) : null,
     task.category?.name,
+    afterTitle ? t('afterTask', { title: afterTitle }) : null,
     task.assignedMemberId ? t('fromParent') : null,
   ].filter(Boolean);
   return (

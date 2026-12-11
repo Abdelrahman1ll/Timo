@@ -20,6 +20,8 @@ export class CreateTaskDto {
   @IsOptional() @IsLocalTime() dueTime?: string | null;
   @IsOptional() @IsEnum(TaskPriority) priority?: TaskPriority;
   @IsOptional() @IsUUID() categoryId?: string | null;
+  /** Makes this task wait for another: it has no time until that one is done. */
+  @IsOptional() @IsUUID() afterTaskId?: string | null;
   @IsOptional() @IsEnum(RecurrenceType) recurrence?: RecurrenceType;
   @IsOptional() @IsWeekdays() recurrenceDays?: number[];
   @IsOptional() @IsLocalDate() recurrenceEnd?: string | null;

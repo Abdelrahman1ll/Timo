@@ -19,6 +19,7 @@ export default {
     confirmPassword: 'The two passwords are not the same.',
     network: 'Can’t reach the server. Check your connection and try again.',
     notConfigured: 'The server address is not configured. Set EXPO_PUBLIC_API_URL and try again.',
+    linkedPhone: 'This phone is linked to a child’s account. You can’t open another account on it. Your parent has been told.',
     generic: 'That didn’t work. Try again.',
   },
 };

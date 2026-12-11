@@ -36,4 +36,17 @@ describe('useAuth', () => {
     await waitFor(() => expect(result.current.failure).toBe(en.errors.network));
     expect(store.getState().session.status).toBe('signedOut');
   });
+
+  it('explains that a phone linked to a child cannot open another account', async () => {
+    jest.mocked(global.fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'This phone is linked to another account' }), { status: 403 }),
+    );
+    const { result } = await renderLogic(useAuth, signedOutStore());
+    await act(async () => {
+      result.current.set('email')('sara@example.com');
+      result.current.set('password')('long-enough');
+    });
+    await act(async () => result.current.submit());
+    await waitFor(() => expect(result.current.failure).toBe(en.errors.linkedPhone));
+  });
 });

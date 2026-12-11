@@ -1,9 +1,34 @@
 import { makeTask } from '../../../shared/testing/app';
-import { emptyTask, toInput, toggleReminder, validateTask, withTime } from '../logic/taskForm';
+import { emptyTask, toInput, toggleReminder, validateTask, waitableTasks, waitFor, withTime } from '../logic/taskForm';
 
 const base = emptyTask('t', '2026-12-05');
 
 describe('taskForm', () => {
+  it('clears every time of a task that starts waiting for another', () => {
+    const timed = withTime({ ...base, recurrence: 'DAILY' as const }, { startTime: '09:00' }, () => 'r');
+    const waiting = waitFor(timed, 'parent');
+    expect(waiting).toMatchObject({ afterTaskId: 'parent', date: null, dueDate: null, startTime: null, dueTime: null, recurrence: 'NONE', reminders: [] });
+    expect(validateTask({ ...waiting, title: 'Buy' })).toBeNull();
+    expect(waitFor(waiting, null).afterTaskId).toBeNull();
+  });
+
+  it('refuses a time on a task that waits', () => {
+    expect(validateTask({ ...base, title: 'Buy', afterTaskId: 'p' })).toBe('after');
+  });
+
+  it('offers only open one-off tasks that do not wait on this one', () => {
+    const tasks = [
+      makeTask({ id: 'self' }),
+      makeTask({ id: 'child', afterTaskId: 'self' }),
+      makeTask({ id: 'grandchild', afterTaskId: 'child' }),
+      makeTask({ id: 'done', completedAt: '2026-12-01T12:00:00Z' }),
+      makeTask({ id: 'daily', recurrence: 'DAILY', date: '2026-12-01' }),
+      makeTask({ id: 'parents', assignedMemberId: 'm' }),
+      makeTask({ id: 'ok' }),
+    ];
+    expect(waitableTasks(tasks, 'self').map((t) => t.id)).toEqual(['ok']);
+  });
+
   it('reminds at the time as soon as a task gets one, and forgets it with the time', () => {
     const timed = withTime(base, { startTime: '09:00' }, () => 'r');
     expect(timed.reminders).toEqual([{ id: 'r', offsetMinutes: 0, isAlarm: true, snoozedUntil: null }]);

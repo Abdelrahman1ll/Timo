@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import type { Category, Priority, Recurrence } from '../../shared/api/types';
+import type { Category, Priority, Recurrence, Task } from '../../shared/api/types';
 import type { TaskInput } from '../../shared/offline/ops';
 import { newId } from '../../shared/services/device';
 import { categoryColors, space } from '../../shared/theme/tokens';
 import { Button, Chip, Field, Input, PickerField, Toggle, WeekdayPicker } from '../../shared/ui/controls';
 import { Notice } from '../../shared/ui/feedback';
-import { OFFSETS, toggleReminder, validateTask, withTime, type TaskError } from './logic/taskForm';
+import { OFFSETS, toggleReminder, validateTask, waitFor, withTime, type TaskError } from './logic/taskForm';
 
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs } as const;
 const PRIORITIES: Priority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
@@ -17,6 +17,7 @@ export function TaskEditor({
   initial,
   isNew,
   categories,
+  waitable = [],
   onSave,
   onDelete,
   onPostpone,
@@ -27,6 +28,8 @@ export function TaskEditor({
   initial: TaskInput;
   isNew: boolean;
   categories: Category[];
+  /** Tasks this one could wait for. */
+  waitable?: Task[];
   onSave: (task: TaskInput) => void | Promise<boolean>;
   onDelete: (id: string) => void | Promise<boolean>;
   onPostpone: (id: string) => void | Promise<boolean>;
@@ -40,6 +43,7 @@ export function TaskEditor({
   const [error, setError] = useState<TaskError | null>(null);
   // Only the button that was pressed spins; the others stay as they are.
   const [pressed, setPressed] = useState<'save' | 'postpone' | 'delete' | 'category' | null>(null);
+  const waiting = !!task.afterTaskId;
   const set = (patch: Partial<TaskInput>) => setTask((current) => ({ ...current, ...patch }));
 
   const addCategory = async () => {
@@ -65,10 +69,24 @@ export function TaskEditor({
     <View pointerEvents={busy ? 'none' : 'auto'} style={{ gap: space.lg }}>
       <Input testID="task-title" label={t('name')} value={task.title} onChangeText={(title) => set({ title })} maxLength={200} />
       <Input label={t('description')} value={task.description ?? ''} onChangeText={(v) => set({ description: v || null })} multiline />
+      {waitable.length || task.afterTaskId ? (
+        <Field label={t('after')}>
+          <View style={wrap}>
+            <Chip testID="after-none" label={t('afterNone')} selected={!task.afterTaskId} onPress={() => setTask((current) => waitFor(current, null))} />
+            {waitable.map((w) => (
+              <Chip key={w.id} testID={`after-${w.title}`} label={w.title} selected={task.afterTaskId === w.id} onPress={() => setTask((current) => waitFor(current, w.id))} />
+            ))}
+          </View>
+        </Field>
+      ) : null}
+      {waiting ? <Notice testID="task-waiting-hint" message={t('afterHint')} /> : (
+        <>
       <PickerField testID="task-start-date" mode="date" label={t('date')} value={task.date} onChange={(date) => set({ date })} />
       <PickerField testID="task-start" mode="time" label={t('start')} value={task.startTime} onChange={(startTime) => setTask((current) => withTime(current, { startTime }, newId))} />
       <PickerField testID="task-due-date" mode="date" label={t('dueDate')} value={task.dueDate} onChange={(dueDate) => set({ dueDate })} />
       <PickerField testID="task-due-time" mode="time" label={t('due')} value={task.dueTime} onChange={(dueTime) => setTask((current) => withTime(current, { dueTime }, newId))} />
+        </>
+      )}
       <Field label={t('priority')}>
         <View style={wrap}>
           {PRIORITIES.map((p) => (
@@ -86,6 +104,8 @@ export function TaskEditor({
       </Field>
       <Input label={t('newCategory')} value={categoryName} onChangeText={setCategoryName} onSubmitEditing={() => void addCategory()} maxLength={60} />
       {categoryName.trim() ? <Button kind="secondary" label={t('addCategory')} onPress={() => void addCategory()} loading={busy && pressed === 'category'} /> : null}
+      {waiting ? null : (
+        <>
       <Field label={t('repeat')}>
         <View style={wrap}>
           {RECURRENCES.map((r) => (
@@ -111,6 +131,8 @@ export function TaskEditor({
       {task.reminders.length ? (
         <Toggle label={t('alarm')} value={task.reminders.every((r) => r.isAlarm)} onChange={(isAlarm) => set({ reminders: task.reminders.map((r) => ({ ...r, isAlarm })) })} />
       ) : null}
+        </>
+      )}
       <Input label={t('notes')} value={task.notes ?? ''} onChangeText={(v) => set({ notes: v || null })} multiline />
       {error ? <Notice testID="task-error" tone="coral" message={t(`errors.${error}`)} /> : null}
       {failure ? <Notice testID="task-save-error" tone="coral" message={failure} /> : null}

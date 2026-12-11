@@ -53,6 +53,9 @@ export function useAuth() {
         setFailure(t('errors.network'));
       } else if (status === 'CUSTOM_ERROR' && typeof detail === 'string' && detail.includes('EXPO_PUBLIC_API_URL')) {
         setFailure(t('errors.notConfigured'));
+      } else if (status === 403) {
+        // The server refuses any other account on a phone linked to a child.
+        setFailure(t('errors.linkedPhone'));
       } else {
         setFailure(errorMessage(error) ?? t('errors.generic'));
       }

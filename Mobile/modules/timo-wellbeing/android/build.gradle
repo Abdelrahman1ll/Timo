@@ -11,10 +11,23 @@ android {
   defaultConfig {
     versionCode 1
     versionName '1.0.0'
+    consumerProguardFiles 'proguard-rules.pro'
+  }
+  // The Arabic voice that reads reminders, downloaded by scripts/fetch-voice.js.
+  sourceSets {
+    main {
+      jniLibs.srcDirs += 'voice/jniLibs'
+      assets.srcDirs += 'voice/assets'
+    }
   }
 }
 
+if (!file('voice/sherpa-onnx.jar').exists()) {
+  throw new GradleException('The Arabic voice is missing. Run: node scripts/fetch-voice.js')
+}
+
 dependencies {
+  implementation files('voice/sherpa-onnx.jar')
   api "androidx.core:core:1.17.0"
   // Extended so a pushed alert can be read aloud while the app is closed.
   // Autolinking provides it prebuilt, or as a project when building from source.

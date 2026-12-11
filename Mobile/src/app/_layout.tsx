@@ -23,6 +23,8 @@ import { restoreStore, store } from '../shared/store/store';
 import { useAppFonts } from '../shared/theme/fonts';
 import { useTheme } from '../shared/theme/useTheme';
 import { LaunchLoader } from '../shared/ui/LaunchLoader';
+import { updateAtLaunch, watchForUpdates } from '../shared/updates/appUpdate';
+import { UpdatePrompt } from '../shared/updates/UpdatePrompt';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -37,6 +39,7 @@ export default function RootLayout() {
 function Root() {
   const { t } = useTranslation('common');
   const [restored, setRestored] = useState(false);
+  const [updateChecked, setUpdateChecked] = useState(false);
   const [fontsLoaded, fontError] = useAppFonts();
   const status = useAppSelector((s) => s.session.status);
   const user = useAppSelector((s) => s.session.user);
@@ -44,6 +47,12 @@ function Root() {
   const { scheme, colors } = useTheme();
   useFocusWatcher();
   useProtection();
+
+  // A new version is downloaded behind the loading screen, then the app restarts into it.
+  useEffect(() => {
+    void updateAtLaunch().finally(() => setUpdateChecked(true));
+    return watchForUpdates();
+  }, []);
 
   useEffect(() => {
     let stop: (() => void)[] = [];
@@ -69,7 +78,7 @@ function Root() {
     if (resumed) void notificationsAllowed(true).then((ok) => ok && registerForPush());
   }, [resumed]);
 
-  const ready = restored && status !== 'loading' && (fontsLoaded || !!fontError);
+  const ready = updateChecked && restored && status !== 'loading' && (fontsLoaded || !!fontError);
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const signedIn = status === 'signedIn';
@@ -117,6 +126,7 @@ function Root() {
             </Stack.Protected>
           </Stack>
           {signedIn ? <LiveShareOverlay /> : null}
+          <UpdatePrompt />
           {adminReturn ? (
             <View style={{ position: 'absolute', top: 52, left: 16, right: 16, zIndex: 1000, alignItems: 'center' }} pointerEvents="box-none">
               <Pressable

@@ -50,7 +50,7 @@ Its development account is the one in `.env.example`. Never use that account on 
 | `PORT` | HTTP port (3000) |
 | `CORS_ORIGINS` | Browser origins; the native app needs none |
 | `SWAGGER_ENABLED` | Serve `/docs` |
-| `ADMIN_API_KEY` | Enables `POST /notifications/announcements` (header `x-admin-key`) |
+| `ADMIN_API_KEY` | Enables `POST /notifications/announcements` and publishing app updates (`/updates` for `npm run update`, `/apk-releases` for `npm run release` in the mobile app); header `x-admin-key` |
 | `FIREBASE_SERVICE_ACCOUNT_FILE` | FCM for Android push |
 | `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`, `APNS_PRODUCTION` | APNs for iOS push |
 | `LIVE_ICE_SERVERS` | Optional JSON array of STUN servers only; defaults to Google's public STUN server |

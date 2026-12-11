@@ -149,6 +149,7 @@ class TimoWellbeingModule : Module() {
         store.notificationSound = sound
         store.notificationChannels = channels
       }
+      if (sound == "voice") BuiltInVoice.prepare(context)
     }
 
     AsyncFunction("playSound") { id: String ->
@@ -170,6 +171,24 @@ class TimoWellbeingModule : Module() {
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
         )
       }
+    }
+
+    AsyncFunction("appVersionCode") {
+      ApkUpdate.versionCode(context)
+    }
+
+    // A download takes minutes, and would hold up every other call if it ran on the module's own queue.
+    AsyncFunction("downloadApk") { url: String, sha256: String, promise: Promise ->
+      val app = context.applicationContext
+      Thread {
+        runCatching { ApkUpdate.download(app, url, sha256) }
+          .onSuccess { promise.resolve(it) }
+          .onFailure { promise.reject("APK_DOWNLOAD_FAILED", it.message, it) }
+      }.start()
+    }
+
+    AsyncFunction("installApk") { path: String ->
+      ApkUpdate.install(context, path)
     }
 
     AsyncFunction("drainExceptions") {

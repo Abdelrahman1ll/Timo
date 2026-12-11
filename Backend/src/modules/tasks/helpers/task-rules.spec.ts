@@ -36,4 +36,21 @@ describe('assertSchedule', () => {
   ])('refuses %o', (task, reminders, message) => {
     expect(() => assertSchedule(task, reminders)).toThrow(message);
   });
+
+  describe('a task that waits for another', () => {
+    const waiting = { date: null, dueDate: null, startTime: null, dueTime: null, recurrence: 'NONE', recurrenceDays: [], recurrenceEnd: null, afterTaskId: 'p1' };
+
+    it('needs no schedule', () => {
+      expect(() => assertSchedule(waiting, 0)).not.toThrow();
+    });
+
+    it.each([
+      [{ date: '2026-12-05' }, 0],
+      [{ dueDate: '2026-12-05' }, 0],
+      [{ recurrence: 'DAILY' }, 0],
+      [{}, 1],
+    ])('cannot also have %o and %i reminders', (extra, reminders) => {
+      expect(() => assertSchedule({ ...waiting, ...extra }, reminders)).toThrow('waits for another');
+    });
+  });
 });

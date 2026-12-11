@@ -25,6 +25,7 @@ export function TasksScreen() {
         key={`${task.id}:${task.occurrenceDate}`}
         task={task}
         showDate={showDate}
+        afterTitle={task.afterTaskId && !task.completed ? model.titleOf(task.afterTaskId) : undefined}
         onToggle={() => model.toggle(task)}
         onPress={() => model.edit(task.id)}
         selected={model.selectedIds.has(task.id)}
@@ -79,6 +80,7 @@ export function TasksScreen() {
           {model.overdue.length ? <Section title={t('overdue')}><View>{rows(model.overdue, true)}</View></Section> : null}
           <View>{model.agenda.length ? rows(model.agenda) : <Empty icon={CalendarDays} message={t('freeDay')} actionLabel={t('add')} onAction={model.create} />}</View>
           {model.unscheduled.length ? <Section title={t('unscheduled')}><View>{rows(model.unscheduled)}</View></Section> : null}
+          {model.waiting.length ? <Section title={t('waiting')}><View>{rows(model.waiting)}</View></Section> : null}
         </>
       )}
 
@@ -91,6 +93,7 @@ export function TasksScreen() {
             initial={model.editing.task}
             isNew={model.editing.isNew}
             categories={model.categories}
+            waitable={model.waitable(model.editing.task.id)}
             onSave={model.save}
             onDelete={model.remove}
             onPostpone={model.postpone}

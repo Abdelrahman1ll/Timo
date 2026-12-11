@@ -14,13 +14,15 @@ object Announcer {
   fun say(context: Context, key: String, text: String, urgent: Boolean, done: () -> Unit = {}) {
     if (text.isBlank() || !Store(context).once("said:$key", Moment.of(System.currentTimeMillis()).date)) return done()
     val language = if (text.any { it in '\u0600'..'\u06FF' }) "ar" else "en"
-    Speaker.say(context, text, language, alarm = urgent, delayMs = PAUSE_MS) { result ->
+    Speaker.say(context, text, language, alarm = urgent, delayMs = if (urgent) URGENT_PAUSE_MS else PAUSE_MS) { result ->
       if (result != Speaker.SPOKEN) Log.w("TimoWellbeing", "Notification was not read aloud: $result")
       done()
     }
   }
 
-  private const val PAUSE_MS = 600L
+  // The notification's own sound plays out first.
+  private const val PAUSE_MS = 1500L
+  private const val URGENT_PAUSE_MS = 2800L
 }
 
 /**

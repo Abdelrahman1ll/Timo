@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import { renderWithApp } from '../../../shared/testing/app';
+import { makeTask, renderWithApp } from '../../../shared/testing/app';
 import { emptyTask } from '../logic/taskForm';
 import { TaskEditor } from '../TaskEditor';
 
@@ -35,5 +35,20 @@ describe('TaskEditor', () => {
     expect(screen.getByTestId('task-start')).toBeTruthy();
     expect(screen.getByTestId('task-due-date')).toBeTruthy();
     expect(screen.getByTestId('task-due-time')).toBeTruthy();
+  });
+
+  it('hides the time of a task that waits for another and saves it without one', async () => {
+    const onSave = jest.fn();
+    const parent = makeTask({ id: 'p', title: 'Earn money', date: '2026-12-10' });
+    await renderWithApp(<TaskEditor {...props} initial={{ ...emptyTask('t', '2026-12-08'), title: 'Buy a bike' }} waitable={[parent]} onSave={onSave} />);
+    expect(screen.getByTestId('task-start')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('after-Earn money'));
+    expect(screen.queryByTestId('task-start')).toBeNull();
+    expect(screen.queryByTestId('repeat-DAILY')).toBeNull();
+    expect(screen.getByTestId('task-waiting-hint')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('task-save'));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ afterTaskId: 'p', date: null, startTime: null }));
+    await fireEvent.press(screen.getByTestId('after-none'));
+    expect(screen.getByTestId('task-start')).toBeTruthy();
   });
 });

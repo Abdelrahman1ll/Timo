@@ -49,6 +49,8 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto, userAgent?: string) {
+    // A phone linked to a child cannot be used to open another account.
+    await this.devices.refuseOtherAccount(dto.device);
     const passwordHash = await hash(dto.password);
     let user: PublicUser;
     try {
@@ -75,6 +77,8 @@ export class AuthService {
     const valid = await verify(record?.passwordHash ?? (await this.decoyHash), dto.password);
     if (!record || !valid) throw new UnauthorizedException('Incorrect email or password');
     const { id, email, name, role, createdAt } = record;
+    await this.devices.refuseOtherAccount(dto.device, id);
+    if (dto.device) void this.devices.tellParentOfChild(id, 'signedIn', 'CHILD_SIGNED_IN').catch(this.logFailure);
     return this.startSession({ id, email, name, role, createdAt }, dto.device, userAgent);
   }
 
@@ -127,6 +131,14 @@ export class AuthService {
     if (!record) return;
     await this.revokeFamily(record.userId, record.familyId);
     if (record.deviceId) await this.deviceRows.update({ id: record.deviceId }, { pushToken: null });
+    if (!record.revokedAt) await this.tellParentOfSignOut(record.userId);
+  }
+
+  private readonly logFailure = (error: Error) => this.logger.error(`Could not tell the parent: ${error.message}`);
+
+  /** A child leaving their account is something the parent hears about at once. */
+  private tellParentOfSignOut(userId: string) {
+    return this.devices.tellParentOfChild(userId, 'loggedOut', 'CHILD_LOGGED_OUT').catch(this.logFailure);
   }
 
   private async revokeFamily(userId: string, familyId: string) {
@@ -151,6 +163,7 @@ export class AuthService {
   async revokeSession(userId: string, familyId: string) {
     found((await this.tokens.existsBy({ userId, familyId })) || null, 'Session');
     await this.revokeFamily(userId, familyId);
+    await this.tellParentOfSignOut(userId);
   }
 
   async revokeAll(userId: string, exceptSessionId?: string) {
@@ -158,6 +171,7 @@ export class AuthService {
       { userId, revokedAt: IsNull(), ...(exceptSessionId ? { familyId: Not(exceptSessionId) } : {}) },
       { revokedAt: new Date() },
     );
+    await this.tellParentOfSignOut(userId);
   }
 
   /**
@@ -206,6 +220,14 @@ export class AuthService {
 
   @Cron(CronExpression.EVERY_DAY_AT_4AM)
   async pruneExpired() {
+    // A session that simply ran out (months without opening the app) signs the child out too.
+    const ended = await this.tokens.find({
+      where: { expiresAt: LessThan(new Date()), usedAt: IsNull(), revokedAt: IsNull(), deviceId: Not(IsNull()) },
+      select: { userId: true },
+    });
+    for (const userId of new Set(ended.map((row) => row.userId))) {
+      await this.devices.tellParentOfChild(userId, 'sessionExpired', 'CHILD_SESSION_EXPIRED').catch(this.logFailure);
+    }
     await this.tokens.delete({ expiresAt: LessThan(new Date()) });
     await this.resets.delete({ expiresAt: LessThan(new Date()) });
   }

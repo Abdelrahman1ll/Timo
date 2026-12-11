@@ -44,6 +44,13 @@ export function occurrencesOn(tasks: Task[], day: string): Occurrence[] {
     .sort((a, b) => timeFor(a).localeCompare(timeFor(b)));
 }
 
+/** A task with no time of its own that is still waiting for another task to be finished. */
+export function isWaiting(task: Task, tasks: Task[]): boolean {
+  if (!task.afterTaskId || task.completedAt) return false;
+  const parent = tasks.find((t) => t.id === task.afterTaskId);
+  return !!parent && !parent.completedAt;
+}
+
 export function overdueTasks(tasks: Task[], today: string, now = new Date()): Occurrence[] {
   return tasks
     .filter((t) => {

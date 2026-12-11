@@ -1,7 +1,7 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, LessThan, Not, Repository } from 'typeorm';
+import { In, IsNull, LessThan, Not, Repository } from 'typeorm';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { found } from '../../common/ownership';
 import { deleteRow, updateRow, upsertRow } from '../../database/queries';
@@ -116,8 +116,38 @@ export class DevicesService {
     });
   }
 
+  /**
+   * A phone linked to a child belongs to that child's account alone. When another account (or a new
+   * one) tries to sign in on it, the parent is told and the caller is refused.
+   */
+  async refuseOtherAccount(device: DeviceInfoDto | undefined, userId?: string) {
+    if (!device) return;
+    const rows = await this.devices.find({ where: { installationId: device.installationId }, select: { id: true } });
+    if (!rows.length) return;
+    const member = await this.members.findOne({ where: { deviceId: In(rows.map(({ id }) => id)) } });
+    if (!member || member.childId === userId) return;
+    await this.tellParent(member.deviceId!, 'otherAccount', 'CHILD_OTHER_ACCOUNT', `child-other-account:${member.deviceId}:${Date.now()}`);
+    throw new ForbiddenException('This phone is linked to another account');
+  }
+
+  /** Tells the parent something happened to their child's account; nothing is sent for anyone else. */
+  async tellParentOfChild(childId: string, kind: Parameters<typeof deviceMessage>[0], type: string) {
+    const member = await this.members.findOne({ where: { childId }, relations: { family: true, child: true } });
+    const parentId = member?.family?.parentId;
+    if (!parentId) return;
+    const { language } = await this.settings.get(parentId);
+    await this.notifications.alert(parentId, {
+      type: 'SYSTEM',
+      ...deviceMessage(kind, language, member.child!.name),
+      data: { type, childId },
+      dedupeKey: `${type.toLowerCase()}:${childId}:${Date.now()}`,
+    });
+  }
+
   /** Removing a device also deletes its sessions (cascade), signing it out. */
-  remove(userId: string, id: string) {
-    return deleteRow(this.devices, { id, userId }, 'Device');
+  async remove(userId: string, id: string) {
+    const removed = await deleteRow(this.devices, { id, userId }, 'Device');
+    await this.tellParentOfChild(userId, 'deviceRemoved', 'CHILD_DEVICE_REMOVED').catch(() => undefined);
+    return removed;
   }
 }

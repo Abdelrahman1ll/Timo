@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Priority } from '../../../shared/api/types';
 import { addDays } from '../../../shared/domain/dates';
-import { occurrencesOn, overdueTasks, type Occurrence } from '../../../shared/domain/recurrence';
+import { isWaiting, occurrencesOn, overdueTasks, type Occurrence } from '../../../shared/domain/recurrence';
 import { useNow } from '../../../shared/hooks/useNow';
 import { confirmChange } from '../../../shared/notifications/scheduler';
 import type { TaskInput } from '../../../shared/offline/ops';
 import { newId } from '../../../shared/services/device';
 import { useAppSelector, useCommit, useFormCommit, useView } from '../../../shared/store/hooks';
-import { emptyTask, toInput } from './taskForm';
+import { emptyTask, toInput, waitableTasks } from './taskForm';
 import { taskDeletionOperations, useTaskSelection } from './useTaskSelection';
 
 export type Mode = 'list' | 'agenda';
@@ -78,8 +78,9 @@ export function useTasks() {
 
   const agenda = occurrencesOn(view.tasks, day).filter(matches);
   const overdue = day === today ? overdueTasks(view.tasks, today, now).filter(matches) : [];
-  const unscheduled = view.tasks.filter((t) => !t.date && !t.dueDate && !t.completedAt && matches(t)).map((t): Occurrence => ({ ...t, occurrenceDate: today, completed: false }));
-  const visibleTaskIds = [...new Set((mode === 'list' ? list : [...overdue, ...agenda, ...unscheduled]).map((task) => task.id))];
+  const waiting = view.tasks.filter((t) => isWaiting(t, view.tasks) && matches(t)).map((t): Occurrence => ({ ...t, occurrenceDate: today, completed: false }));
+  const unscheduled = view.tasks.filter((t) => !t.date && !t.dueDate && !t.completedAt && !isWaiting(t, view.tasks) && matches(t)).map((t): Occurrence => ({ ...t, occurrenceDate: today, completed: false }));
+  const visibleTaskIds = [...new Set((mode === 'list' ? list : [...overdue, ...agenda, ...unscheduled, ...waiting]).map((task) => task.id))];
   const allSelected = visibleTaskIds.length > 0 && visibleTaskIds.every((id) => selection.selectedIds.has(id));
 
   const deleteSelected = async () => {
@@ -116,6 +117,9 @@ export function useTasks() {
     agenda,
     overdue,
     unscheduled,
+    waiting,
+    waitable: (self: string) => waitableTasks(view.tasks, self),
+    titleOf: (id: string | null | undefined) => view.tasks.find((t) => t.id === id)?.title,
     canSelectTasks,
     selectedIds: selection.selectedIds,
     allSelected,
@@ -190,6 +194,9 @@ export function useTasks() {
       // Repeating tasks can only be completed on a day they occur.
       if (task.recurrence !== 'NONE' && !occurrencesOn(view.tasks, task.occurrenceDate).some((t) => t.id === task.id)) return;
       commit({ type: 'task.complete', id: task.id, date: task.occurrenceDate, completed: !task.completed });
+      // Finishing a task brings up the ones that were waiting for it.
+      const released = task.completed || task.recurrence !== 'NONE' ? [] : view.tasks.filter((t) => t.afterTaskId === task.id);
+      if (released.length) void confirmChange(translate('notice.unlocked'), released.map((t) => t.title).join(', '));
     },
     createCategory: async (name: string, color: string) => {
       if (!editing) return null;

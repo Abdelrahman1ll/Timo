@@ -1,16 +1,20 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import { restoreStore } from '../store/store';
+import { findNewApk } from '../updates/apkUpdate';
+import { downloadUpdate } from '../updates/appUpdate';
 import { applyLocally, runSync } from './sync';
 
 const TASK = 'timo.periodic-sync';
 
-// Keeps alarms rolling forward and usage uploaded while the app stays closed.
+// Keeps alarms rolling forward, usage uploaded and the app up to date while it stays closed.
 TaskManager.defineTask(TASK, async () => {
   try {
     await restoreStore();
     await runSync();
     await applyLocally();
+    await downloadUpdate();
+    await findNewApk();
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;

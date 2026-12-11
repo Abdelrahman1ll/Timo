@@ -106,6 +106,8 @@ export interface Task {
   completions: { localDate: string; skipped: boolean }[];
   /** Set when a parent gave this task; the child may only complete it. */
   assignedMemberId?: string | null;
+  /** The task this one waits for: it has no time until that one is done. */
+  afterTaskId?: string | null;
 }
 
 export interface RoutineItem {

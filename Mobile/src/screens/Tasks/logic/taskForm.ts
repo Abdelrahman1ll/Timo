@@ -22,6 +22,7 @@ export function emptyTask(id: string, date: string | null): TaskInput {
     dueTime: null,
     priority: 'MEDIUM',
     categoryId: null,
+    afterTaskId: null,
     recurrence: 'NONE',
     recurrenceDays: [],
     recurrenceEnd: null,
@@ -29,11 +30,12 @@ export function emptyTask(id: string, date: string | null): TaskInput {
   };
 }
 
-export type TaskError = 'title' | 'date' | 'days' | 'order' | 'reminder' | 'end';
+export type TaskError = 'title' | 'date' | 'days' | 'order' | 'reminder' | 'end' | 'after';
 
 /** Same rules the server enforces, checked first so offline edits cannot be refused later. */
 export function validateTask(task: TaskInput): TaskError | null {
   if (!task.title.trim()) return 'title';
+  if (task.afterTaskId && (task.date || task.dueDate || task.startTime || task.dueTime || task.recurrence !== 'NONE' || task.reminders.length)) return 'after';
   if ((!task.date && (task.startTime || task.recurrence !== 'NONE')) || (!task.dueDate && task.dueTime)) return 'date';
   if (task.recurrence === 'CUSTOM' && !task.recurrenceDays.length) return 'days';
   if (task.recurrenceEnd && task.date && task.recurrenceEnd < task.date) return 'end';
@@ -61,6 +63,31 @@ export function withTime(task: TaskInput, patch: Partial<TaskInput>, newId: () =
   // A due time needs a due date, which is the day of the task unless another is chosen.
   const dated = patch.dueTime && !next.dueDate ? { ...next, dueDate: next.date } : next;
   return !had && has && !dated.reminders.length ? toggleReminder(dated, 0, newId) : dated;
+}
+
+/**
+ * Makes the task wait for another, or stop waiting. A waiting task has no time of its own,
+ * so everything that schedules it is cleared; the task it waits for sets when it comes up.
+ */
+export function waitFor(task: TaskInput, afterTaskId: string | null): TaskInput {
+  if (!afterTaskId) return { ...task, afterTaskId: null };
+  return { ...task, afterTaskId, date: null, dueDate: null, startTime: null, dueTime: null, recurrence: 'NONE', recurrenceDays: [], recurrenceEnd: null, reminders: [] };
+}
+
+/** The tasks this one may wait for: open, one-off, and not waiting (directly or not) on this one. */
+export function waitableTasks(tasks: Task[], self: string): Task[] {
+  const blocked = new Set<string>([self]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const t of tasks) {
+      if (t.afterTaskId && blocked.has(t.afterTaskId) && !blocked.has(t.id)) {
+        blocked.add(t.id);
+        grew = true;
+      }
+    }
+  }
+  return tasks.filter((t) => !blocked.has(t.id) && t.recurrence === 'NONE' && !t.completedAt && !t.assignedMemberId);
 }
 
 export function toggleReminder(task: TaskInput, offsetMinutes: number, newId: () => string): TaskInput {

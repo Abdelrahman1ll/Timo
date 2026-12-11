@@ -9,6 +9,8 @@ export interface TaskSchedule {
   recurrence: string;
   recurrenceDays: number[];
   recurrenceEnd: string | null;
+  /** The task this one waits for, if any. */
+  afterTaskId?: string | null;
 }
 
 /** Invariants that span several fields, checked against the merged result of an edit. */
@@ -16,6 +18,9 @@ export function assertSchedule(task: TaskSchedule, reminderCount: number) {
   const fail = (message: string) => {
     throw new BadRequestException(message);
   };
+  if (task.afterTaskId && (task.date || task.dueDate || task.startTime || task.dueTime || task.recurrence !== 'NONE' || reminderCount > 0)) {
+    fail('A task that waits for another has no date, time, repeat or reminder of its own');
+  }
   if (!task.date && task.startTime) fail('A start time needs a start date');
   if (!task.dueDate && task.dueTime) fail('A due time needs a due date');
   if (task.recurrence !== 'NONE' && !task.date) fail('A repeating task needs a start date');

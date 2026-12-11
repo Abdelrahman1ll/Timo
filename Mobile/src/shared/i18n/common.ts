@@ -28,6 +28,14 @@ export const en = {
     task: 'Starts at {time}', now: 'It’s time', routine: 'In your routine at {time}', habit: 'Keep your streak going',
     speakNow: 'It’s time for {title}', speakSoon: 'In {minutes} minutes, at {time}: {title}',
   },
+  appUpdate: {
+    title: 'A new version is ready',
+    body: 'Install it to get the latest fixes. Your data stays.',
+    install: 'Install',
+    later: 'Later',
+    allow: 'Allow Timo to install apps on the screen that opened, come back, and tap Install again.',
+    failed: 'Couldn’t start the install. Try again.',
+  },
   removalPrompt: { title: 'App removal allowed', body: 'Your parent allowed removing the app. Tap to continue.' },
   focusDone: { title: 'Focus session complete', body: 'Take your break.', breakTitle: 'Break is over', breakBody: 'Ready for the next session?' },
   native: {
@@ -79,6 +87,14 @@ export const ar: typeof en = {
   reminder: {
     task: 'تبدأ الساعة {time}', now: 'حان الوقت', routine: 'ضمن روتينك الساعة {time}', habit: 'حافظ على سلسلتك',
     speakNow: 'عندك {title}', speakSoon: 'بعد {minutes} دقيقة، الساعة {time}، عندك {title}',
+  },
+  appUpdate: {
+    title: 'فيه إصدار جديد جاهز',
+    body: 'ثبّته عشان توصلك آخر التعديلات. بياناتك زي ما هي.',
+    install: 'تثبيت',
+    later: 'بعدين',
+    allow: 'اسمح لتيمو يثبّت التطبيقات من الشاشة اللي اتفتحت، وارجع دوس تثبيت تاني.',
+    failed: 'معرفناش نبدأ التثبيت. جرّب تاني.',
   },
   removalPrompt: { title: 'تم السماح بحذف التطبيق', body: 'سمح ولي أمرك بحذف التطبيق. اضغط للمتابعة.' },
   focusDone: { title: 'انتهت جلسة التركيز', body: 'خذ استراحتك.', breakTitle: 'انتهت الاستراحة', breakBody: 'جاهز للجلسة التالية؟' },

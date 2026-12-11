@@ -1,7 +1,7 @@
 import { buildRules, type NativeStrings } from '../../../modules/timo-wellbeing';
 import { addDays, diffDays, localInstant, toLocalDate } from '../domain/dates';
 import { allowanceFor, limitStatuses } from '../domain/limits';
-import { occursOn, overdueTasks } from '../domain/recurrence';
+import { isWaiting, occursOn, overdueTasks } from '../domain/recurrence';
 import { MAX_PENDING, planNotifications } from '../notifications/planner';
 import { emptySnapshot } from '../store/data';
 import { makeApp, makeHabit, makeLimit, makeTask } from '../testing/app';
@@ -27,6 +27,22 @@ describe('recurrence', () => {
     expect(overdueTasks([task], '2026-12-09', localInstant('2026-12-09', '03:59'))).toHaveLength(0);
     expect(overdueTasks([task], '2026-12-09', localInstant('2026-12-09', '04:01'))).toHaveLength(1);
     expect(diffDays('2026-12-08', '2026-12-09')).toBe(1);
+  });
+});
+
+describe('waiting tasks', () => {
+  const parent = makeTask({ id: 'p', date: '2026-12-09' });
+  const child = makeTask({ id: 'c', afterTaskId: 'p' });
+
+  it('waits until the task it follows is done', () => {
+    expect(isWaiting(child, [parent, child])).toBe(true);
+    expect(isWaiting(child, [{ ...parent, completedAt: '2026-12-09T12:00:00Z' }, child])).toBe(false);
+  });
+
+  it('does not wait for a task that no longer exists or once it is done itself', () => {
+    expect(isWaiting(child, [child])).toBe(false);
+    expect(isWaiting({ ...child, completedAt: '2026-12-09T12:00:00Z' }, [parent, child])).toBe(false);
+    expect(isWaiting(parent, [parent, child])).toBe(false);
   });
 });
 

@@ -83,6 +83,9 @@ export interface SpokenItem {
 /** What came of reading something aloud. */
 export type SpeechResult = 'spoken' | 'silent' | 'noVoice';
 
+/** "needsPermission": Android's screen for letting Timo install apps was opened; ask again afterwards. */
+export type InstallResult = 'started' | 'needsPermission';
+
 type LiveEvent = 'onLiveStop' | 'onLiveTick';
 
 /** Empty when the child has not answered outside the app. */
@@ -115,6 +118,9 @@ interface TimoWellbeingNative {
   addListener?(event: LiveEvent, listener: () => void): { remove(): void };
   getInstalledApps?(): Promise<InstalledApp[]>;
   getUsage?(startMs: number, endMs: number): Promise<AppUsage[]>;
+  appVersionCode?(): Promise<number>;
+  downloadApk?(url: string, sha256: string): Promise<string>;
+  installApk?(path: string): Promise<InstallResult>;
   // iOS only
   pickApps?(selectionId: string, title: string): Promise<IosSelection | null>;
 }
@@ -190,6 +196,12 @@ export const wellbeing = {
   setHeartbeat: (url: string, deviceId: string, token: string) => native?.setHeartbeat?.(url, deviceId, token) ?? Promise.resolve(),
   /** The device already checking in, or empty. */
   heartbeatDevice: () => native?.heartbeatDevice?.() ?? Promise.resolve(''),
+  /** Android: a new version of the app can be downloaded and installed from the server. */
+  canInstallApk: native?.installApk !== undefined,
+  appVersionCode: () => native?.appVersionCode?.() ?? Promise.resolve(0),
+  /** Resolves with the path of the downloaded file, checked against its hash. */
+  downloadApk: (url: string, sha256: string) => native?.downloadApk?.(url, sha256) ?? Promise.resolve(''),
+  installApk: (path: string) => native?.installApk?.(path) ?? Promise.resolve<InstallResult>('started'),
   drainExceptions: () => native?.drainExceptions() ?? Promise.resolve<GrantedException[]>([]),
   pickApps: (selectionId: string, title: string) =>
     native?.pickApps?.(selectionId, title) ?? Promise.resolve<IosSelection | null>(null),

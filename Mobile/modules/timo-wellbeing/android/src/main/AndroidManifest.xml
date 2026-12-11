@@ -12,6 +12,8 @@
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <!-- Opens Android's uninstall confirmation once the parent has typed their password. -->
   <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+  <!-- Installs a new version of Timo that its server offers; Android asks the person to confirm. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <uses-feature android:name="android.software.device_admin" android:required="false" />
 
   <!-- Live viewing, which the child allows each time. -->
@@ -100,6 +102,9 @@
         <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
       </intent-filter>
     </receiver>
+    <receiver
+      android:name=".ApkInstallReceiver"
+      android:exported="false" />
     <receiver
       android:name=".HeartbeatReceiver"
       android:exported="false" />
