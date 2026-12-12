@@ -53,7 +53,7 @@ export function useUninstallGuard() {
     remove: async () => {
       setFailure(null);
       try {
-        await verify(password).unwrap();
+        await verify({ password, action: 'UNINSTALL' }).unwrap();
       } catch (error) {
         setFailure((error as { status?: unknown }).status === 403 ? 'wrong' : 'offline');
         return;

@@ -24,7 +24,12 @@ export function AccountSection({ model }: { model: ReturnType<typeof useProfile>
         </Card>
       ) : null}
       <Button testID="sign-out" kind="secondary" label={t('signOut')} onPress={() => void model.signOut()} />
-      <Button testID="delete-account" kind="danger" label={t('deleteAccount')} onPress={() => setPanel(panel === 'delete' ? null : 'delete')} />
+      <Button
+        testID="delete-account"
+        kind="danger"
+        label={t('deleteAccount')}
+        onPress={() => (model.supervised ? void model.deleteAccount() : setPanel(panel === 'delete' ? null : 'delete'))}
+      />
       {panel === 'delete' ? (
         <Card>
           <AppText>{t('deleteWarning')}</AppText>

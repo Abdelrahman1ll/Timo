@@ -25,15 +25,18 @@ const TEXTS = {
 };
 
 /** What a child can do only with their parent's password, because it lets them leave their limits. */
-export const PROTECTED_ACTIONS = ['UNINSTALL', 'PERMISSIONS', 'SIGN_OUT', 'DELETE_ACCOUNT', 'REMOVE_DEVICE', 'END_SESSIONS'] as const;
+export const PROTECTED_ACTIONS = ['UNINSTALL', 'PERMISSIONS', 'PHONE_UNLOCK', 'SIGN_OUT', 'DELETE_ACCOUNT', 'REMOVE_DEVICE', 'END_SESSIONS'] as const;
 export type ProtectedAction = (typeof PROTECTED_ACTIONS)[number];
 /** What the phone itself saw the child try, before any password was typed. */
 export const DEVICE_ATTEMPTS = ['UNINSTALL', 'PERMISSIONS'] as const;
+/** What the parent's password typed on the child's phone can be for. */
+export const PHONE_APPROVALS = ['UNINSTALL', 'PERMISSIONS', 'PHONE_UNLOCK'] as const;
 
 const ACTIONS: Record<'ar' | 'en', Record<ProtectedAction, string>> = {
   ar: {
     UNINSTALL: 'حذف تيمو من هاتفه',
     PERMISSIONS: 'إيقاف أذونات الحماية',
+    PHONE_UNLOCK: 'فتح هاتفه بعد انتهاء وقته',
     SIGN_OUT: 'تسجيل الخروج من حسابه',
     DELETE_ACCOUNT: 'حذف حسابه',
     REMOVE_DEVICE: 'إزالة هاتف من حسابه',
@@ -42,6 +45,7 @@ const ACTIONS: Record<'ar' | 'en', Record<ProtectedAction, string>> = {
   en: {
     UNINSTALL: 'remove Timo from their phone',
     PERMISSIONS: 'switch off the protection permissions',
+    PHONE_UNLOCK: 'unlock their phone after its time ran out',
     SIGN_OUT: 'sign out of their account',
     DELETE_ACCOUNT: 'delete their account',
     REMOVE_DEVICE: 'remove a phone from their account',

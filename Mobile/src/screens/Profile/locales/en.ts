@@ -30,4 +30,14 @@ export default {
   deleteWarning: 'This permanently deletes your account and all its data. Enter your password to confirm.',
   confirmDelete: 'Delete permanently',
   failed: 'That didn’t work. Check your connection and try again.',
+  parentApproval: {
+    signOut: 'Sign out with your parent’s password',
+    deleteAccount: 'Delete the account with your parent’s password',
+    removeDevice: 'Remove the phone with your parent’s password',
+    explain: 'Your account is linked to your parent, so this needs their password, not yours. Your parent will get a notification.',
+    password: 'Parent password',
+    confirm: 'Confirm',
+    wrong: 'Incorrect parent password.',
+    offline: 'Could not check the password. Turn the internet on and try again.',
+  },
 };

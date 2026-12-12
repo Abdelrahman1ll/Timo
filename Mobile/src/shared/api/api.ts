@@ -60,7 +60,8 @@ export const api = createApi({
     resetPassword: build.mutation<void, { email: string; code: string; password: string }>({
       query: (body) => ({ url: '/auth/reset-password', method: 'POST', body }),
     }),
-    logout: build.mutation<void, { refreshToken: string }>({
+    /** A child linked to a parent sends the parent's password, or stays signed in. */
+    logout: build.mutation<void, { refreshToken: string; parentPassword?: string }>({
       query: (body) => ({ url: '/auth/logout', method: 'POST', body }),
     }),
     /** Replays one queued offline change. */
@@ -258,8 +259,9 @@ export const api = createApi({
     verifyParentManagementPassword: build.mutation<void, string>({
       query: (password) => ({ url: '/uninstall-guard/parent/verify', method: 'POST', body: { password } }),
     }),
-    verifyRemovalPassword: build.mutation<void, string>({
-      query: (password) => ({ url: '/uninstall-guard/verify', method: 'POST', body: { password } }),
+    /** The parent's password typed on the child's phone; the parent is told what it was for. */
+    verifyRemovalPassword: build.mutation<void, { password: string; action?: 'UNINSTALL' | 'PERMISSIONS' | 'PHONE_UNLOCK' }>({
+      query: (body) => ({ url: '/uninstall-guard/verify', method: 'POST', body }),
     }),
     authorizeChildRemoval: build.mutation<{ expiresAt: string }, { childId: string; password: string }>({
       query: ({ childId, password }) => ({
@@ -305,8 +307,8 @@ export const api = createApi({
     }),
 
     devices: build.query<Device[], void>({ query: () => '/devices', providesTags: ['Devices'] }),
-    removeDevice: build.mutation<void, string>({
-      query: (id) => ({ url: `/devices/${id}`, method: 'DELETE' }),
+    removeDevice: build.mutation<void, { id: string; parentPassword?: string }>({
+      query: ({ id, parentPassword }) => ({ url: `/devices/${id}`, method: 'DELETE', body: parentPassword ? { parentPassword } : {} }),
       invalidatesTags: ['Devices'],
     }),
     updateProfile: build.mutation<User, { name: string }>({
@@ -315,7 +317,8 @@ export const api = createApi({
     changePassword: build.mutation<void, { currentPassword: string; newPassword: string }>({
       query: (body) => ({ url: '/users/me/password', method: 'POST', body }),
     }),
-    deleteAccount: build.mutation<void, { password: string }>({
+    /** A child linked to a parent gives the parent's password instead of their own. */
+    deleteAccount: build.mutation<void, { password?: string; parentPassword?: string }>({
       query: (body) => ({ url: '/users/me', method: 'DELETE', body }),
     }),
   }),

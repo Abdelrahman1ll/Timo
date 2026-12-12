@@ -189,6 +189,8 @@ class Enforcer(private val context: Context) {
 
   /** Covers the way to removing the app or disarming its guard, and offers the parent a place to type their password. */
   private fun blockRemoval(moment: Moment) {
+    // The parent hears that the child tried to switch the protection off.
+    Heartbeat.report(context, Heartbeat.ATTEMPT_PERMISSIONS)
     val title = store.guardText("blockedTitle")
     val body = store.guardText("blockedBody")
     if (!overlay.allowed) {

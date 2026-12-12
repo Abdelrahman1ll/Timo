@@ -6,6 +6,7 @@ import { IsNull, MoreThan, Repository } from 'typeorm';
 import type { AuthUser } from '../../common/auth';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DevicesService } from '../devices/devices.service';
+import type { PHONE_APPROVALS } from '../devices/helpers/messages';
 import { Device } from '../devices/entities/device.entity';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { User } from '../users/entities/user.entity';
@@ -38,7 +39,7 @@ export class UninstallGuardService {
    * The parent types their password on the child's phone to let Timo be removed from it, or its
    * protection changed. The parent is told every time, whether the password was right or not.
    */
-  async verifyForChild(childId: string, password: string, action: 'UNINSTALL' | 'PERMISSIONS' = 'UNINSTALL') {
+  async verifyForChild(childId: string, password: string, action: (typeof PHONE_APPROVALS)[number] = 'UNINSTALL') {
     const supervised = await this.devicesService.approveChildAction(childId, action, password);
     if (!supervised) throw new ForbiddenException('Incorrect parent password');
   }

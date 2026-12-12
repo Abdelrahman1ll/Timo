@@ -15,7 +15,7 @@ export function ParentPasswordSheet({ onApproved, onClose }: { onApproved: () =>
   const confirm = async () => {
     setFailure(null);
     try {
-      await verify(password).unwrap();
+      await verify({ password, action: 'PERMISSIONS' }).unwrap();
     } catch (error) {
       setFailure((error as { status?: unknown }).status === 403 ? 'parentPasswordWrong' : 'parentPasswordOffline');
       return;

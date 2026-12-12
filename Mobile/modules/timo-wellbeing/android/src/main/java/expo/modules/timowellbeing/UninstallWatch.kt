@@ -77,8 +77,10 @@ class UninstallWatchService : AccessibilityService() {
     val settling = now - connectedAt < SETTLE_MS
     val label = applicationInfo.loadLabel(packageManager).toString()
     val serviceLabel = getString(R.string.timo_uninstall_watch_label)
-    if (!UninstallScreens.threatens(packageName, texts, label, serviceLabel, settling)) return
+    val attempt = UninstallScreens.threat(packageName, texts, label, serviceLabel, settling) ?: return
     actedAt = now
+    // The parent hears of it now; Timo then asks for their password.
+    Heartbeat.report(this, attempt)
     performGlobalAction(GLOBAL_ACTION_HOME)
     startActivity(
       Intent(Intent.ACTION_VIEW, Uri.parse("timo://uninstall-guard"))
@@ -122,23 +124,34 @@ object UninstallScreens {
     "إلغاء التثبيت", "الغاء التثبيت", "إلغاء تثبيت", "الغاء تثبيت", "إزالة التثبيت", "ازالة التثبيت",
     "إلغاء التنشيط", "إلغاء تنشيط", "إيقاف إجباري", "فرض الإيقاف", "فرض الايقاف", "مسح البيانات", "محو البيانات",
   )
+  /** The words that mean removing the app itself, rather than switching its protection off. */
+  private val UNINSTALL = listOf(
+    "uninstall", "remove app", "إلغاء التثبيت", "الغاء التثبيت", "إلغاء تثبيت", "الغاء تثبيت", "إزالة التثبيت", "ازالة التثبيت",
+  )
   /** Too common to mean removal on a settings page, but plain on an uninstall box. */
   private val BOX_REMOVAL = listOf("remove", "delete", "حذف", "إزالة", "ازالة")
   /** A launcher's own "remove this app?" box holds a few lines; its home screen holds dozens. */
   private const val DIALOG_TEXTS = 12
 
-  fun threatens(packageName: String, texts: List<String>, label: String, serviceLabel: String, settling: Boolean): Boolean {
+  fun threatens(packageName: String, texts: List<String>, label: String, serviceLabel: String, settling: Boolean): Boolean =
+    threat(packageName, texts, label, serviceLabel, settling) != null
+
+  /** What the screen would do to Timo: remove it, or switch its protection off. Null when it is safe. */
+  fun threat(packageName: String, texts: List<String>, label: String, serviceLabel: String, settling: Boolean): String? {
     val name = packageName.lowercase()
     val installer = name.contains("packageinstaller")
     val settings = name.contains("settings") || name.contains("securitycenter") || name.contains("systemmanager")
     val launcher = name.contains("launcher") || name.contains(".home")
-    if (!installer && !settings && !launcher) return false
+    if (!installer && !settings && !launcher) return null
     // The page that switches this guard off.
-    if (settings && !settling && texts.any { it.contains(serviceLabel, ignoreCase = true) }) return true
-    if (launcher && texts.size > DIALOG_TEXTS) return false
+    if (settings && !settling && texts.any { it.contains(serviceLabel, ignoreCase = true) }) return Heartbeat.ATTEMPT_PERMISSIONS
+    if (launcher && texts.size > DIALOG_TEXTS) return null
     val named = Regex("(^|[^\\p{L}])${Regex.escape(label)}($|[^\\p{L}])", RegexOption.IGNORE_CASE)
     val words = if (settings) REMOVAL else REMOVAL + BOX_REMOVAL
-    return texts.any(named::containsMatchIn) &&
+    val threatened = texts.any(named::containsMatchIn) &&
       texts.any { text -> words.any { text.contains(it, ignoreCase = true) } }
+    if (!threatened) return null
+    val uninstall = !settings || texts.any { text -> UNINSTALL.any { text.contains(it, ignoreCase = true) } }
+    return if (uninstall) Heartbeat.ATTEMPT_UNINSTALL else Heartbeat.ATTEMPT_PERMISSIONS
   }
 }
