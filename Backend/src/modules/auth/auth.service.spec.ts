@@ -19,6 +19,7 @@ describe('AuthService', () => {
     register: jest.fn(),
     refuseOtherAccount: jest.fn(async () => undefined),
     tellParentOfChild: jest.fn(async () => undefined),
+    approveChildAction: jest.fn(async () => false),
   };
   beforeEach(() => jest.clearAllMocks());
   const setup = () =>
@@ -55,16 +56,42 @@ describe('AuthService', () => {
   describe('parent alerts', () => {
     it('tells the parent when a child signs out', async () => {
       const { subject, repo } = await setup();
-      repo(RefreshToken).findOneBy.mockResolvedValue({ userId: 'c1', familyId: 'f', deviceId: 'd1', revokedAt: null });
+      repo(RefreshToken).findOneBy.mockResolvedValue({ userId: 'c1', familyId: 'f', deviceId: 'd1', revokedAt: null, expiresAt: new Date(Date.now() + 60_000) });
       await subject.logout('token');
       expect(devices.tellParentOfChild).toHaveBeenCalledWith('c1', 'loggedOut', 'CHILD_LOGGED_OUT');
     });
 
+    it('keeps a supervised child signed in when the parent password is refused', async () => {
+      const { subject, repo } = await setup();
+      repo(RefreshToken).findOneBy.mockResolvedValue({ userId: 'c1', familyId: 'f', deviceId: 'd1', revokedAt: null, expiresAt: new Date(Date.now() + 60_000) });
+      devices.approveChildAction.mockRejectedValueOnce(new ForbiddenException());
+      await expect(subject.logout('token')).rejects.toThrow(ForbiddenException);
+      expect(devices.approveChildAction).toHaveBeenCalledWith('c1', 'SIGN_OUT', undefined);
+      expect(repo(RefreshToken).update).not.toHaveBeenCalled();
+    });
+
+    it('signs a supervised child out with the parent password, with one alert', async () => {
+      const { subject, repo } = await setup();
+      repo(RefreshToken).findOneBy.mockResolvedValue({ userId: 'c1', familyId: 'f', deviceId: 'd1', revokedAt: null, expiresAt: new Date(Date.now() + 60_000) });
+      devices.approveChildAction.mockResolvedValueOnce(true);
+      await subject.logout('token', 'parent-pass');
+      expect(repo(RefreshToken).update).toHaveBeenCalled();
+      expect(devices.tellParentOfChild).not.toHaveBeenCalled();
+    });
+
+    it('asks for the parent password before ending every session', async () => {
+      const { subject, repo } = await setup();
+      devices.approveChildAction.mockRejectedValueOnce(new ForbiddenException());
+      await expect(subject.endAllSessions('c1')).rejects.toThrow(ForbiddenException);
+      expect(repo(RefreshToken).update).not.toHaveBeenCalled();
+    });
+
     it('does not repeat the alert for a session that was already ended', async () => {
       const { subject, repo } = await setup();
-      repo(RefreshToken).findOneBy.mockResolvedValue({ userId: 'c1', familyId: 'f', deviceId: 'd1', revokedAt: new Date() });
+      repo(RefreshToken).findOneBy.mockResolvedValue({ userId: 'c1', familyId: 'f', deviceId: 'd1', revokedAt: new Date(), expiresAt: new Date(Date.now() + 60_000) });
       await subject.logout('token');
       expect(devices.tellParentOfChild).not.toHaveBeenCalled();
+      expect(devices.approveChildAction).not.toHaveBeenCalled();
     });
 
     it('refuses a new account on a phone linked to a child before creating anything', async () => {

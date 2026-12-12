@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { hash } from 'argon2';
 import { build, stub } from '../../../test/support/mocks';
+import { DevicesService } from '../devices/devices.service';
 import { Device } from '../devices/entities/device.entity';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -10,9 +11,14 @@ import { UninstallGuardService } from './uninstall-guard.service';
 
 describe('UninstallGuardService', () => {
   const notifications = { pushToDevice: jest.fn(async () => true) };
+  const devices = { approveChildAction: jest.fn(async (_child: string, _action: string, password?: string) => {
+    if (password !== 'parent-secret') throw new ForbiddenException('Incorrect parent password');
+    return true;
+  }) };
   const setup = async () => {
     const built = await build(UninstallGuardService, [FamilyMember, User, Device, RemovalAuthorization], [
       stub(NotificationsService, notifications),
+      stub(DevicesService, devices),
     ]);
     built.repo(User).findOne.mockResolvedValue({ id: 'p1', passwordHash: await hash('parent-secret') });
     built.repo(FamilyMember).findOne.mockResolvedValue({ childId: 'c1', deviceId: 'd1', family: { parentId: 'p1' } });
@@ -25,11 +31,13 @@ describe('UninstallGuardService', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('accepts only the parent’s password on the child’s phone', async () => {
-    const { subject, repo } = await setup();
+  it('accepts only the parent’s password on the child’s phone, and says what it was for', async () => {
+    const { subject } = await setup();
     await expect(subject.verifyForChild('c1', 'parent-secret')).resolves.toBeUndefined();
-    await expect(subject.verifyForChild('c1', 'guess')).rejects.toThrow(ForbiddenException);
-    repo(FamilyMember).findOne.mockResolvedValue(null);
+    expect(devices.approveChildAction).toHaveBeenLastCalledWith('c1', 'UNINSTALL', 'parent-secret');
+    await expect(subject.verifyForChild('c1', 'guess', 'PERMISSIONS')).rejects.toThrow(ForbiddenException);
+    expect(devices.approveChildAction).toHaveBeenLastCalledWith('c1', 'PERMISSIONS', 'guess');
+    devices.approveChildAction.mockResolvedValueOnce(false);
     await expect(subject.verifyForChild('c9', 'parent-secret')).rejects.toThrow(ForbiddenException);
   });
 

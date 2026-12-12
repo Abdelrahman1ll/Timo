@@ -10,7 +10,6 @@ const TEXTS = {
     sessionExpired: { title: 'انتهت جلسة {name} وخرج من حسابه', body: 'انتهت مدة الدخول على هاتفه. لن يعمل تيمو عنده حتى يسجّل الدخول من جديد.' },
     signedIn: { title: '{name} سجّل الدخول إلى تيمو', body: 'دخل إلى حسابه المربوط بك على هاتفه.' },
     otherAccount: { title: '{name} حاول فتح حساب آخر على هاتفه', body: 'تم منعه، وحسابه المربوط بك ليس مفتوحًا الآن على هذا الهاتف.' },
-    deviceRemoved: { title: '{name} أزال هاتفه من حسابه', body: 'لم يعد هذا الهاتف مرتبطًا بحساب {name}.' },
   },
   en: {
     offline: { title: '{name} went offline', body: 'The internet may be off, the phone switched off, or Timo removed.' },
@@ -22,9 +21,56 @@ const TEXTS = {
     sessionExpired: { title: '{name}’s session ended and they are signed out', body: 'Their sign-in on the phone expired. Timo will not work there until they sign in again.' },
     signedIn: { title: '{name} signed in to Timo', body: 'They opened the account linked to you on their phone.' },
     otherAccount: { title: '{name} tried to open another account on their phone', body: 'It was blocked. Their account linked to you is not open on that phone now.' },
-    deviceRemoved: { title: '{name} removed their phone from the account', body: 'That phone is no longer linked to {name}’s account.' },
   },
 };
+
+/** What a child can do only with their parent's password, because it lets them leave their limits. */
+export const PROTECTED_ACTIONS = ['UNINSTALL', 'PERMISSIONS', 'SIGN_OUT', 'DELETE_ACCOUNT', 'REMOVE_DEVICE', 'END_SESSIONS'] as const;
+export type ProtectedAction = (typeof PROTECTED_ACTIONS)[number];
+/** What the phone itself saw the child try, before any password was typed. */
+export const DEVICE_ATTEMPTS = ['UNINSTALL', 'PERMISSIONS'] as const;
+
+const ACTIONS: Record<'ar' | 'en', Record<ProtectedAction, string>> = {
+  ar: {
+    UNINSTALL: 'حذف تيمو من هاتفه',
+    PERMISSIONS: 'إيقاف أذونات الحماية',
+    SIGN_OUT: 'تسجيل الخروج من حسابه',
+    DELETE_ACCOUNT: 'حذف حسابه',
+    REMOVE_DEVICE: 'إزالة هاتف من حسابه',
+    END_SESSIONS: 'إنهاء جلسات حسابه',
+  },
+  en: {
+    UNINSTALL: 'remove Timo from their phone',
+    PERMISSIONS: 'switch off the protection permissions',
+    SIGN_OUT: 'sign out of their account',
+    DELETE_ACCOUNT: 'delete their account',
+    REMOVE_DEVICE: 'remove a phone from their account',
+    END_SESSIONS: 'end their account’s sessions',
+  },
+};
+
+/** asked: the child tried and was asked for the password. wrong: they typed a wrong one. approved: yours was typed. */
+export type ApprovalOutcome = 'asked' | 'wrong' | 'approved';
+
+const APPROVALS: Record<'ar' | 'en', Record<ApprovalOutcome, { title: string; body: string }>> = {
+  ar: {
+    asked: { title: '{name} حاول {action}', body: 'طلب منه تيمو كلمة مرور ولي الأمر، ولن يتم ذلك بدونها.' },
+    wrong: { title: '{name} أدخل كلمة مرور خاطئة', body: 'حاول {action} بكلمة مرور ولي الأمر، وكانت خاطئة فتم منعه.' },
+    approved: { title: 'تم استخدام كلمة مرورك على هاتف {name}', body: 'سُمح له بـ{action} بعد إدخال كلمة مرورك.' },
+  },
+  en: {
+    asked: { title: '{name} tried to {action}', body: 'Timo asked for the parent password and will not allow it without it.' },
+    wrong: { title: '{name} typed a wrong password', body: 'They tried to {action} with the parent password, and it was wrong, so it was blocked.' },
+    approved: { title: 'Your password was used on {name}’s phone', body: 'They were allowed to {action} after your password was typed.' },
+  },
+};
+
+export function approvalMessage(outcome: ApprovalOutcome, action: ProtectedAction, language: string, name: string) {
+  const lang = language === 'ar' ? 'ar' : 'en';
+  const fill = (text: string) => text.replaceAll('{action}', ACTIONS[lang][action]).replaceAll('{name}', name);
+  const { title, body } = APPROVALS[lang][outcome];
+  return { title: fill(title), body: fill(body) };
+}
 
 export function deviceMessage(kind: keyof typeof TEXTS.en, language: string, name: string) {
   const { title, body } = (language === 'ar' ? TEXTS.ar : TEXTS.en)[kind];

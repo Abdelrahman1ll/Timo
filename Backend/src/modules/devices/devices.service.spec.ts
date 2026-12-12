@@ -5,6 +5,9 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { DevicesService } from './devices.service';
 import { Device } from './entities/device.entity';
+import { hash } from 'argon2';
+import { createHash } from 'node:crypto';
+import { User } from '../users/entities/user.entity';
 
 describe('DevicesService', () => {
   const notifications = {
@@ -13,7 +16,7 @@ describe('DevicesService', () => {
     appRemoved: jest.fn(async () => false),
   };
   const setup = () =>
-    build(DevicesService, [Device, FamilyMember], [
+    build(DevicesService, [Device, FamilyMember, User], [
       stub(NotificationsService, notifications),
       stub(SettingsService, { get: jest.fn(async () => ({ language: 'ar' })) }),
     ]);
@@ -146,13 +149,72 @@ describe('DevicesService', () => {
       expect(notifications.alert).not.toHaveBeenCalled();
     });
 
-    it('tells the parent when the child removes the phone', async () => {
+    it('removes the phone of someone nobody supervises without asking', async () => {
       const { subject, repo } = await setup();
-      repo(Device).delete.mockResolvedValue({ affected: 1 });
-      repo(FamilyMember).findOne.mockResolvedValue({ childId: 'c1', family: { parentId: 'p1' }, child: { name: 'Omar' } });
-      await subject.remove('c1', 'd1');
+      repo(Device).findOne.mockResolvedValue({ id: 'd1' });
+      await subject.remove('u1', 'd1');
+      expect(repo(Device).delete).toHaveBeenCalled();
+      expect(notifications.alert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('parent approval', () => {
+    const supervised = { childId: 'c1', family: { parentId: 'p1' }, child: { name: 'Omar' } };
+    const withParent = async () => {
+      const built = await setup();
+      built.repo(FamilyMember).findOne.mockResolvedValue(supervised);
+      built.repo(User).findOne.mockResolvedValue({ id: 'p1', passwordHash: await hash('parent-pass') });
+      return built;
+    };
+    const told = (type: string) =>
+      expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({ data: expect.objectContaining({ type, childId: 'c1' }) }));
+
+    it('lets anyone nobody supervises through, and tells no one', async () => {
+      const { subject } = await setup();
+      await expect(subject.approveChildAction('u1', 'DELETE_ACCOUNT')).resolves.toBe(false);
+      expect(notifications.alert).not.toHaveBeenCalled();
+    });
+
+    it('refuses a supervised child without the parent password and tells the parent', async () => {
+      const { subject } = await withParent();
+      await expect(subject.approveChildAction('c1', 'SIGN_OUT')).rejects.toThrow('Parent password required');
+      told('CHILD_ASKED_SIGN_OUT');
+    });
+
+    it('refuses the child’s own or a wrong password and tells the parent', async () => {
+      const { subject } = await withParent();
+      await expect(subject.approveChildAction('c1', 'DELETE_ACCOUNT', 'child-pass')).rejects.toThrow(ForbiddenException);
+      told('CHILD_WRONG_DELETE_ACCOUNT');
+    });
+
+    it('allows it with the parent password and tells the parent', async () => {
+      const { subject } = await withParent();
+      await expect(subject.approveChildAction('c1', 'DELETE_ACCOUNT', 'parent-pass')).resolves.toBe(true);
+      told('CHILD_APPROVED_DELETE_ACCOUNT');
+    });
+
+    it('still refuses when telling the parent fails', async () => {
+      const { subject } = await withParent();
+      notifications.alert.mockRejectedValueOnce(new Error('down'));
+      await expect(subject.approveChildAction('c1', 'SIGN_OUT', 'wrong')).rejects.toThrow(ForbiddenException);
+    });
+
+    it('keeps a supervised child’s phone unless the parent password is given', async () => {
+      const { subject, repo } = await withParent();
+      repo(Device).findOne.mockResolvedValue({ id: 'd2' });
+      await expect(subject.remove('c1', 'd2')).rejects.toThrow(ForbiddenException);
+      expect(repo(Device).delete).not.toHaveBeenCalled();
+      await subject.remove('c1', 'd2', 'parent-pass');
+      expect(repo(Device).delete).toHaveBeenCalled();
+    });
+
+    it('tells the parent what the phone saw the child try, once a minute', async () => {
+      const { subject, repo } = await withParent();
+      repo(Device).findOne.mockResolvedValue({ id: 'd1', userId: 'c1', offlineSince: null, heartbeatTokenHash: createHash('sha256').update('t').digest('hex') });
+      await subject.heartbeat('d1', 't', 'UNINSTALL');
       expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({
-        data: expect.objectContaining({ type: 'CHILD_DEVICE_REMOVED' }),
+        data: expect.objectContaining({ type: 'CHILD_ASKED_UNINSTALL' }),
+        dedupeKey: expect.stringMatching(/^child-attempt:d1:UNINSTALL:\d+$/),
       }));
     });
   });

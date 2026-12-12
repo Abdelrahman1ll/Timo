@@ -33,6 +33,8 @@ describe('UsersController', () => {
 
   it('deletes the account with the password', async () => {
     await controller.remove(user, { password: 'p' });
-    expect(service.delete).toHaveBeenCalledWith('u1', 'p');
+    expect(service.delete).toHaveBeenCalledWith('u1', 'p', undefined);
+    await controller.remove(user, { parentPassword: 'parent-pass' });
+    expect(service.delete).toHaveBeenLastCalledWith('u1', undefined, 'parent-pass');
   });
 });

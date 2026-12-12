@@ -6,6 +6,7 @@ import type { AuthUser } from '../../common/auth';
 import { found } from '../../common/ownership';
 import { updateRow } from '../../database/queries';
 import { AuthService } from '../auth/auth.service';
+import { DevicesService } from '../devices/devices.service';
 import { User } from './entities/user.entity';
 
 @Injectable()
@@ -13,6 +14,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly auth: AuthService,
+    private readonly devices: DevicesService,
   ) {}
 
   async get(id: string) {
@@ -35,8 +37,13 @@ export class UsersService {
     await this.auth.revokeAll(current.id, current.sessionId);
   }
 
-  async delete(id: string, password: string) {
-    await this.assertPassword(id, password);
+  /**
+   * A supervised child deleting their account would leave their parent with nothing and free the
+   * phone for a new account, so only the parent's password does it, and the parent is told first.
+   */
+  async delete(id: string, password?: string, parentPassword?: string) {
+    const supervised = await this.devices.approveChildAction(id, 'DELETE_ACCOUNT', parentPassword);
+    if (!supervised) await this.assertPassword(id, password ?? '');
     await this.users.delete({ id });
   }
 }
