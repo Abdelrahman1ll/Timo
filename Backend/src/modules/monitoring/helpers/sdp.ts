@@ -1,4 +1,6 @@
 const mediaSections = (sdp: string) => sdp.split(/^(?=m=)/m).filter((part) => part.startsWith('m='));
+/** The channel that carries a parent's touches during screen sharing is data, not media. */
+const isData = (section: string) => /^m=application /.test(section);
 const activeSection = (section: string, kind: 'audio' | 'video') => new RegExp(`^m=${kind} [1-9]\\d*(?:/\\d+)? `).test(section);
 const directionIs = (section: string, direction: 'sendrecv' | 'sendonly' | 'recvonly' | 'inactive') => {
   const directions = section.match(/^a=(sendrecv|sendonly|recvonly|inactive)\r?$/gm) ?? [];
@@ -10,7 +12,7 @@ const directionIs = (section: string, direction: 'sendrecv' | 'sendonly' | 'recv
  * which is what keeps this from being a call.
  */
 export function receivesOnly(sdp: string): boolean {
-  const sections = mediaSections(sdp);
+  const sections = mediaSections(sdp).filter((section) => !isData(section));
   return (
     sections.length > 0 &&
     sections.every(
@@ -49,6 +51,7 @@ export function childOffer(kind: 'SCREEN' | 'CAMERA' | 'MICROPHONE', sdp: string
       directionIs(video[0], 'sendonly')
     );
   }
+  const media = kind === 'SCREEN' ? sections.filter((section) => !isData(section)) : sections;
   const mediaKind = kind === 'SCREEN' ? 'video' : 'audio';
-  return sections.length === 1 && activeSection(sections[0], mediaKind) && directionIs(sections[0], 'sendonly');
+  return media.length === 1 && activeSection(media[0], mediaKind) && directionIs(media[0], 'sendonly');
 }

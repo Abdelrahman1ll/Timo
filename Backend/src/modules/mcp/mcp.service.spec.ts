@@ -11,6 +11,7 @@ import { UsageTrackingService } from '../usage-tracking/usage-tracking.service';
 import { User } from '../users/entities/user.entity';
 import { McpAction } from './entities/mcp-action.entity';
 import { McpConnection } from './entities/mcp-connection.entity';
+import { AppTools } from './helpers/app-tools';
 import { McpService } from './mcp.service';
 
 describe('McpService', () => {
@@ -39,6 +40,7 @@ describe('McpService', () => {
     const module = await Test.createTestingModule({
       providers: [
         McpService,
+        { provide: AppTools, useValue: { list: () => [], call: jest.fn().mockRejectedValue(new Error('Unknown tool')) } },
         { provide: JwtService, useValue: jwt },
         { provide: TasksService, useValue: tasks },
         { provide: UsageTrackingService, useValue: usage },

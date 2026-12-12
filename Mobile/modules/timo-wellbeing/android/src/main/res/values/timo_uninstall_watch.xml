@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="timo_uninstall_watch_label">Timo uninstall protection</string>
+  <string name="timo_uninstall_watch_description">Stops Timo being removed from this phone without a parent’s password. It reads system screens only to recognise an attempt to remove Timo. While you have allowed your parent to see your screen, it also lets them touch it. Nothing is saved.</string>
+</resources>

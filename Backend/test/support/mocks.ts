@@ -8,7 +8,7 @@ export const user = { id: 'u1', sessionId: 's1', deviceId: 'd1' };
 export function queryBuilder(result: { many?: unknown[]; raw?: unknown[]; affected?: number } = {}) {
   const builder: any = {};
   const chain = ['select', 'where', 'andWhere', 'leftJoin', 'leftJoinAndSelect', 'innerJoin', 'innerJoinAndSelect',
-    'orderBy', 'addOrderBy', 'setFindOptions', 'insert', 'values', 'orIgnore', 'orUpdate', 'updateEntity', 'update', 'set'];
+    'orderBy', 'addOrderBy', 'limit', 'setFindOptions', 'insert', 'values', 'orIgnore', 'orUpdate', 'updateEntity', 'update', 'set'];
   for (const step of chain) builder[step] = jest.fn(() => builder);
   builder.getMany = jest.fn(async () => result.many ?? []);
   builder.getRawMany = jest.fn(async () => result.raw ?? []);

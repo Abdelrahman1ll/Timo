@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="timo_uninstall_watch_label">حماية تيمو من المسح</string>
+  <string name="timo_uninstall_watch_description">يمنع مسح تيمو من الموبايل من غير كلمة مرور ولي الأمر. بيقرأ شاشات النظام بس عشان يعرف محاولة مسح تيمو. ولما توافق إن ولي أمرك يشوف شاشتك، بيخليه يقدر يلمسها كمان. مفيش حاجة بتتحفظ.</string>
+</resources>

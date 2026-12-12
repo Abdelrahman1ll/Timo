@@ -13,6 +13,11 @@ interface Options {
   onState?: (state: string) => void;
   onIceState?: (state: string) => void;
   onDiagnostics?: (report: LiveDiagnostics) => void;
+  /** Screen sharing only: the side that shows its screen receives the other side's touches. */
+  onInput?: (message: string) => void;
+  /** The side that watches: whether the other phone can be touched. */
+  onControl?: (available: boolean) => void;
+  canControl?: () => Promise<boolean>;
   onTrack?: (stream: MediaStream, track: MediaStreamTrack, active: boolean) => void;
   onError: (reason?: unknown) => void;
 }
@@ -21,7 +26,7 @@ interface Options {
  * One WebRTC connection. The child sends video; camera sessions also allow microphone audio
  * in both directions. Screen sharing and microphone-only sessions remain child-to-parent.
  */
-export function createLink({ iceServers, send, audioDirection, answerAudio, onState, onIceState, onDiagnostics, onTrack, onError }: Options) {
+export function createLink({ iceServers, send, audioDirection, answerAudio, onState, onIceState, onDiagnostics, onTrack, onInput, onControl, canControl, onError }: Options) {
   const { RTCPeerConnection, RTCIceCandidate, RTCSessionDescription } = webrtc();
   // Copies: the library rewrites these objects, and the ones from the API are frozen.
   const peer = new RTCPeerConnection({ iceServers: iceServers.map((server) => ({ ...server })) });
@@ -72,6 +77,28 @@ export function createLink({ iceServers, send, audioDirection, answerAudio, onSt
     }
     if (!closed) onDiagnostics?.(report);
   };
+
+  // Touches go straight between the two phones, inside the same encrypted connection as the picture.
+  type Channel = { readyState: string; send(data: string): void; addEventListener(type: string, listener: (event: any) => void): void };
+  let channel: Channel | null = null;
+  const say = (data: string) => {
+    if (channel?.readyState === 'open') channel.send(data);
+  };
+  if (onInput) {
+    channel = peer.createDataChannel('control') as unknown as Channel;
+    channel.addEventListener('open', () => void canControl?.().then((available) => say(JSON.stringify({ control: available }))));
+    channel.addEventListener('message', ({ data }) => !closed && onInput(String(data)));
+  }
+  events.addEventListener('datachannel', ({ channel: incomingChannel }) => {
+    channel = incomingChannel as Channel;
+    channel.addEventListener('message', ({ data }) => {
+      try {
+        onControl?.(JSON.parse(String(data)).control === true);
+      } catch {
+        // Anything else from the other phone is ignored.
+      }
+    });
+  });
 
   const post = (signal: LiveSignal) => {
     outgoing = outgoing.then(() => (closed ? undefined : send(signal))).catch((error) => !closed && onError(error));
@@ -140,6 +167,9 @@ export function createLink({ iceServers, send, audioDirection, answerAudio, onSt
         peer.addTransceiver(track, { direction, streams: [stream] });
       }
       await describe((await peer.createOffer({})) as never);
+    },
+    sendInput(input: object) {
+      say(JSON.stringify(input));
     },
     receive(signals: LiveSignal[]) {
       for (const signal of signals) incoming = incoming.then(() => (closed ? undefined : apply(signal))).catch((error) => !closed && onError(error));

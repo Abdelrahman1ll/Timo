@@ -114,7 +114,7 @@ export const api = createApi({
       query: () => ({ url: '/mcp/disconnect', method: 'POST' }),
       invalidatesTags: ['Server'],
     }),
-    mcpActions: build.query<{ id: string; toolName: string; summary: string; revertedAt: string | null; createdAt: string; expiresAt: string }[], void>({
+    mcpActions: build.query<{ id: string; toolName: string; summary: string; revertedAt: string | null; createdAt: string; expiresAt: string; canUndo?: boolean }[], void>({
       query: () => '/mcp/actions',
       providesTags: ['Server'],
     }),

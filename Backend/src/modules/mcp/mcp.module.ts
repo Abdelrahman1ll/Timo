@@ -12,7 +12,8 @@ import { UsageTrackingModule } from '../usage-tracking/usage-tracking.module';
 import { User } from '../users/entities/user.entity';
 import { McpAction } from './entities/mcp-action.entity';
 import { McpConnection } from './entities/mcp-connection.entity';
-import { McpController } from './mcp.controller';
+import { AppTools } from './helpers/app-tools';
+import { McpController, McpDiscoveryController } from './mcp.controller';
 import { McpService } from './mcp.service';
 
 @Module({
@@ -31,7 +32,7 @@ import { McpService } from './mcp.service';
       }),
     }),
   ],
-  controllers: [McpController],
-  providers: [McpService],
+  controllers: [McpController, McpDiscoveryController],
+  providers: [McpService, AppTools],
 })
 export class McpModule {}

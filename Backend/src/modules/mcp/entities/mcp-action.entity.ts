@@ -3,6 +3,7 @@ import { Created, timestamp, uuid, UuidKey, varchar } from '../../../database/co
 import { User } from '../../users/entities/user.entity';
 
 export type UndoPayload =
+  | { kind: 'none' }
   | { kind: 'delete_task'; taskId: string }
   | { kind: 'set_task_completed'; taskId: string; completed: boolean; date?: string }
   | { kind: 'delete_limit'; limitId: string }

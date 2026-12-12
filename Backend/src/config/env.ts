@@ -14,6 +14,7 @@ export interface DatabaseEnv {
 export interface Env extends DatabaseEnv {
   NODE_ENV: string;
   PORT: number;
+  PUBLIC_URL: string;
   JWT_ACCESS_SECRET: string;
   JWT_ACCESS_TTL: number;
   REFRESH_TOKEN_DAYS: number;
@@ -24,6 +25,7 @@ export interface Env extends DatabaseEnv {
   ADMIN_PASSWORD: string;
   ADMIN_NAME: string;
   FIREBASE_SERVICE_ACCOUNT_FILE: string;
+  FIREBASE_SERVICE_ACCOUNT_BASE64: string;
   APNS_KEY_FILE: string;
   APNS_KEY_ID: string;
   APNS_TEAM_ID: string;
@@ -120,6 +122,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     NODE_ENV: text('NODE_ENV', 'development'),
     PORT: positiveInt(raw, 'PORT', 3000),
     ...databaseEnv(raw),
+    // The server's own address, to keep a sleeping host awake; never set while developing or testing.
+    PUBLIC_URL: ['development', 'test'].includes(text('NODE_ENV', 'development'))
+      ? ''
+      : text('PUBLIC_URL', 'https://diligent-seashell-okapi-85.hostingersite.com').replace(/\/+$/, ''),
     JWT_ACCESS_SECRET: accessSecret(raw),
     JWT_ACCESS_TTL: positiveInt(raw, 'JWT_ACCESS_TTL', 900),
     REFRESH_TOKEN_DAYS: positiveInt(raw, 'REFRESH_TOKEN_DAYS', 30),
@@ -130,6 +136,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     ADMIN_PASSWORD: credential(raw, 'ADMIN_PASSWORD'),
     ADMIN_NAME: credential(raw, 'ADMIN_NAME') || 'Timo Admin',
     FIREBASE_SERVICE_ACCOUNT_FILE: text('FIREBASE_SERVICE_ACCOUNT_FILE'),
+    FIREBASE_SERVICE_ACCOUNT_BASE64: text('FIREBASE_SERVICE_ACCOUNT_BASE64'),
     APNS_KEY_FILE: text('APNS_KEY_FILE'),
     APNS_KEY_ID: text('APNS_KEY_ID'),
     APNS_TEAM_ID: text('APNS_TEAM_ID'),

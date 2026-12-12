@@ -60,13 +60,16 @@ export class DevicesService {
   async heartbeat(id: string, token: string) {
     const device = await this.devices.findOne({
       where: { id },
-      select: { id: true, offlineSince: true, heartbeatTokenHash: true },
+      select: { id: true, userId: true, offlineSince: true, heartbeatTokenHash: true },
     });
     const expected = device?.heartbeatTokenHash;
     if (!expected || !timingSafeEqual(Buffer.from(hash(token)), Buffer.from(expected))) throw new UnauthorizedException();
     const now = new Date();
     await this.devices.update({ id }, { lastHeartbeatAt: now, lastSeenAt: now });
     if (device.offlineSince) await this.cameBack(id, device.offlineSince);
+    // The reply carries what push could not: a phone without Google services never gets FCM.
+    const notices = await this.notifications.undelivered(device.userId, id).catch(() => []);
+    return { notices };
   }
 
   /** Phones with a background service: silence for a few minutes means no internet. */
@@ -79,8 +82,23 @@ export class DevicesService {
     for (const device of silent) {
       // One conditional statement claims it, even with several servers.
       const { affected } = await this.devices.update({ id: device.id, offlineSince: IsNull() }, { offlineSince: device.lastSeenAt });
-      if (affected) await this.tellParent(device.id, 'offline', 'DEVICE_OFFLINE', `device-offline:${device.id}:${device.lastSeenAt.getTime()}`);
+      if (!affected) continue;
+      if (await this.notifications.appRemoved(device.id)) await this.tellRemoved(device);
+      else await this.tellParent(device.id, 'offline', 'DEVICE_OFFLINE', `device-offline:${device.id}:${device.lastSeenAt.getTime()}`);
     }
+  }
+
+  /** The push provider can take a while to refuse a removed app, so offline phones are asked again. */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async findRemovedApps() {
+    const offline = await this.devices.find({ where: { offlineSince: Not(IsNull()) } });
+    for (const device of offline) {
+      if (await this.notifications.appRemoved(device.id)) await this.tellRemoved(device);
+    }
+  }
+
+  private tellRemoved({ id, lastSeenAt }: Device) {
+    return this.tellParent(id, 'appRemoved', 'DEVICE_REMOVED', `device-app-removed:${id}:${lastSeenAt.getTime()}`);
   }
 
   private async cameBack(id: string, since: Date) {

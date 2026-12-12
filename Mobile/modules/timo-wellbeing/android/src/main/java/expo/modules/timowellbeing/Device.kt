@@ -48,6 +48,7 @@ object Permissions {
       "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, own)
       "exactAlarms" -> if (exactAlarms(context)) return else Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, own)
       "batteryUnrestricted" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, own)
+      "uninstallWatch" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
       "deviceAdmin" -> if (deviceAdmin(context)) return else {
         Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
           .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, Guard.component(context))

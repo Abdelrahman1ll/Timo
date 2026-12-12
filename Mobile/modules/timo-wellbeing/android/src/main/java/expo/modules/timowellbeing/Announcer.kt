@@ -5,6 +5,9 @@ import android.util.Log
 import com.google.firebase.messaging.RemoteMessage
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -33,6 +36,17 @@ object Announcer {
 class TimoMessagingService : ExpoFirebaseMessagingService() {
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     val store = Store(this)
+    val urgent = remoteMessage.data["body"]?.let { runCatching { JSONObject(it) }.getOrNull() }
+      ?.takeIf { it.optString("type") in Notices.RINGING }
+    // Shown here instead, ringing like an alarm. The heartbeat may carry it too, so it rings once.
+    if (urgent != null) {
+      val key = urgent.optString("key")
+      val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+      if (store.once(key, today)) {
+        Notices.urgent(this, key, remoteMessage.data["title"].orEmpty(), remoteMessage.data["message"].orEmpty())
+      }
+      return
+    }
     super.onMessageReceived(withChosenChannel(remoteMessage, store))
     val data = remoteMessage.data["body"]?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
     if (data.optString("type") == "LIVE") LiveAsk.show(this, data)

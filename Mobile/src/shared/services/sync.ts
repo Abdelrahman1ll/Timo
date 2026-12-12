@@ -95,6 +95,17 @@ export async function reportToParent(deviceId: string) {
 }
 
 /**
+ * Every signed-in phone checks in by itself, and the server's reply carries the messages that
+ * push could not deliver. Without Google services (some Huawei phones) FCM never arrives, so this
+ * is what turns each message into a notification there.
+ */
+export async function checkInForMessages(deviceId: string) {
+  if (!wellbeing.isAvailable || (await wellbeing.heartbeatDevice()) === deviceId) return;
+  const { token } = await store.dispatch(api.endpoints.heartbeatToken.initiate(deviceId)).unwrap();
+  await wellbeing.setHeartbeat(`${env.apiUrl}/devices/heartbeat`, deviceId, token);
+}
+
+/**
  * Push local changes, pull the configuration if its version moved, report back.
  * Safe to call at any time; offline it simply resolves false.
  */
@@ -130,6 +141,7 @@ export function runSync(): Promise<boolean> {
         await uploadUsage(deviceId);
         // Best effort: the parent's view must not make the child's own sync fail.
         await reportToParent(deviceId).catch((error) => console.warn('Report to parent failed:', error?.message ?? error));
+        await checkInForMessages(deviceId).catch((error) => console.warn('Message check-in failed:', error?.message ?? error));
         await showMissedAlarms(selectView(store.getState()).alarms ?? []).catch((error) => console.warn('Alarm failed:', error?.message ?? error));
       }
       store.dispatch(api.util.invalidateTags(['Server']));

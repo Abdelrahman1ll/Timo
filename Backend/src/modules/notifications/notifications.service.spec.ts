@@ -54,6 +54,63 @@ describe('NotificationsService', () => {
     );
   });
 
+  it('remembers which devices an open app already showed a message to', async () => {
+    push.send.mockResolvedValue({ ok: true });
+    realtime.send.mockResolvedValueOnce(['d1']);
+    const { subject, repo } = await setup();
+    repo(Device).find.mockResolvedValue([]);
+    await subject.pushToUser('u1', { title: 'Hi', body: 'There', data: {} }, { notificationId: 'n1' });
+    expect(repo(NotificationDelivery).insert).toHaveBeenCalledWith(
+      expect.objectContaining({ notificationId: 'n1', deviceId: 'd1', channel: 'LOCAL', status: 'DELIVERED' }),
+    );
+  });
+
+  describe('a phone that push never reaches', () => {
+    const row = (over: object) => ({ id: 'n1', type: 'SYSTEM', title: 'Hi', body: 'There', data: null, dedupeKey: 'k1', ...over });
+
+    it('rings for news of a child’s phone', async () => {
+      const { subject, repo } = await setup();
+      repo(Notification).builder.getMany.mockResolvedValue([row({ data: { type: 'DEVICE_REMOVED' } })]);
+      await expect(subject.undelivered('u1', 'd1')).resolves.toEqual([{ key: 'k1', title: 'Hi', body: 'There', alarm: true }]);
+    });
+
+    it('is told what no push delivered, once, and not what the phone schedules itself', async () => {
+      const { subject, repo } = await setup();
+      repo(Notification).builder.getMany.mockResolvedValue([
+        row({}),
+        row({ id: 'n2', type: 'TASK', dedupeKey: 'plan', data: { type: 'TASK' } }),
+        row({ id: 'n3', type: 'TASK', dedupeKey: null, data: { type: 'FAMILY_TASK' } }),
+      ]);
+      await expect(subject.undelivered('u1', 'd1')).resolves.toEqual([
+        { key: 'k1', title: 'Hi', body: 'There' },
+        { key: 'n3', title: 'Hi', body: 'There' },
+      ]);
+      expect(repo(NotificationDelivery).insert).toHaveBeenCalledTimes(2);
+      expect(repo(NotificationDelivery).insert).toHaveBeenCalledWith(
+        expect.objectContaining({ notificationId: 'n1', deviceId: 'd1', status: 'SENT', providerId: 'heartbeat' }),
+      );
+    });
+
+    it('is told nothing when everything was delivered', async () => {
+      const { subject, repo } = await setup();
+      repo(Notification).builder.getMany.mockResolvedValue([]);
+      await expect(subject.undelivered('u1', 'd1')).resolves.toEqual([]);
+      expect(repo(NotificationDelivery).insert).not.toHaveBeenCalled();
+    });
+  });
+
+  it('knows Timo was removed only when the provider refuses its token', async () => {
+    const { subject, repo } = await setup();
+    repo(Device).findOne.mockResolvedValue(null);
+    await expect(subject.appRemoved('d1')).resolves.toBe(false);
+    repo(Device).findOne.mockResolvedValue({ id: 'd1', platform: 'ANDROID', pushToken: 'token' });
+    push.send.mockResolvedValueOnce({ ok: true });
+    await expect(subject.appRemoved('d1')).resolves.toBe(false);
+    push.send.mockResolvedValueOnce({ ok: false, invalidToken: true });
+    await expect(subject.appRemoved('d1')).resolves.toBe(true);
+    expect(repo(Device).update).toHaveBeenCalledWith({ id: 'd1' }, { pushToken: null });
+  });
+
   it('returns a cursor only when there are more', async () => {
     const { subject, repo } = await setup();
     repo(Notification).find.mockResolvedValue([{ id: 'a' }, { id: 'b' }]);

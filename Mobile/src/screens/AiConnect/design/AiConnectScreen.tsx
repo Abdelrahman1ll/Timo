@@ -111,9 +111,9 @@ export function AiConnectScreen() {
             <ListItem
               key={item.id}
               title={item.summary}
-              subtitle={`${t(`tool_${item.toolName}`)} · ${when(item.createdAt)}`}
+              subtitle={`${t(`tool_${item.toolName}`, { defaultValue: t('tool_other') })} · ${when(item.createdAt)}`}
               trailing={
-                item.revertedAt ? (
+                item.canUndo === false ? undefined : item.revertedAt ? (
                   <AppText variant="label" tone="teal">
                     {t('reverted')}
                   </AppText>

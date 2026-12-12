@@ -79,12 +79,14 @@ export class ChildTasksService {
     try {
       const { language } = await this.settings.get(childId);
       const { title, spoken } = taskChangeMessage(change, language, task.title);
-      const key = `parent-task:${task.id}:${Date.now()}`;
-      await this.notifications.pushToUser(childId, {
+      // Stored as well, so a phone that push cannot reach is still told at its next heartbeat.
+      await this.notifications.alert(childId, {
+        type: 'SYSTEM',
         title,
         body: task.title,
-        data: { type: 'SYNC', key, speechText: spoken },
-        reminder: { tag: key, channelId: 'reminders-s1v1', categoryId: 'timo.family', sound: true },
+        data: { type: 'SYNC' },
+        dedupeKey: `parent-task:${task.id}:${Date.now()}`,
+        speech: spoken,
       });
     } catch (error) {
       this.logger.warn(`Announcing task ${task.id} failed: ${(error as Error).message}`);

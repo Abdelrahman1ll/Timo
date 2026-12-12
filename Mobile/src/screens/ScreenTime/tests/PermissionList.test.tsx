@@ -9,6 +9,7 @@ const capabilities = {
   batteryUnrestricted: true,
   monitoring: false,
   deviceAdmin: false,
+  uninstallWatch: false,
   deviceOwner: false,
   uninstallBlocked: false,
   servicesProtected: false,
@@ -42,6 +43,7 @@ describe('PermissionList', () => {
     expect(screen.queryByTestId('grant-deviceAdmin')).toBeNull();
     await rerender(<PermissionList platform="android" capabilities={capabilities} child onGrant={onGrant} />);
     expect(screen.getByTestId('grant-deviceAdmin')).toBeTruthy();
+    expect(screen.getByTestId('grant-uninstallWatch')).toBeTruthy();
     expect(screen.queryByTestId('uninstall-protection-status')).toBeNull();
     expect(onGrant).not.toHaveBeenCalled();
   });

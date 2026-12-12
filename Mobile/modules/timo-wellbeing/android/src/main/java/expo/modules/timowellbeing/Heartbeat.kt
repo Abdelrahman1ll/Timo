@@ -10,11 +10,15 @@ import android.util.Log
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Tells the server a child's phone is online, with the app closed too. When these
- * stop arriving the parent is told the phone went offline.
+ * Tells the server a phone is online, with the app closed too. When a child's stop
+ * arriving the parent is told the phone went offline. The reply carries any messages
+ * that push could not deliver.
  */
 object Heartbeat {
   private val worker = Executors.newSingleThreadExecutor()
@@ -51,6 +55,7 @@ object Heartbeat {
           connection.outputStream.use { it.write(body.toString().toByteArray()) }
           // A refused token is replaced by the app at its next sync.
           if (connection.responseCode == HttpURLConnection.HTTP_UNAUTHORIZED) Store(app).heartbeat = null
+          else if (connection.responseCode == HttpURLConnection.HTTP_OK) show(app, connection.inputStream.bufferedReader().readText())
         } finally {
           connection.disconnect()
         }
@@ -60,6 +65,23 @@ object Heartbeat {
       } finally {
         done()
       }
+    }
+  }
+
+  /**
+   * The reply lists the messages no push has delivered. A phone without Google services never
+   * receives FCM, so it shows them itself: every message becomes a notification, once.
+   */
+  private fun show(context: Context, reply: String) {
+    val notices = runCatching { JSONObject(reply).optJSONArray("notices") }.getOrNull() ?: return
+    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    for (index in 0 until notices.length()) {
+      val notice = notices.optJSONObject(index) ?: continue
+      val key = notice.optString("key")
+      if (key.isEmpty() || !Store(context).once(key, today)) continue
+      val title = notice.optString("title")
+      val body = notice.optString("body")
+      if (notice.optBoolean("alarm")) Notices.urgent(context, key, title, body) else Notices.alert(context, key, title, body)
     }
   }
 

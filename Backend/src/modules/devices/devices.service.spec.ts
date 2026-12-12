@@ -7,7 +7,11 @@ import { DevicesService } from './devices.service';
 import { Device } from './entities/device.entity';
 
 describe('DevicesService', () => {
-  const notifications = { alert: jest.fn(async () => undefined) };
+  const notifications = {
+    alert: jest.fn(async () => undefined),
+    undelivered: jest.fn(async () => [{ key: 'k1', title: 'Hi', body: 'There' }]),
+    appRemoved: jest.fn(async () => false),
+  };
   const setup = () =>
     build(DevicesService, [Device, FamilyMember], [
       stub(NotificationsService, notifications),
@@ -98,8 +102,25 @@ describe('DevicesService', () => {
 
     await expect(subject.heartbeat('d1', 'guess')).rejects.toThrow('Unauthorized');
     expect(notifications.alert).not.toHaveBeenCalled();
-    await subject.heartbeat('d1', token);
+    // What push could not deliver rides on the reply, for phones without Google services.
+    await expect(subject.heartbeat('d1', token)).resolves.toEqual({ notices: [{ key: 'k1', title: 'Hi', body: 'There' }] });
     expect(notifications.alert).toHaveBeenCalledWith('p1', expect.objectContaining({ title: 'عمر رجع متصلًا بالإنترنت' }));
+  });
+
+  it('tells the parent the app was removed, not merely offline, when its push token is refused', async () => {
+    notifications.appRemoved.mockResolvedValue(true);
+    const { subject, repo } = await setup();
+    repo(Device).find.mockResolvedValue([{ id: 'd1', lastSeenAt: new Date(0) }]);
+    repo(FamilyMember).findOne.mockResolvedValue({ childId: 'c1', family: { parentId: 'p1' }, child: { name: 'عمر' } });
+    for (const run of [() => subject.alertOfflineDevices(), () => subject.findRemovedApps()]) {
+      notifications.alert.mockClear();
+      await run();
+      expect(notifications.alert).toHaveBeenCalledWith(
+        'p1',
+        expect.objectContaining({ title: 'تيمو اتمسح من هاتف عمر', dedupeKey: 'device-app-removed:d1:0' }),
+      );
+    }
+    notifications.appRemoved.mockResolvedValue(false);
   });
 
   describe('a phone linked to a child', () => {

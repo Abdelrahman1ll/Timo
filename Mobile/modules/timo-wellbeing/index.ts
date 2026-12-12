@@ -19,6 +19,8 @@ export interface Capabilities {
   deviceAdmin: boolean;
   /** Android only: Android has provisioned this app as the fully managed Device Owner. */
   deviceOwner: boolean;
+  /** Android only: the accessibility service that closes screens removing Timo itself is on. */
+  uninstallWatch: boolean;
   /** Android: Device Owner policy blocks this app's uninstall. iOS: deleting any app is locked. */
   uninstallBlocked: boolean;
   /** Android only: system restrictions against app management, safe boot, debugging and factory reset are active. */
@@ -29,7 +31,7 @@ export interface Capabilities {
   guard: boolean;
 }
 
-export type PermissionKind = 'usageAccess' | 'overlay' | 'exactAlarms' | 'batteryUnrestricted' | 'deviceAdmin' | 'removalGuard';
+export type PermissionKind = 'usageAccess' | 'overlay' | 'exactAlarms' | 'batteryUnrestricted' | 'deviceAdmin' | 'uninstallWatch' | 'removalGuard';
 
 /** The words shown in the legacy Device Admin explanation and deactivation warning. */
 export interface GuardTexts {
@@ -100,6 +102,7 @@ interface TimoWellbeingNative {
   drainExceptions(): Promise<GrantedException[]>;
   // Android only
   setSpeechSchedule?(group: string, json: string): Promise<void>;
+  remoteInput?(json: string): Promise<boolean>;
   setHeartbeat?(url: string, deviceId: string, token: string): Promise<void>;
   heartbeatDevice?(): Promise<string>;
   speak?(text: string, language: string): Promise<SpeechResult>;
@@ -134,6 +137,7 @@ const unsupported: Capabilities = {
   batteryUnrestricted: false,
   monitoring: false,
   deviceOwner: false,
+  uninstallWatch: false,
   uninstallBlocked: false,
   servicesProtected: false,
   wholePhoneLimitActive: false,
@@ -192,6 +196,8 @@ export const wellbeing = {
   /** Replaces everything one group was going to read. */
   setSpeechSchedule: (group: 'plan' | 'focus', items: SpokenItem[]) =>
     native?.setSpeechSchedule?.(group, JSON.stringify(items)) ?? Promise.resolve(),
+  /** Android: plays a parent's touch on this phone; false when the accessibility service is off. */
+  remoteInput: (json: string) => native?.remoteInput?.(json) ?? Promise.resolve(false),
   /** Lets a child's phone check in with the app closed. An empty device id stops it. */
   setHeartbeat: (url: string, deviceId: string, token: string) => native?.setHeartbeat?.(url, deviceId, token) ?? Promise.resolve(),
   /** The device already checking in, or empty. */

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, LessThan, Not, Repository, type FindOptionsWhere } from 'typeorm';
@@ -16,9 +16,22 @@ import { PushService, type PushMessage } from './helpers/push.service';
 import { RealtimeGateway } from './helpers/realtime.gateway';
 
 const RETENTION_DAYS = 90;
+/** A message older than this is only noise to a phone that was off. */
+const UNDELIVERED_WINDOW_MS = 24 * 3_600_000;
+const SETTLE_MS = 20_000;
+
+/** News about a child's phone that a parent must not miss: it rings like an alarm on their phone. */
+const RINGING = ['DEVICE_REMOVED', 'DEVICE_OFFLINE', 'DEVICE_PROTECTION'];
+
+/** Reminders and alarms are scheduled on the phone itself; everything else only the server tells. */
+export function isShownByServer({ type, data }: Pick<Notification, 'type' | 'data'>) {
+  return ['SYSTEM', 'ANNOUNCEMENT', 'LIMIT_WARNING', 'LIMIT_REACHED'].includes(type) || ['FAMILY_TASK', 'SYNC'].includes(data?.type ?? '');
+}
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     @InjectRepository(Notification) private readonly notifications: Repository<Notification>,
     @InjectRepository(NotificationDelivery) private readonly deliveries: Repository<NotificationDelivery>,
@@ -57,12 +70,24 @@ export class NotificationsService {
     await this.notifications.update({ userId, readAt: IsNull() }, { readAt: new Date() });
   }
 
-  /** Stores an alert once and sends it to the user's connected and registered devices. */
+  /**
+   * Stores an alert once and sends it to the user's connected and registered devices.
+   * A phone the push never reaches (no Google services) still gets it at its next heartbeat.
+   */
   async alert(
     userId: string,
-    alert: { type: Notification['type']; title: string; body: string; data: Record<string, string>; dedupeKey: string },
+    alert: {
+      type: Notification['type'];
+      title: string;
+      body: string;
+      data: Record<string, string>;
+      dedupeKey: string;
+      /** What is read aloud, when it differs from the title. */
+      speech?: string;
+    },
   ) {
-    await insertIfMissing(this.notifications, { userId, ...alert });
+    const { speech, ...stored } = alert;
+    await insertIfMissing(this.notifications, { userId, ...stored });
     const notification = await this.notifications.findOneByOrFail({ userId, dedupeKey: alert.dedupeKey });
     const { affected } = await this.notifications.update({ id: notification.id, pushedAt: IsNull() }, { pushedAt: new Date() });
     if (affected) {
@@ -73,7 +98,7 @@ export class NotificationsService {
           title,
           body,
           // The key is the notification identifier, so push and socket show it once.
-          data: { ...data, key: dedupeKey, speechText: title },
+          data: { ...data, key: dedupeKey, speechText: speech ?? title },
           reminder: { tag: dedupeKey, channelId: 'reminders-s1v1', categoryId: 'timo.family', sound: true },
         },
         { notificationId: notification.id },
@@ -140,7 +165,8 @@ export class NotificationsService {
     message: PushMessage,
     options: { exceptDeviceId?: string | null; notificationId?: string } = {},
   ): Promise<number> {
-    await this.realtime.send(userId, message, options.exceptDeviceId);
+    const reached = (await this.realtime.send(userId, message, options.exceptDeviceId)) ?? [];
+    if (options.notificationId) await this.recordShown(options.notificationId, reached);
     const devices = await this.devices.find({
       where: { userId, pushToken: Not(IsNull()), ...(options.exceptDeviceId ? { id: Not(options.exceptDeviceId) } : {}) },
       select: { id: true, platform: true, pushToken: true },
@@ -164,6 +190,48 @@ export class NotificationsService {
     return accepted;
   }
 
+  /** Apps that were open got the message over the socket: it must not be shown to them again later. */
+  private async recordShown(notificationId: string, deviceIds: string[]) {
+    for (const deviceId of deviceIds) {
+      await this.deliveries
+        .insert({ notificationId, deviceId, channel: 'LOCAL', status: 'DELIVERED', providerId: null, error: null })
+        .catch((error: Error) => this.logger.warn(`Could not record a socket delivery: ${error.message}`));
+    }
+  }
+
+  /**
+   * The messages no push has delivered to this device, for a phone without Google services,
+   * where FCM never arrives. It is told with each heartbeat and shows them itself.
+   */
+  async undelivered(userId: string, deviceId: string): Promise<{ key: string; title: string; body: string; alarm?: true }[]> {
+    const now = Date.now();
+    const rows = await this.notifications
+      .createQueryBuilder('n')
+      .where('n.userId = :userId AND n.readAt IS NULL', { userId })
+      // The grace lets a push still on its way arrive first.
+      .andWhere('n.createdAt > :since AND n.createdAt < :settled', {
+        since: new Date(now - UNDELIVERED_WINDOW_MS),
+        settled: new Date(now - SETTLE_MS),
+      })
+      .andWhere(
+        'NOT EXISTS (SELECT 1 FROM notification_deliveries d WHERE d.notificationId = n.id AND d.deviceId = :deviceId AND d.status IN (:...shown))',
+        { deviceId, shown: ['SENT', 'DELIVERED', 'OPENED'] },
+      )
+      .orderBy('n.createdAt', 'ASC')
+      .limit(20)
+      .getMany();
+    const wanted = rows.filter(isShownByServer);
+    for (const { id } of wanted) {
+      await this.deliveries.insert({ notificationId: id, deviceId, channel: 'PUSH', status: 'SENT', providerId: 'heartbeat', error: null });
+    }
+    return wanted.map(({ id, dedupeKey, title, body, data }) => ({
+      key: dedupeKey ?? id,
+      title,
+      body,
+      ...(RINGING.includes(data?.type ?? '') ? { alarm: true as const } : {}),
+    }));
+  }
+
   /** Sends a data-only message to exactly one registered device, without broadcasting it over sockets. */
   async pushToDevice(userId: string, deviceId: string, message: PushMessage): Promise<boolean> {
     const device = await this.devices.findOne({
@@ -174,6 +242,21 @@ export class NotificationsService {
     const result = await this.push.send(device.platform, device.pushToken, message);
     if (result.invalidToken) await this.devices.update({ id: device.id }, { pushToken: null });
     return result.ok;
+  }
+
+  /**
+   * Asks the push provider whether Timo is still installed on a silent phone: it refuses the token
+   * of an app that was removed. False when that cannot be told (no Google services, no token).
+   */
+  async appRemoved(deviceId: string): Promise<boolean> {
+    const device = await this.devices.findOne({
+      where: { id: deviceId, pushToken: Not(IsNull()) },
+      select: { id: true, platform: true, pushToken: true },
+    });
+    if (!device?.pushToken) return false;
+    const result = await this.push.send(device.platform, device.pushToken, { data: { type: 'SYNC' } });
+    if (result.invalidToken) await this.devices.update({ id: device.id }, { pushToken: null });
+    return result.invalidToken === true;
   }
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM)

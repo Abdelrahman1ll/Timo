@@ -1,7 +1,8 @@
 /** What a parent reads about a child's phone: one short sentence, no dates or technical names. */
 const TEXTS = {
   ar: {
-    offline: { title: '{name} غير متصل بالإنترنت', body: 'ربما أغلق الإنترنت أو أن الهاتف مطفأ.' },
+    offline: { title: '{name} غير متصل بالإنترنت', body: 'ربما أغلق الإنترنت أو الهاتف مطفأ أو مسح تيمو.' },
+    appRemoved: { title: 'تيمو اتمسح من هاتف {name}', body: 'التطبيق لم يعد موجودًا على هاتف {name}.' },
     online: { title: '{name} رجع متصلًا بالإنترنت', body: 'هاتف {name} متصل الآن.' },
     unreachable: { title: 'لا يمكن الوصول إلى هاتف {name}', body: 'لم يتصل تيمو منذ أكثر من ساعة. تأكد أن الإنترنت يعمل على هاتفه.' },
     protection: { title: 'الحماية توقفت على هاتف {name}', body: 'افتح تيمو على هاتفه وأعد تفعيل الأذونات.' },
@@ -12,7 +13,8 @@ const TEXTS = {
     deviceRemoved: { title: '{name} أزال هاتفه من حسابه', body: 'لم يعد هذا الهاتف مرتبطًا بحساب {name}.' },
   },
   en: {
-    offline: { title: '{name} went offline', body: 'The internet may be off, or the phone is switched off.' },
+    offline: { title: '{name} went offline', body: 'The internet may be off, the phone switched off, or Timo removed.' },
+    appRemoved: { title: 'Timo was removed from {name}’s phone', body: 'The app is no longer on {name}’s phone.' },
     online: { title: '{name} is back online', body: '{name}’s phone is connected again.' },
     unreachable: { title: 'Can’t reach {name}’s phone', body: 'Timo hasn’t connected for over an hour. Check that the phone has internet.' },
     protection: { title: 'Protection stopped on {name}’s phone', body: 'Open Timo on that phone and allow the permissions again.' },

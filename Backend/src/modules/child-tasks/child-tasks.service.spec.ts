@@ -8,7 +8,7 @@ import { ChildTasksService } from './child-tasks.service';
 describe('ChildTasksService', () => {
   const families = { childOf: jest.fn() };
   const tasks = { assigned: jest.fn(), create: jest.fn(), update: jest.fn(), remove: jest.fn(), get: jest.fn() };
-  const notifications = { pushToUser: jest.fn() };
+  const notifications = { alert: jest.fn() };
   const setup = () =>
     build(ChildTasksService, [], [
       stub(FamiliesService, families),
@@ -36,7 +36,7 @@ describe('ChildTasksService', () => {
     expect(tasks.create).toHaveBeenCalledWith(child, dto, 'm1');
     expect(tasks.update).toHaveBeenCalledWith(child, 't1', { title: 'x' }, 'm1');
     expect(tasks.remove).toHaveBeenCalledWith(child, 't1', 'm1');
-    expect(notifications.pushToUser.mock.calls.map(([, message]) => message.data.speechText)).toEqual([
+    expect(notifications.alert.mock.calls.map(([, message]) => message.speech)).toEqual([
       'New task: Homework',
       'Task changed: Reading',
       'Task removed: Reading',

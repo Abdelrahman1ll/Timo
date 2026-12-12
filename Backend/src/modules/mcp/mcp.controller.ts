@@ -4,15 +4,44 @@ import { randomUUID } from 'node:crypto';
 import { CurrentUser, Public, type AuthUser } from '../../common/auth';
 import { McpService } from './mcp.service';
 
+const originOf = (req: Request) => {
+  const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
+  const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.get('host') || 'localhost';
+  return `${proto}://${host}`;
+};
+
+const resourceMetadata = (base: string) => ({ resource: base, authorization_servers: [base], bearer_methods_supported: ['header'] });
+
+const serverMetadata = (base: string) => ({
+  issuer: base,
+  authorization_endpoint: `${base}/oauth/authorize`,
+  token_endpoint: `${base}/oauth/token`,
+  registration_endpoint: `${base}/oauth/register`,
+  response_types_supported: ['code'],
+  grant_types_supported: ['authorization_code'],
+  code_challenge_methods_supported: ['S256', 'plain'],
+  token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
+});
+
+/** MCP clients look for these at the root of the host, with the server's path after the well-known name. */
+@Controller('.well-known')
+export class McpDiscoveryController {
+  @Public()
+  @Get('oauth-protected-resource/api/v1/mcp')
+  protectedResource(@Req() req: Request) {
+    return resourceMetadata(`${originOf(req)}/api/v1/mcp`);
+  }
+
+  @Public()
+  @Get('oauth-authorization-server/api/v1/mcp')
+  authServer(@Req() req: Request) {
+    return serverMetadata(`${originOf(req)}/api/v1/mcp`);
+  }
+}
+
 @Controller('mcp')
 export class McpController {
   constructor(private readonly mcp: McpService) {}
-
-  private origin(req: Request) {
-    const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
-    const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.get('host') || 'localhost';
-    return `${proto}://${host}`;
-  }
 
   private renderLogin(params: {
     clientId: string;
@@ -45,6 +74,7 @@ export class McpController {
   <div class="card">
     <h1>ربط Timo بالذكاء الاصطناعي</h1>
     <p>سجّل دخولك بحسابك في تيمو للسماح للذكاء الاصطناعي بإدارة مهامك ووقت الشاشة والتطبيقات.</p>
+    <p>هيتبعت الإذن إلى: <b dir="ltr">${esc(params.redirectUri.split(/[?#]/)[0])}</b></p>
     ${errHtml}
     <form method="POST" action="/api/v1/mcp/oauth/authorize">
       <input type="hidden" name="client_id" value="${esc(params.clientId)}" />
@@ -91,28 +121,13 @@ export class McpController {
   @Public()
   @Get('.well-known/oauth-protected-resource')
   protectedResource(@Req() req: Request) {
-    const base = `${this.origin(req)}/api/v1/mcp`;
-    return {
-      resource: base,
-      authorization_servers: [base],
-      bearer_methods_supported: ['header'],
-    };
+    return resourceMetadata(`${originOf(req)}/api/v1/mcp`);
   }
 
   @Public()
   @Get('.well-known/oauth-authorization-server')
   authServer(@Req() req: Request) {
-    const base = `${this.origin(req)}/api/v1/mcp`;
-    return {
-      issuer: base,
-      authorization_endpoint: `${base}/oauth/authorize`,
-      token_endpoint: `${base}/oauth/token`,
-      registration_endpoint: `${base}/oauth/register`,
-      response_types_supported: ['code'],
-      grant_types_supported: ['authorization_code'],
-      code_challenge_methods_supported: ['S256', 'plain'],
-      token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
-    };
+    return serverMetadata(`${originOf(req)}/api/v1/mcp`);
   }
 
   @Public()
@@ -131,7 +146,7 @@ export class McpController {
   @Public()
   @Get('oauth/authorize')
   authorizeForm(@Query() q: Record<string, string>, @Res() res: Response) {
-    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'unsafe-inline'; form-action *;");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'unsafe-inline'");
     res.type('html').send(
       this.renderLogin({
         clientId: q.client_id ?? '',
@@ -155,7 +170,7 @@ export class McpController {
 
     const userId = await this.mcp.authenticateUser(body.email ?? '', body.password ?? '');
     if (!userId) {
-      res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'unsafe-inline'; form-action *;");
+      res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'unsafe-inline'");
       return res.status(401).type('html').send(
         this.renderLogin({
           clientId,
@@ -215,7 +230,7 @@ export class McpController {
     try {
       user = await this.mcp.verifyToken(rawToken);
     } catch {
-      const resourceMetadata = `${this.origin(req)}/api/v1/mcp/.well-known/oauth-protected-resource`;
+      const resourceMetadata = `${originOf(req)}/api/v1/mcp/.well-known/oauth-protected-resource`;
       res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadata}"`);
       return res.status(401).json({ error: 'unauthorized' });
     }

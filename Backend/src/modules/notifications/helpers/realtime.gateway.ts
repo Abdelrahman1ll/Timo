@@ -41,22 +41,27 @@ export class RealtimeGateway implements OnGatewayInit {
     return here.some((user) => live.has(user.sessionId));
   }
 
-  /** Best effort: never fails the work that caused the message. */
-  async send(userId: string, { title, body, data }: PushMessage, exceptDeviceId?: string | null): Promise<void> {
-    if (!this.server) return;
+  /** Best effort: never fails the work that caused the message. Returns the devices it reached. */
+  async send(userId: string, { title, body, data }: PushMessage, exceptDeviceId?: string | null): Promise<string[]> {
+    if (!this.server) return [];
+    const reached = new Set<string>();
     try {
       const sockets = await this.server.in(room(userId)).fetchSockets();
-      if (!sockets.length) return;
+      if (!sockets.length) return [];
       const userOf = (socket: (typeof sockets)[number]) => socket.data.user as AuthUser;
       // A socket outlives the request that opened it, so its session is checked again.
       const live = await this.sessions.live(userId, sockets.map((socket) => userOf(socket).sessionId));
       for (const socket of sockets) {
         const { sessionId, deviceId } = userOf(socket);
         if (!live.has(sessionId)) socket.disconnect(true);
-        else if (!exceptDeviceId || deviceId !== exceptDeviceId) socket.emit('message', { title, body, data });
+        else if (!exceptDeviceId || deviceId !== exceptDeviceId) {
+          socket.emit('message', { title, body, data });
+          if (deviceId) reached.add(deviceId);
+        }
       }
     } catch (error) {
       this.logger.warn(`Socket message failed: ${(error as Error).message}`);
     }
+    return [...reached];
   }
 }

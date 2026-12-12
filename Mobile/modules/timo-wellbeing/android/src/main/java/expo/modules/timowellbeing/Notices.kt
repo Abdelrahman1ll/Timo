@@ -7,6 +7,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 
@@ -16,6 +19,9 @@ object Notices {
   private const val LIVE = "timo.live"
   private const val MONITOR = "timo.monitor.v2"
   private const val LIMITS = "timo.limits"
+  private const val URGENT = "timo.urgent"
+  /** News about a child's phone that the parent must not sleep through. */
+  val RINGING = setOf("DEVICE_REMOVED", "DEVICE_OFFLINE", "DEVICE_PROTECTION")
 
   private fun manager(context: Context) = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -68,6 +74,30 @@ object Notices {
       .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
       .addAction(0, stopLabel, stop)
       .build()
+  }
+
+  /** Rings with the phone's alarm sound, over and over, until the notice is opened or swiped away. */
+  fun urgent(context: Context, key: String, title: String, body: String) {
+    val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+      ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    val pattern = longArrayOf(0, 800, 400, 800)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val channel = NotificationChannel(URGENT, title, NotificationManager.IMPORTANCE_HIGH)
+      channel.setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+      channel.enableVibration(true)
+      channel.vibrationPattern = pattern
+      manager(context).createNotificationChannel(channel)
+    }
+    val notification = builder(context, URGENT, title, body)
+      .setPriority(NotificationCompat.PRIORITY_MAX)
+      .setCategory(NotificationCompat.CATEGORY_ALARM)
+      .setSound(sound, AudioManager.STREAM_ALARM)
+      .setVibrate(pattern)
+      .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+      .setAutoCancel(true)
+      .build()
+    notification.flags = notification.flags or Notification.FLAG_INSISTENT
+    manager(context).notify(key.hashCode(), notification)
   }
 
   fun alert(context: Context, key: String, title: String, body: String) {

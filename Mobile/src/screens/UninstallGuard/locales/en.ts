@@ -4,6 +4,7 @@ export default {
   active: 'Protection is on. Timo can’t be removed without your parent’s password.',
   setup: 'Protection is not complete yet. A parent should turn these on:',
   deviceAdmin: 'Turn on removal protection',
+  uninstallWatch: 'Turn on “Timo uninstall protection” in Accessibility',
   usageAccess: 'Allow usage access',
   overlay: 'Allow display over other apps',
   removalGuard: 'Lock app deletion',

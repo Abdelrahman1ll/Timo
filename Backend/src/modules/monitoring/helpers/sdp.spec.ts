@@ -48,3 +48,13 @@ describe('childOffer', () => {
     expect(childOffer('MICROPHONE', sdp('m=audio 9 RTP 111', 'a=sendonly'))).toBe(true);
   });
 });
+
+describe('the control channel of a screen share', () => {
+  const data = 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n';
+
+  it('rides along with screen sharing only', () => {
+    expect(childOffer('SCREEN', `m=video 9 RTP/SAVPF 96\r\na=sendonly\r\n${data}`)).toBe(true);
+    expect(receivesOnly(`m=video 9 RTP/SAVPF 96\r\na=recvonly\r\n${data}`)).toBe(true);
+    expect(childOffer('MICROPHONE', `m=audio 9 RTP/SAVPF 111\r\na=sendonly\r\n${data}`)).toBe(false);
+  });
+});

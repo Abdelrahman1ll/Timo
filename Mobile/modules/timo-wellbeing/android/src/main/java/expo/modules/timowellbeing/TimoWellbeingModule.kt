@@ -40,6 +40,11 @@ class TimoWellbeingModule : Module() {
       LiveService.stop(context)
     }
 
+    // A parent's touch during a screen share the child allowed.
+    AsyncFunction("remoteInput") { json: String ->
+      UninstallWatchService.remoteInput(org.json.JSONObject(json))
+    }
+
     AsyncFunction("takeLiveAnswer") { sessionId: String ->
       LiveAsk.take(context, sessionId)
     }
@@ -52,6 +57,7 @@ class TimoWellbeingModule : Module() {
         "batteryUnrestricted" to Permissions.batteryUnrestricted(context),
         "deviceAdmin" to Permissions.deviceAdmin(context),
         "deviceOwner" to Guard.deviceOwner(context),
+        "uninstallWatch" to UninstallWatchService.enabled(context),
         "uninstallBlocked" to Guard.uninstallBlocked(context),
         "servicesProtected" to Guard.servicesProtected(context),
         "wholePhoneLimitActive" to Guard.wholePhoneLimitActive(context),

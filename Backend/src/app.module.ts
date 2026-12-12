@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { KeepAwake } from './common/keep-awake';
 import { validateEnv } from './config/env';
 import { AdminModule } from './modules/admin/admin.module';
 import { ApkReleasesModule } from './modules/apk-releases/apk-releases.module';
@@ -71,6 +72,6 @@ import { DatabaseModule } from './database/database.module';
     ApkReleasesModule,
     LandingModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, KeepAwake],
 })
 export class AppModule {}

@@ -1,10 +1,10 @@
 export default {
   starting: 'Starting…',
-  kinds: { SCREEN: 'your screen (video only)', CAMERA: 'your camera and microphone', MICROPHONE: 'your microphone' },
+  kinds: { SCREEN: 'your screen and control of it', CAMERA: 'your camera and microphone', MICROPHONE: 'your microphone' },
   requestTitle: '{{name}} wants to start live viewing',
   requestBody: 'They want to view {{what}}. {{details}} Nothing starts unless you allow it, and you can stop sharing at any time.',
   requestDetails: {
-    SCREEN: 'Your screen is shared as video only.',
+    SCREEN: 'Your screen is shared as video, and your parent can touch it while you share.',
     CAMERA: 'The parent may also speak through their microphone.',
     MICROPHONE: 'Only your microphone is shared.',
   },

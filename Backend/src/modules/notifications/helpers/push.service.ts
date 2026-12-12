@@ -79,8 +79,11 @@ export class PushService implements OnModuleDestroy {
     private readonly jwt: JwtService,
   ) {
     const file = config.get('FIREBASE_SERVICE_ACCOUNT_FILE', { infer: true });
-    if (file && existsSync(file)) {
-      this.firebase = initializeApp({ credential: cert(JSON.parse(readFileSync(file, 'utf8'))) }, 'timo');
+    // A host that deploys from git has no secrets file, so the account can come in the environment.
+    const encoded = config.get('FIREBASE_SERVICE_ACCOUNT_BASE64', { infer: true });
+    const account = encoded ? Buffer.from(encoded, 'base64').toString('utf8') : file && existsSync(file) ? readFileSync(file, 'utf8') : '';
+    if (account) {
+      this.firebase = initializeApp({ credential: cert(JSON.parse(account)) }, 'timo');
     } else if (file) {
       this.logger.warn(`FCM service account file not found at "${file}": Android push messages will be recorded as failed`);
     } else {

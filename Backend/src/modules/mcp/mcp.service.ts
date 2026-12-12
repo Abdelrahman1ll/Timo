@@ -16,6 +16,7 @@ import { UsageTrackingService } from '../usage-tracking/usage-tracking.service';
 import { User } from '../users/entities/user.entity';
 import { McpAction, type UndoPayload } from './entities/mcp-action.entity';
 import { McpConnection } from './entities/mcp-connection.entity';
+import { AppTools } from './helpers/app-tools';
 
 interface JsonRpcRequest {
   jsonrpc?: string;
@@ -133,6 +134,7 @@ export class McpService {
     @InjectRepository(AppLimit) private readonly limitRepo: Repository<AppLimit>,
     @InjectRepository(McpAction) private readonly actionRepo: Repository<McpAction>,
     @InjectRepository(McpConnection) private readonly connRepo: Repository<McpConnection>,
+    private readonly app: AppTools,
   ) {}
 
   private async ensureConnection(userId: string) {
@@ -196,6 +198,7 @@ export class McpService {
       revertedAt: r.revertedAt,
       createdAt: r.createdAt,
       expiresAt: r.expiresAt,
+      canUndo: r.undoPayload?.kind !== 'none',
     }));
   }
 
@@ -205,6 +208,7 @@ export class McpService {
     if (action.revertedAt) throw new BadRequestException('Action already reverted');
 
     const payload = action.undoPayload;
+    if (payload.kind === 'none') throw new BadRequestException('This action cannot be taken back');
     switch (payload.kind) {
       case 'delete_task':
         await this.tasks.remove(user, payload.taskId);
@@ -352,7 +356,7 @@ export class McpService {
         case 'ping':
           return { jsonrpc: '2.0', id, result: {} };
         case 'tools/list':
-          return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
+          return { jsonrpc: '2.0', id, result: { tools: [...TOOLS, ...this.app.list()] } };
         case 'tools/call': {
           const name = String(req.params?.name ?? '');
           const args = (req.params?.arguments as Record<string, unknown> | undefined) ?? {};
@@ -495,8 +499,14 @@ export class McpService {
         }
         return updated;
       }
-      default:
-        throw new Error(`Unknown tool: ${name}`);
+      default: {
+        const result = await this.app.call(user, name, args);
+        // Listed for the person to see; only the actions above can also be taken back.
+        if (!/^(list_|get_)|^(child_report|child_restrictions|focus_stats|activity_report)$/.test(name)) {
+          await this.recordAction(user.id, name, String(args.title ?? args.name ?? name), { kind: 'none' });
+        }
+        return result;
+      }
     }
   }
 }

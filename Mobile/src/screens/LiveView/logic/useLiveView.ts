@@ -24,6 +24,8 @@ export interface Viewing {
   micReady: boolean;
   micOn: boolean;
   hasVideoFrame: boolean;
+  /** Screen viewing: whether the child's phone accepts touches; null until it says. */
+  controllable: boolean | null;
   ended: ViewEnd | null;
   failure: string | null;
   errorCode: string | null;
@@ -42,6 +44,7 @@ const IDLE: Viewing = {
   micReady: false,
   micOn: false,
   hasVideoFrame: false,
+  controllable: null,
   ended: null,
   failure: null,
   errorCode: null,
@@ -200,6 +203,7 @@ export function useLiveView() {
         iceServers: session.iceServers,
         send: (signal) => sendSignal({ id: session.id, signal }).unwrap(),
         onDiagnostics: reportDiagnostics,
+        onControl: (controllable) => !stale() && setViewing((v) => ({ ...v, controllable })),
         answerAudio: kind === 'CAMERA'
           ? async () => {
               let stream: MediaStream;
@@ -347,6 +351,7 @@ export function useLiveView() {
       setViewing((v) => ({ ...v, micOn: next }));
     },
     onVideoFrame,
+    sendInput: (input: object) => open.current.link?.sendInput(input),
     stop: () => finish('parent', true),
   };
 }

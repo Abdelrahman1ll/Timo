@@ -16,6 +16,8 @@ export function configureApp(app: INestApplication) {
     exclude: [
       { path: '/', method: RequestMethod.GET },
       { path: 'landing-assets/:file', method: RequestMethod.GET },
+      { path: '.well-known/oauth-protected-resource/api/v1/mcp', method: RequestMethod.GET },
+      { path: '.well-known/oauth-authorization-server/api/v1/mcp', method: RequestMethod.GET },
     ],
   });
   if (origins.length) app.enableCors({ origin: origins });

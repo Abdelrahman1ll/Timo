@@ -238,6 +238,13 @@ async function begin(session: LiveSession) {
         void link?.restartIce().catch(failed);
       },
       onError: failed,
+      ...(accepted.kind === 'SCREEN' && Platform.OS === 'android'
+        ? {
+            // Only while this share lasts: closing the connection ends the parent's touches.
+            onInput: (message: string) => void wellbeing.remoteInput(message),
+            canControl: async () => (await wellbeing.getCapabilities()).uninstallWatch,
+          }
+        : {}),
     });
     set({ phase: 'establishing_media', session: accepted, problem: null });
     watch = watchSession(accepted.id, follow, () => void stopSharing());

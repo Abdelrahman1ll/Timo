@@ -16,7 +16,7 @@ const ANDROID: [Listed, string][] = [
   ['batteryUnrestricted', 'battery'],
 ];
 /** A child's phone also needs removal protection: Android refuses to uninstall while administrator access is on. */
-const ANDROID_CHILD: [Listed, string][] = [...ANDROID, ['deviceAdmin', 'deviceAdmin']];
+const ANDROID_CHILD: [Listed, string][] = [...ANDROID, ['deviceAdmin', 'deviceAdmin'], ['uninstallWatch', 'uninstallWatch']];
 const IOS: [Listed, string][] = [['usageAccess', 'familyControls']];
 
 export function permissionEntries(platform: string, child = false) {

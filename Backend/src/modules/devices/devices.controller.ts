@@ -25,7 +25,7 @@ export class DevicesController {
   /** The phone's background service says it is online. Its own token stands in for a sign-in. */
   @Public()
   @Post('heartbeat')
-  @HttpCode(204)
+  @HttpCode(200)
   heartbeat(@Body() dto: HeartbeatDto) {
     return this.devices.heartbeat(dto.deviceId, dto.token);
   }

@@ -6,8 +6,11 @@ import { api } from '../../../shared/api/api';
 import { useCapabilities } from '../../../shared/hooks/useUsage';
 import { useAppSelector } from '../../../shared/store/hooks';
 
-/** Administrator access makes Android refuse to uninstall; the other two let Timo guard that access. */
-const NEEDED = ['deviceAdmin', 'usageAccess', 'overlay'] as const;
+/**
+ * Administrator access makes Android refuse to uninstall. The accessibility service closes the
+ * screens that would take that away from Timo, and only Timo's; the other two guard the rest.
+ */
+const NEEDED = ['deviceAdmin', 'uninstallWatch', 'usageAccess', 'overlay'] as const;
 
 /** An iPhone has a single switch: the lock on deleting apps. */
 export const missingForGuard = (capabilities: Capabilities): PermissionKind[] => {

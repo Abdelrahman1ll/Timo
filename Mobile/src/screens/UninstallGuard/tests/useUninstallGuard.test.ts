@@ -19,6 +19,7 @@ const all = {
   monitoringConfigured: true,
   deviceAdmin: true,
   deviceOwner: false,
+  uninstallWatch: true,
   uninstallBlocked: false,
   servicesProtected: false,
   wholePhoneLimitActive: false,
@@ -41,9 +42,9 @@ describe('useUninstallGuard', () => {
   });
 
   it('lists what is still missing', async () => {
-    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue({ ...all, deviceAdmin: false, overlay: false });
+    jest.spyOn(wellbeing, 'getCapabilities').mockResolvedValue({ ...all, deviceAdmin: false, uninstallWatch: false });
     const { result } = await renderLogic(useUninstallGuard, childStore());
-    await waitFor(() => expect(result.current.missing).toEqual(['deviceAdmin', 'overlay']));
+    await waitFor(() => expect(result.current.missing).toEqual(['deviceAdmin', 'uninstallWatch']));
     expect(result.current.protected).toBe(false);
   });
 
