@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, Role, Roles, type AuthUser } from '../../common/auth';
 import { VerifyPasswordDto } from './dto/verify-password.dto';
+import { VerifyChildPasswordDto } from './dto/verify-child-password.dto';
 import { ConsumeRemovalAuthorizationDto } from './dto/consume-removal-authorization.dto';
 import { UninstallGuardService } from './uninstall-guard.service';
 
@@ -24,8 +25,8 @@ export class UninstallGuardController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(204)
   @Post('verify')
-  verify(@CurrentUser() user: AuthUser, @Body() { password }: VerifyPasswordDto) {
-    return this.guard.verifyForChild(user.id, password);
+  verify(@CurrentUser() user: AuthUser, @Body() { password, action }: VerifyChildPasswordDto) {
+    return this.guard.verifyForChild(user.id, password, action);
   }
 
   @Roles(Role.PARENT)

@@ -31,7 +31,7 @@ export class UsersController {
 
   @Delete()
   @HttpCode(204)
-  remove(@CurrentUser() user: AuthUser, @Body() { password }: DeleteAccountDto) {
-    return this.users.delete(user.id, password);
+  remove(@CurrentUser() user: AuthUser, @Body() { password, parentPassword }: DeleteAccountDto) {
+    return this.users.delete(user.id, password, parentPassword);
   }
 }

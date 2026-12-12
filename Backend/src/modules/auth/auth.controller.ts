@@ -4,6 +4,8 @@ import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, Public, type AuthUser } from '../../common/auth';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { LogoutDto } from './dto/logout.dto';
+import { ParentApprovalDto } from '../devices/dto/parent-approval.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -58,15 +60,15 @@ export class AuthController {
   @Public()
   @HttpCode(204)
   @Post('logout')
-  logout(@Body() { refreshToken }: RefreshDto) {
-    return this.auth.logout(refreshToken);
+  logout(@Body() { refreshToken, parentPassword }: LogoutDto) {
+    return this.auth.logout(refreshToken, parentPassword);
   }
 
   @ApiBearerAuth()
   @HttpCode(204)
   @Post('logout-all')
-  logoutAll(@CurrentUser() user: AuthUser) {
-    return this.auth.revokeAll(user.id);
+  logoutAll(@CurrentUser() user: AuthUser, @Body() { parentPassword }: ParentApprovalDto) {
+    return this.auth.endAllSessions(user.id, parentPassword);
   }
 
   @ApiBearerAuth()
@@ -78,7 +80,7 @@ export class AuthController {
   @ApiBearerAuth()
   @HttpCode(204)
   @Delete('sessions/:id')
-  revoke(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.auth.revokeSession(user.id, id);
+  revoke(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() { parentPassword }: ParentApprovalDto) {
+    return this.auth.revokeSession(user.id, id, parentPassword);
   }
 }

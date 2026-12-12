@@ -25,6 +25,10 @@ object Heartbeat {
 
   @Volatile
   private var lastAt = 0L
+  private val reportedAt = mutableMapOf<String, Long>()
+
+  const val ATTEMPT_UNINSTALL = "UNINSTALL"
+  const val ATTEMPT_PERMISSIONS = "PERMISSIONS"
 
   /** An empty device id switches it off. */
   fun configure(context: Context, url: String, deviceId: String, token: String) {
@@ -41,6 +45,25 @@ object Heartbeat {
     val now = SystemClock.elapsedRealtime()
     if (!force && lastAt != 0L && now - lastAt < EVERY_MS) return done()
     lastAt = now
+    send(context, config, null, done)
+  }
+
+  /**
+   * Tells the server at once that the child is on a screen that removes Timo or switches off its
+   * protection, so the parent hears of it. Once a minute for each kind, since the screen can come back.
+   */
+  fun report(context: Context, attempt: String) {
+    val config = Store(context).heartbeat?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+    val now = SystemClock.elapsedRealtime()
+    synchronized(reportedAt) {
+      val last = reportedAt[attempt]
+      if (last != null && now - last < EVERY_MS) return
+      reportedAt[attempt] = now
+    }
+    send(context, config, attempt) {}
+  }
+
+  private fun send(context: Context, config: JSONObject, attempt: String?, done: () -> Unit) {
     val app = context.applicationContext
     worker.execute {
       try {
@@ -52,6 +75,7 @@ object Heartbeat {
           connection.doOutput = true
           connection.setRequestProperty("content-type", "application/json")
           val body = JSONObject().put("deviceId", config.getString("deviceId")).put("token", config.getString("token"))
+          if (attempt != null) body.put("attempt", attempt)
           connection.outputStream.use { it.write(body.toString().toByteArray()) }
           // A refused token is replaced by the app at its next sync.
           if (connection.responseCode == HttpURLConnection.HTTP_UNAUTHORIZED) Store(app).heartbeat = null

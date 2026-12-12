@@ -4,7 +4,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
 describe('AuthController', () => {
-  const service = { forgotPassword: jest.fn(async () => 'ok'), resetPassword: jest.fn(async () => 'ok'), login: jest.fn(async () => 'ok'), logout: jest.fn(async () => 'ok'), refresh: jest.fn(async () => 'ok'), register: jest.fn(async () => 'ok'), revokeAll: jest.fn(async () => 'ok'), revokeSession: jest.fn(async () => 'ok'), sessions: jest.fn(async () => 'ok') };
+  const service = { forgotPassword: jest.fn(async () => 'ok'), resetPassword: jest.fn(async () => 'ok'), login: jest.fn(async () => 'ok'), logout: jest.fn(async () => 'ok'), refresh: jest.fn(async () => 'ok'), register: jest.fn(async () => 'ok'), revokeAll: jest.fn(async () => 'ok'), endAllSessions: jest.fn(async () => 'ok'), revokeSession: jest.fn(async () => 'ok'), sessions: jest.fn(async () => 'ok') };
   let controller: AuthController;
 
   beforeEach(async () => {
@@ -43,12 +43,14 @@ describe('AuthController', () => {
 
   it('signs out', async () => {
     await controller.logout({ refreshToken: 't' });
-    expect(service.logout).toHaveBeenCalledWith('t');
+    expect(service.logout).toHaveBeenCalledWith('t', undefined);
+    await controller.logout({ refreshToken: 't', parentPassword: 'parent-pass' });
+    expect(service.logout).toHaveBeenLastCalledWith('t', 'parent-pass');
   });
 
   it('signs out everywhere', async () => {
-    await controller.logoutAll(user);
-    expect(service.revokeAll).toHaveBeenCalledWith('u1');
+    await controller.logoutAll(user, {});
+    expect(service.endAllSessions).toHaveBeenCalledWith('u1', undefined);
   });
 
   it('lists sessions', async () => {
@@ -57,7 +59,7 @@ describe('AuthController', () => {
   });
 
   it('revokes one session', async () => {
-    await controller.revoke(user, 's2');
-    expect(service.revokeSession).toHaveBeenCalledWith('u1', 's2');
+    await controller.revoke(user, 's2', { parentPassword: 'parent-pass' });
+    expect(service.revokeSession).toHaveBeenCalledWith('u1', 's2', 'parent-pass');
   });
 });

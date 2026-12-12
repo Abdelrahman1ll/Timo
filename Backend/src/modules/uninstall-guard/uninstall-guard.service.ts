@@ -5,6 +5,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import type { AuthUser } from '../../common/auth';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DevicesService } from '../devices/devices.service';
+import type { PHONE_APPROVALS } from '../devices/helpers/messages';
 import { Device } from '../devices/entities/device.entity';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { User } from '../users/entities/user.entity';
@@ -19,6 +21,7 @@ export class UninstallGuardService {
     @InjectRepository(Device) private readonly devices: Repository<Device>,
     @InjectRepository(RemovalAuthorization) private readonly authorizations: Repository<RemovalAuthorization>,
     private readonly notifications: NotificationsService,
+    private readonly devicesService: DevicesService,
   ) {}
 
   /**
@@ -32,12 +35,13 @@ export class UninstallGuardService {
     if (!(await verify(parent.passwordHash, password))) throw new ForbiddenException('Incorrect parent password');
   }
 
-  /** The parent types their password on the child's phone to let Timo be removed from it. */
-  async verifyForChild(childId: string, password: string) {
-    const member = await this.members.findOne({ where: { childId }, relations: { family: true } });
-    const parentId = member?.family?.parentId;
-    if (!parentId) throw new ForbiddenException('Incorrect parent password');
-    await this.verifyParent(parentId, password);
+  /**
+   * The parent types their password on the child's phone to let Timo be removed from it, or its
+   * protection changed. The parent is told every time, whether the password was right or not.
+   */
+  async verifyForChild(childId: string, password: string, action: (typeof PHONE_APPROVALS)[number] = 'UNINSTALL') {
+    const supervised = await this.devicesService.approveChildAction(childId, action, password);
+    if (!supervised) throw new ForbiddenException('Incorrect parent password');
   }
 
   async authorizeRemoval(parentId: string, childId: string, password: string) {

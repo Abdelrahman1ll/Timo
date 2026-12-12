@@ -21,7 +21,9 @@ describe('UninstallGuardController', () => {
       providers: [{ provide: UninstallGuardService, useValue: service }],
     }).compile();
     await module.get(UninstallGuardController).verify({ ...user, id: 'c1' }, { password: 'secret-1' });
-    expect(service.verifyForChild).toHaveBeenCalledWith('c1', 'secret-1');
+    expect(service.verifyForChild).toHaveBeenCalledWith('c1', 'secret-1', undefined);
+    await module.get(UninstallGuardController).verify({ ...user, id: 'c1' }, { password: 'secret-1', action: 'PERMISSIONS' });
+    expect(service.verifyForChild).toHaveBeenLastCalledWith('c1', 'secret-1', 'PERMISSIONS');
   });
 
   it('consumes the grant for the currently authenticated child device', async () => {

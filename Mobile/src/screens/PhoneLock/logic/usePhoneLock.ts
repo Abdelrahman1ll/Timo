@@ -23,7 +23,7 @@ export function usePhoneLock() {
     open: async (minutes: number) => {
       setFailure(null);
       try {
-        await verify(password).unwrap();
+        await verify({ password, action: 'PHONE_UNLOCK' }).unwrap();
       } catch (error) {
         setFailure((error as { status?: unknown }).status === 403 ? 'wrong' : 'offline');
         return;

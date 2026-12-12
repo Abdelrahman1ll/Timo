@@ -126,12 +126,19 @@ export class AuthService {
     return this.issueTokens(record.userId, record.familyId, record.deviceId, userAgent);
   }
 
-  async logout(refreshToken: string) {
+  /**
+   * A supervised child's phone stays signed in unless their parent's password comes with the request;
+   * the parent hears of every try. An ended session has nothing left to protect.
+   */
+  async logout(refreshToken: string, parentPassword?: string) {
     const record = await this.tokens.findOneBy({ tokenHash: sha256(refreshToken) });
     if (!record) return;
+    const live = !record.revokedAt && record.expiresAt > new Date();
+    const supervised = live && record.deviceId ? await this.devices.approveChildAction(record.userId, 'SIGN_OUT', parentPassword) : false;
     await this.revokeFamily(record.userId, record.familyId);
     if (record.deviceId) await this.deviceRows.update({ id: record.deviceId }, { pushToken: null });
-    if (!record.revokedAt) await this.tellParentOfSignOut(record.userId);
+    // A supervised child's parent was just told that their password allowed it.
+    if (!record.revokedAt && !supervised) await this.tellParentOfSignOut(record.userId);
   }
 
   private readonly logFailure = (error: Error) => this.logger.error(`Could not tell the parent: ${error.message}`);
@@ -160,10 +167,17 @@ export class AuthService {
     }));
   }
 
-  async revokeSession(userId: string, familyId: string) {
+  async revokeSession(userId: string, familyId: string, parentPassword?: string) {
     found((await this.tokens.existsBy({ userId, familyId })) || null, 'Session');
+    const supervised = await this.devices.approveChildAction(userId, 'END_SESSIONS', parentPassword);
     await this.revokeFamily(userId, familyId);
-    await this.tellParentOfSignOut(userId);
+    if (!supervised) await this.tellParentOfSignOut(userId);
+  }
+
+  /** Signing out everywhere at the user's own request: a supervised child needs their parent's password. */
+  async endAllSessions(userId: string, parentPassword?: string) {
+    await this.devices.approveChildAction(userId, 'END_SESSIONS', parentPassword);
+    await this.revokeAll(userId);
   }
 
   async revokeAll(userId: string, exceptSessionId?: string) {

@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Public, type AuthUser } from '../../common/auth';
 import { DeviceInfoDto } from './dto/device-info.dto';
 import { HeartbeatDto } from './dto/heartbeat.dto';
+import { ParentApprovalDto } from './dto/parent-approval.dto';
 import { UpdateDeviceDto } from './dto/update-device.dto';
 import { DevicesService } from './devices.service';
 
@@ -27,7 +28,7 @@ export class DevicesController {
   @Post('heartbeat')
   @HttpCode(200)
   heartbeat(@Body() dto: HeartbeatDto) {
-    return this.devices.heartbeat(dto.deviceId, dto.token);
+    return this.devices.heartbeat(dto.deviceId, dto.token, dto.attempt);
   }
 
   @Post(':id/heartbeat-token')
@@ -42,7 +43,7 @@ export class DevicesController {
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.devices.remove(user.id, id);
+  remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() { parentPassword }: ParentApprovalDto) {
+    return this.devices.remove(user.id, id, parentPassword);
   }
 }

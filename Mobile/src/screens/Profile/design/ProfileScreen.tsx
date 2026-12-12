@@ -13,6 +13,7 @@ import { AppText, Button } from '../../../shared/ui/controls';
 import { ListItem, Screen, Section } from '../../../shared/ui/layout';
 import { PermissionList } from '../../ScreenTime/PermissionList';
 import { AccountSection } from '../AccountSection';
+import { ParentApprovalSheet } from '../ParentApprovalSheet';
 import { useProfile } from '../logic/useProfile';
 
 const LINKS = [
@@ -104,6 +105,15 @@ export function ProfileScreen() {
         />
       ) : null}
       <AccountSection model={model} />
+      {model.approval ? (
+        <ParentApprovalSheet
+          approval={model.approval}
+          busy={model.approving}
+          error={model.approvalError}
+          onConfirm={(password) => void model.approve(password)}
+          onClose={model.cancelApproval}
+        />
+      ) : null}
     </Screen>
   );
 }

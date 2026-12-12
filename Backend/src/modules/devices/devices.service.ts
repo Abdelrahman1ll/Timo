@@ -1,6 +1,7 @@
-import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
+import { verify } from 'argon2';
 import { In, IsNull, LessThan, Not, Repository } from 'typeorm';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { found } from '../../common/ownership';
@@ -8,10 +9,11 @@ import { deleteRow, updateRow, upsertRow } from '../../database/queries';
 import { FamilyMember } from '../families/entities/family-member.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
+import { User } from '../users/entities/user.entity';
 import type { DeviceInfoDto } from './dto/device-info.dto';
 import type { UpdateDeviceDto } from './dto/update-device.dto';
 import { Device } from './entities/device.entity';
-import { deviceMessage } from './helpers/messages';
+import { approvalMessage, deviceMessage, type ApprovalOutcome, type ProtectedAction } from './helpers/messages';
 
 const UNREACHABLE_AFTER_MS = 60 * 60_000;
 /** Heartbeats come every minute; Android may hold them back for a while when the screen is off. */
@@ -21,9 +23,12 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 
 @Injectable()
 export class DevicesService {
+  private readonly logger = new Logger(DevicesService.name);
+
   constructor(
     @InjectRepository(Device) private readonly devices: Repository<Device>,
     @InjectRepository(FamilyMember) private readonly members: Repository<FamilyMember>,
+    @InjectRepository(User) private readonly users: Repository<User>,
     private readonly notifications: NotificationsService,
     private readonly settings: SettingsService,
   ) {}
@@ -57,7 +62,7 @@ export class DevicesService {
     return { token };
   }
 
-  async heartbeat(id: string, token: string) {
+  async heartbeat(id: string, token: string, attempt?: ProtectedAction) {
     const device = await this.devices.findOne({
       where: { id },
       select: { id: true, userId: true, offlineSince: true, heartbeatTokenHash: true },
@@ -67,6 +72,7 @@ export class DevicesService {
     const now = new Date();
     await this.devices.update({ id }, { lastHeartbeatAt: now, lastSeenAt: now });
     if (device.offlineSince) await this.cameBack(id, device.offlineSince);
+    if (attempt) await this.tellParentOfAttempt(id, attempt);
     // The reply carries what push could not: a phone without Google services never gets FCM.
     const notices = await this.notifications.undelivered(device.userId, id).catch(() => []);
     return { notices };
@@ -135,6 +141,48 @@ export class DevicesService {
   }
 
   /**
+   * The phone caught the child on a screen that removes Timo or switches off its protection, and
+   * asked for the parent's password. Once a minute at most for each kind, since such a screen can be
+   * opened again and again.
+   */
+  private async tellParentOfAttempt(deviceId: string, action: ProtectedAction) {
+    const member = await this.members.findOne({ where: { deviceId }, relations: { family: true, child: true } });
+    if (!member?.family?.parentId) return;
+    const minute = Math.floor(Date.now() / 60_000);
+    await this.tellParentOfApproval(member, 'asked', action, `child-attempt:${deviceId}:${action}:${minute}`).catch(this.logFailure);
+  }
+
+  private async tellParentOfApproval(member: FamilyMember, outcome: ApprovalOutcome, action: ProtectedAction, dedupeKey: string) {
+    const parentId = member.family!.parentId;
+    const { language } = await this.settings.get(parentId);
+    await this.notifications.alert(parentId, {
+      type: 'SYSTEM',
+      ...approvalMessage(outcome, action, language, member.child!.name),
+      data: { type: `CHILD_${outcome.toUpperCase()}_${action}`, childId: member.childId },
+      dedupeKey,
+    });
+  }
+
+  private readonly logFailure = (error: Error) => this.logger.error(`Could not tell the parent: ${error.message}`);
+
+  /**
+   * A supervised child can leave their limits only with their parent's password: not their own.
+   * Every try reaches the parent, allowed or not. Answers false for anyone nobody supervises, so the
+   * caller can fall back to its usual check; a refusal is 403, since the child's session is fine.
+   */
+  async approveChildAction(childId: string, action: ProtectedAction, parentPassword?: string): Promise<boolean> {
+    const member = await this.members.findOne({ where: { childId }, relations: { family: true, child: true } });
+    const parentId = member?.family?.parentId;
+    if (!parentId) return false;
+    const parent = await this.users.findOne({ where: { id: parentId }, select: { id: true, passwordHash: true } });
+    const approved = !!parentPassword && !!parent?.passwordHash && (await verify(parent.passwordHash, parentPassword));
+    const outcome: ApprovalOutcome = approved ? 'approved' : parentPassword ? 'wrong' : 'asked';
+    await this.tellParentOfApproval(member, outcome, action, `child-${outcome}:${childId}:${action}:${Date.now()}`).catch(this.logFailure);
+    if (!approved) throw new ForbiddenException(parentPassword ? 'Incorrect parent password' : 'Parent password required');
+    return true;
+  }
+
+  /**
    * A phone linked to a child belongs to that child's account alone. When another account (or a new
    * one) tries to sign in on it, the parent is told and the caller is refused.
    */
@@ -162,10 +210,14 @@ export class DevicesService {
     });
   }
 
-  /** Removing a device also deletes its sessions (cascade), signing it out. */
-  async remove(userId: string, id: string) {
-    const removed = await deleteRow(this.devices, { id, userId }, 'Device');
-    await this.tellParentOfChild(userId, 'deviceRemoved', 'CHILD_DEVICE_REMOVED').catch(() => undefined);
-    return removed;
+  /**
+   * Removing a device also deletes its sessions (cascade), signing it out. A supervised child needs
+   * their parent's password, since a phone with no device row could open a new account.
+   */
+  async remove(userId: string, id: string, parentPassword?: string) {
+    found(await this.devices.findOne({ where: { id, userId }, select: { id: true } }), 'Device');
+    // The parent hears of it there, allowed or not.
+    await this.approveChildAction(userId, 'REMOVE_DEVICE', parentPassword);
+    return deleteRow(this.devices, { id, userId }, 'Device');
   }
 }
